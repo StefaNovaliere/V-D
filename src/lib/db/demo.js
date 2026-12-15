@@ -63,7 +63,7 @@ export function crearDemo() {
     guardar(datos)
   }
   const t = datos.tablas
-  for (const tabla of ['por_cobrar', 'comprobantes', 'push_suscripciones', 'cuentas', 'cheques', 'transferencias']) t[tabla] ??= []
+  for (const tabla of ['por_cobrar', 'comprobantes', 'push_suscripciones', 'cuentas', 'cheques', 'transferencias', 'perfiles']) t[tabla] ??= []
   const persistir = () => guardar(datos)
 
   // Los archivos de la demo van al navegador como data URL; si no entran
@@ -92,6 +92,7 @@ export function crearDemo() {
         cheque_id: null, creado_por: LAURA, updated_at: ahora, ...base,
       }
     }
+    if (tabla === 'perfiles') return { user_id: LAURA, orden: 0, ...base }
     if (tabla === 'gastos_fijos') {
       return {
         tipo: 'gasto', detalle: null, patente: null, persona_id: null,

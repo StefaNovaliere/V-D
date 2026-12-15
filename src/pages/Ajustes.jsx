@@ -252,6 +252,63 @@ const ENLACES = [
   FUNCIONES.monotributo && ['/monotributo', 'Control del monotributo'],
 ].filter(Boolean)
 
+/**
+ * Para cuando esta cuenta la usan varias personas: se anotan sus nombres y,
+ * al entrar, cada una elige quién es.
+ */
+function QuienesUsan() {
+  const usuario = useStore((s) => s.usuario)
+  const perfiles = useStore((s) => s.perfiles).filter((p) => p.user_id === usuario?.id)
+  const activoId = useStore((s) => s.perfilActivoId)
+  const agregarPerfil = useStore((s) => s.agregarPerfil)
+  const borrarPerfil = useStore((s) => s.borrarPerfil)
+  const cambiarDePersona = useStore((s) => s.cambiarDePersona)
+  const avisar = useStore((s) => s.avisar)
+  const [nombre, setNombre] = useState('')
+  const [aBorrar, setABorrar] = useState(null)
+
+  async function agregar(e) {
+    e.preventDefault()
+    if (!nombre.trim()) return
+    try {
+      await agregarPerfil(nombre)
+      setNombre('')
+    } catch (err) {
+      avisar(/perfiles/.test(err.message) ? 'Falta correr 09_perfiles.sql en la base.' : err.message, 'error')
+    }
+  }
+
+  return (
+    <Seccion id="personas" titulo="Quiénes usan esta cuenta">
+      <p className="text-base text-suave">
+        Si con este mismo usuario entran varias personas, anoten acá el nombre de cada una. Al entrar, cada una elige
+        quién es y lo que carga queda a su nombre.
+      </p>
+      {perfiles.length > 0 && (
+        <ul className="mt-2 divide-y divide-borde">
+          {perfiles.map((p) => (
+            <li key={p.id} className="flex min-h-[2.75rem] items-center justify-between gap-3">
+              <span className="min-w-0 break-words">{p.nombre}{p.id === activoId && <span className="text-suave"> (vos, en este dispositivo)</span>}</span>
+              {aBorrar === p.id ? (
+                <span className="flex shrink-0 gap-4">
+                  <button type="button" className="boton-fantasma" onClick={() => setABorrar(null)}>No</button>
+                  <button type="button" className="boton-peligro" onClick={() => borrarPerfil(p.id).then(() => setABorrar(null)).catch((e) => avisar(e.message, 'error'))}>Sí, quitar</button>
+                </span>
+              ) : <button type="button" className="boton-peligro shrink-0" onClick={() => setABorrar(p.id)}>Quitar</button>}
+            </li>
+          ))}
+        </ul>
+      )}
+      <form onSubmit={agregar} className="mt-2 flex gap-2">
+        <input className="campo min-w-0 flex-1" value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Nombre, por ejemplo Laura" maxLength={40} aria-label="Nombre de la persona" />
+        <button type="submit" className="boton-secundario shrink-0">Agregar</button>
+      </form>
+      {perfiles.length > 1 && <button type="button" className="boton-fantasma" onClick={cambiarDePersona}>Cambiar de persona en este dispositivo</button>}
+      {perfiles.length === 1 && <p className="mt-1 text-chico text-suave">Agreguen al menos dos nombres para que pregunte quién entra.</p>}
+    </Seccion>
+  )
+}
+
 export default function Ajustes() {
   const miembros = useStore((s) => s.miembros)
   const usuario = useStore((s) => s.usuario)
@@ -319,6 +376,7 @@ export default function Ajustes() {
               <button type="button" className="boton-secundario mt-4" onClick={salir}><LogOut size={18} /> {PERFILES.length ? 'Salir o cambiar de persona' : 'Cerrar sesión'}</button>
             )}
           </Seccion>
+          <QuienesUsan />
           {FUNCIONES.deducibles && <Conceptos />}
         </div>
       </div>

@@ -212,3 +212,21 @@ dirección interna inventada que nunca ven.
 - Los camiones ya no se cargan a mano en esta app: todo lo de los camiones
   llega desde Mis Cargas. Al cargar un gasto o un vencimiento solo se elige
   Casa o Estudio.
+
+# Una sola cuenta para la pareja, y cada uno elige quién es
+
+La forma recomendada de que entren los clientes. Reemplaza a la de
+`VITE_PERFILES` de más arriba (que sigue funcionando, pero no hace falta).
+
+- [ ] SQL Editor: correr `supabase/09_perfiles.sql`.
+- [ ] Authentication → Users → Add user: crear la cuenta con el mail real de
+      uno de ellos y una contraseña, con "Auto Confirm User".
+- [ ] SQL Editor: correr `supabase/05_crear_hogar.sql` con ese mail (y el tuyo
+      en la misma lista, para que quede en el mismo hogar que ya existe).
+- [ ] Entrar a la app con esa cuenta → Ajustes → "Quiénes usan esta cuenta" →
+      agregar "Joel" y "Laura".
+- Desde ahí, en cada celular donde entren con esa cuenta la app pregunta una
+  vez "¿Quién sos?" y lo que carguen queda a ese nombre. Se cambia desde
+  Ajustes → "Cambiar de persona en este dispositivo".
+- Tu cuenta no tiene nombres cargados, así que a vos no te pregunta nada y no
+  aparecés en esa lista.
