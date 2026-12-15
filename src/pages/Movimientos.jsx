@@ -3,10 +3,9 @@ import { useSearchParams } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import Encabezado from '../components/Encabezado.jsx'
 import { ListaMovimientos } from '../components/Listas.jsx'
-import { Monto } from '../components/ui.jsx'
+import { Monto, Seccion } from '../components/ui.jsx'
 import { aCentavos, aPesos, delMes } from '../lib/calculos.js'
 import { AREA } from '../lib/areas.js'
-import { nombreMes } from '../lib/fechas.js'
 import { tituloMovimiento } from '../lib/textos.js'
 
 const sinAcentos = (t) => (t ?? '').toString().normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
@@ -85,8 +84,8 @@ export default function Movimientos() {
   return (
     <>
       <Encabezado titulo="Movimientos" tituloCelular="Movimientos" />
-      <div className="space-y-4 px-4 py-4 md:px-10 md:py-0">
-        <div className="space-y-2 md:flex md:flex-wrap md:items-center md:gap-2 md:space-y-0">
+      <div className="space-y-4 px-3 py-3 md:px-10 md:py-0">
+        <div className="panel space-y-2 p-3 md:flex md:flex-wrap md:items-center md:gap-2 md:space-y-0">
           <input
             type="search"
             className="campo md:w-72"
@@ -141,13 +140,17 @@ export default function Movimientos() {
           )}
         </div>
 
-        <p className="text-chico text-suave">
-          {filtrados.length} {filtrados.length === 1 ? 'movimiento' : 'movimientos'} en {nombreMes(mes)}{hayFiltros ? ` (de ${movsMes.length})` : ''}.
-          {total.entro > 0 && <> Entró <Monto valor={total.entro} className="text-tinta" />.</>}
-          {total.salio > 0 && <> Salió <Monto valor={total.salio} className="text-tinta" />.</>}
-        </p>
-
-        <div className={cargando ? 'opacity-60' : ''}>
+        <Seccion
+          titulo={`${filtrados.length} ${filtrados.length === 1 ? 'movimiento' : 'movimientos'}${hayFiltros ? ` de ${movsMes.length}` : ''}`}
+          accion={(
+            <span className="text-right text-chico text-suave">
+              {total.entro > 0 && <>Entró <Monto valor={total.entro} className="text-tinta" /></>}
+              {total.entro > 0 && total.salio > 0 && <br className="sm:hidden" />}
+              {total.salio > 0 && <span className="sm:ml-3">Salió <Monto valor={total.salio} className="text-tinta" /></span>}
+            </span>
+          )}
+          className={cargando ? 'opacity-60' : ''}
+        >
           <ListaMovimientos
             movimientos={filtrados}
             pendientes={aparte}
@@ -155,7 +158,7 @@ export default function Movimientos() {
             sinArea={Boolean(f.area)}
             vacio={hayFiltros ? 'Nada coincide con lo que buscás en este mes.' : 'Todavía no hay movimientos en este mes.'}
           />
-        </div>
+        </Seccion>
       </div>
     </>
   )

@@ -1,6 +1,7 @@
 /** @type {import('tailwindcss').Config} */
-// Estilo de planilla: página clara, grises cálidos, una sola tipografía y un
-// solo azul. Las secciones se separan con título y filete, no con cajas.
+// Estilo de planilla: grises cálidos, una sola tipografía y un solo azul.
+// Cada sección es un panel recto con su título en una banda, como las
+// ventanas de un sistema de gestión.
 // El color siempre significa algo: azul se puede tocar o está elegido, verde
 // es plata que entra, rojo es un resultado en contra.
 export default {
@@ -21,12 +22,15 @@ export default {
       // hospital. La página es un blanco apenas tibio; los campos y los
       // botones, blancos, para que se note dónde se escribe y dónde se toca.
       colors: {
-        papel: '#fbfaf7',
-        banda: '#f3f1ec',
-        fondo: '#f3f1ec',
-        relleno: '#f3f1ec',
+        // La página es un tono más oscuro que los paneles, para que cada
+        // bloque se recorte solo y la vista sepa dónde empieza y termina.
+        pagina: '#efebe4',
+        papel: '#fdfcf9',
+        banda: '#f5f2ec',
+        fondo: '#f5f2ec',
+        relleno: '#f5f2ec',
         borde: '#e8e4db',
-        control: '#cfc9bd',
+        control: '#d3cdc1',
         tinta: '#2b2925',
         suave: '#6b665d',
         acento: { DEFAULT: '#33658a', oscuro: '#28526f', claro: '#e8f0f5' },

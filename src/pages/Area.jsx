@@ -180,8 +180,8 @@ export default function Area() {
   return (
     <>
       <Encabezado titulo={AREA[area].nombre} volver="/" nuevoHref={`/nuevo?area=${area}`} />
-      <div className="space-y-7 px-4 py-4 md:px-10 md:py-0">
-        <section className="space-y-3">
+      <div className="space-y-4 px-3 py-3 md:px-10 md:py-0">
+        <section className="panel space-y-3 p-4">
           <div>
             <div className="text-chico text-suave">
               {soloGastos ? `Gastos de ${articulo} en ${nombreMes(mes)}` : `Le quedó ${area === 'estudio' ? 'al estudio' : `a ${articulo}`} en ${nombreMes(mes)}`}
@@ -192,14 +192,16 @@ export default function Area() {
           {esCamiones && <EstadoMisCargas />}
         </section>
 
-        <div className="grid gap-7 md:grid-cols-2 md:gap-10">
+        <div className="grid items-start gap-4 md:grid-cols-2">
           {esCamiones && <PorCamion mes={mes} movimientos={movimientos} />}
           <PorCategoria r={r} area={area} />
           <GastosFijos area={area} movs={movsArea} />
         </div>
 
         {tienePersonas && (
-          <p><Link to="/sueldos" className={enlace}>Sueldos de {articulo}: historial y aguinaldo</Link></p>
+          <Link to="/sueldos" className={`panel flex min-h-[2.75rem] items-center justify-between gap-3 px-4 ${enlace}`}>
+            <span>Sueldos de {articulo}: historial y aguinaldo</span><span aria-hidden="true">›</span>
+          </Link>
         )}
 
         <Seccion titulo={`Movimientos de ${nombreMes(mes)}`}>
