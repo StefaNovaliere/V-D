@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { useStore, nombreMiembro } from '../store/useStore.js'
+import { useStore, quienCargo } from '../store/useStore.js'
 import { agruparParaLista, textoDias } from '../lib/calculos.js'
 import { AREA } from '../lib/areas.js'
 import { diaMes, fechaLarga, mesDe, nombreMes } from '../lib/fechas.js'
@@ -8,10 +8,10 @@ import { plata } from '../lib/formato.js'
 import { Monto, Vacio } from './ui.jsx'
 
 /** Lo que distingue un movimiento de otro, más allá del título. */
-function datosDe(mov, { miembros, personas, cuentas }) {
+function datosDe(mov, { miembros, personas, cuentas, perfiles }) {
   const cuenta = cuentas.find((c) => c.id === mov.cuenta_id)
   const medio = mov.cheque_id ? `Cheque${cuenta ? ` ${cuenta.nombre}` : ''}` : cuenta?.nombre ?? ''
-  const quien = mov.origen === 'mis_cargas' ? 'Mis Cargas' : nombreMiembro(miembros, mov.creado_por) ?? (mov.origen === 'fijo' ? 'Se anotó solo' : '')
+  const quien = mov.origen === 'mis_cargas' ? 'Mis Cargas' : quienCargo(mov, miembros, perfiles) ?? (mov.origen === 'fijo' ? 'Se anotó solo' : '')
   const extras = []
   if (mov.cuotas_total > 1) extras.push(`cuota ${mov.cuota_numero} de ${mov.cuotas_total}`)
   if (mov.fecha_compra && mesDe(mov.fecha_compra) !== mesDe(mov.fecha)) extras.push(`${mov.cheque_id ? 'entregado' : 'comprado'} el ${diaMes(mov.fecha_compra)}`)
@@ -45,7 +45,8 @@ export function ListaMovimientos({ movimientos, pendientes = [], limite, porDia 
   const miembros = useStore((s) => s.miembros)
   const personas = useStore((s) => s.personas)
   const cuentas = useStore((s) => s.cuentas)
-  const contexto = { miembros, personas, cuentas }
+  const perfiles = useStore((s) => s.perfiles)
+  const contexto = { miembros, personas, cuentas, perfiles }
 
   // De una compra en cuotas que todavía no empezó a pagarse alcanza con una fila.
   const vistas = new Set()

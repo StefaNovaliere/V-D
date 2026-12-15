@@ -34,6 +34,13 @@ export default function Movimientos() {
   const categorias = useStore((s) => s.categorias)
   const cuentas = useStore((s) => s.cuentas)
   const miembros = useStore((s) => s.miembros)
+  const perfiles = useStore((s) => s.perfiles)
+  // Quién cargó: los nombres de una cuenta compartida y, de las demás cuentas, su dueño.
+  const quienes = [
+    ...perfiles.map((p) => ({ valor: `p:${p.id}`, nombre: p.nombre })),
+    ...miembros.filter((m) => !perfiles.some((p) => p.user_id === m.user_id)).map((m) => ({ valor: m.user_id, nombre: m.nombre })),
+  ]
+  const loCargo = (m, quien) => (quien.startsWith('p:') ? m.perfil_id === quien.slice(2) : m.creado_por === quien && !m.perfil_id)
   const cargando = useStore((s) => s.cargandoMovimientos)
   const pendientes = useStore((s) => s.pendientes)
   const [masFiltros, setMasFiltros] = useState(false)
@@ -65,7 +72,7 @@ export default function Movimientos() {
       if (f.tipo && m.tipo !== f.tipo) return false
       if (f.categoria && m.categoria_id !== f.categoria) return false
       if (f.cuenta === 'ninguna' ? m.cuenta_id : f.cuenta && m.cuenta_id !== f.cuenta) return false
-      if (f.quien && m.creado_por !== f.quien) return false
+      if (f.quien && !loCargo(m, f.quien)) return false
       if (q) {
         if (!coincide(m, q, categorias)) return false
       }
@@ -85,7 +92,7 @@ export default function Movimientos() {
       if (f.tipo && m.tipo !== f.tipo) return false
       if (f.categoria && m.categoria_id !== f.categoria) return false
       if (f.cuenta === 'ninguna' ? m.cuenta_id : f.cuenta && m.cuenta_id !== f.cuenta) return false
-      if (f.quien && m.creado_por !== f.quien) return false
+      if (f.quien && !loCargo(m, f.quien)) return false
       return !q || coincide(m, q, categorias)
     })
   }, [pendientes, f.q, f.area, f.tipo, f.categoria, f.cuenta, f.quien, categorias])
@@ -140,10 +147,10 @@ export default function Movimientos() {
                 <option value="ninguna">Sin medio de pago</option>
               </select>
             )}
-            {miembros.length > 1 && (
+            {quienes.length > 1 && (
               <select className="campo md:w-auto" value={f.quien} onChange={(e) => cambiar('quien', e.target.value)} aria-label="Quién lo cargó">
                 <option value="">Cargó cualquiera</option>
-                {miembros.map((m) => <option key={m.user_id} value={m.user_id}>Cargó {m.nombre}</option>)}
+                {quienes.map((q) => <option key={q.valor} value={q.valor}>Cargó {q.nombre}</option>)}
               </select>
             )}
           </div>
