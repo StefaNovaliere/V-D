@@ -129,6 +129,8 @@ export function estadoTarjeta(tarjeta, deuda, resumenes, hoyIso) {
     deuda: Number(deuda) || 0,
     limite,
     disponible: limite === null ? null : aPesos(aCentavos(limite) - aCentavos(deuda)),
+    // Si pagaron de más, lo que ya tienen adelantado de los resúmenes que vienen.
+    aFavor: aPesos(Math.max(0, futuros - aCentavos(deuda))),
   }
 }
 
@@ -241,8 +243,8 @@ export function calcularResumenes(cuentas, movimientos, desde) {
  */
 export function totalDisponible(cuentas, saldos) {
   const total = { ARS: 0, USD: 0, deudaTarjetas: 0, chequesPendientes: 0 }
+  // Una cuenta que ya no se usa sigue contando mientras tenga plata o deuda.
   for (const c of cuentas) {
-    if (!c.activa) continue
     const s = saldos[c.id]
     if (!s) continue
     if (c.tipo === 'tarjeta') total.deudaTarjetas += aCentavos(s.saldo)
@@ -270,7 +272,7 @@ export function totalDisponible(cuentas, saldos) {
 export function compromisos(cuentas, saldos, resumenes, cheques, hoyIso) {
   const lista = []
   for (const c of cuentas) {
-    if (!esTarjeta(c) || !c.activa) continue
+    if (!esTarjeta(c)) continue
     const e = estadoTarjeta(c, saldos[c.id]?.saldo ?? 0, resumenes.filter((r) => r.cuenta_id === c.id), hoyIso)
     if (e.aPagar <= 0) continue
     lista.push({
@@ -307,7 +309,9 @@ export function textoMedio(mov, cuentas) {
 // Reparto en los formularios
 // ---------------------------------------------------------------------------
 
-export const OTRAS_AREAS = { casa: ['estudio', 'camiones'], estudio: ['casa', 'camiones'], camiones: ['casa', 'estudio'] }
+// Un gasto se reparte entre la casa y el estudio; los camiones no entran,
+// porque lo suyo llega de Mis Cargas.
+export const OTRAS_AREAS = { casa: ['estudio'], estudio: ['casa'], camiones: [] }
 
 /**
  * Convierte lo elegido en un formulario en las partes que se guardan. El

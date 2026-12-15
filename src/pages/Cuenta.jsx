@@ -32,6 +32,18 @@ function useHistoria(cuenta, version) {
   return datos?.id === id ? datos : null
 }
 
+/**
+ * Por qué una fila de la lista no mueve el saldo que se ve arriba: lo
+ * anterior al saldo inicial ya estaba contado en él, y lo fechado más
+ * adelante se cuenta recién ese día.
+ */
+function notaDeSaldo(fecha, cuenta) {
+  if (esTarjeta(cuenta)) return null
+  if (fecha < cuenta.fecha_inicial) return 'Anterior al saldo inicial: ya está contado en él.'
+  if (fecha > hoy()) return 'Todavía no pasó: se cuenta ese día.'
+  return null
+}
+
 function FilaMov({ mov, cuenta, categorias, comoCompra = false }) {
   const entra = mov.tipo === 'ingreso'
   const valor = cuenta.moneda === 'USD' ? mov.monto_original : mov.monto
@@ -44,6 +56,7 @@ function FilaMov({ mov, cuenta, categorias, comoCompra = false }) {
           {mov.cuotas_total > 1 && (comoCompra ? `, en ${mov.cuotas_total} cuotas (cada una)` : `, cuota ${mov.cuota_numero} de ${mov.cuotas_total}`)}
           {mov.cheque_id && ', con cheque'}
         </div>
+        {!mov.cheque_id && notaDeSaldo(mov.fecha, cuenta) && <div className="break-words text-chico text-aviso">{notaDeSaldo(mov.fecha, cuenta)}</div>}
       </div>
       <Monto valor={valor} tipo={entra ? 'ingreso' : 'gasto'} moneda={cuenta.moneda} className="text-base" />
     </Link>
@@ -64,6 +77,7 @@ function FilaPase({ pase, cuenta, cuentas, onBorrar }) {
         <div className="break-words text-chico text-suave">
           {diaMes(pase.fecha)}{pase.resumen ? ` · resumen de ${tituloMes(pase.resumen).toLowerCase()}` : ''}{pase.nota ? ` · ${pase.nota}` : ''}
         </div>
+        {notaDeSaldo(pase.fecha, cuenta) && <div className="break-words text-chico text-aviso">{notaDeSaldo(pase.fecha, cuenta)}</div>}
       </div>
       <Monto
         valor={sale ? pase.monto : pase.monto_destino}
@@ -154,6 +168,7 @@ export default function Cuenta() {
                 ? <Renglon nombre="Disponible" detalle="Falta cargar el límite"><button type="button" className="text-acento" onClick={() => setEditar(true)}>Cargarlo</button></Renglon>
                 : <Renglon nombre="Disponible" detalle={<>de <Monto valor={e.limite} /> de límite</>} fuerte><Monto valor={e.disponible} className={e.disponible < 0 ? 'text-negativo' : ''} /></Renglon>}
               <Renglon nombre="Deben en total" detalle="Con las cuotas que faltan"><Monto valor={e.deuda} /></Renglon>
+              {e.aFavor > 0 && <Renglon nombre="Ya adelantaron" detalle="De los resúmenes que vienen"><Monto valor={e.aFavor} /></Renglon>}
             </div>
           ) : (
             <div>
@@ -171,6 +186,7 @@ export default function Cuenta() {
               <button type="button" className="boton-fantasma" onClick={() => setPase(true)}>Pasar plata</button>
             )}
             {tarjeta && <Link to={`/nuevo?cuenta=${cuenta.id}&anterior=1`} className="boton-fantasma">Cargar cuotas que ya venían</Link>}
+            {tarjeta && <button type="button" className="boton-fantasma" onClick={() => setPagar(e.resumen)}>{e.aPagar > 0 ? 'Pagar o cargar intereses' : 'Cargar intereses o cargos'}</button>}
             <button type="button" className="boton-fantasma" onClick={() => setCorregir(cuenta)}>Corregir saldo</button>
             <button type="button" className="boton-fantasma" onClick={() => setEditar(true)}>Editar</button>
           </div>
@@ -196,7 +212,7 @@ export default function Cuenta() {
                       <div className="text-base">{tituloMes(r.resumen)}{vigente && ' (el próximo)'}</div>
                       <div className="text-chico text-suave">
                         Vence el {diaMes(vence)}{vigente ? ` · ${textoDias(e.dias)}` : ''}
-                        {vigente && Math.abs(e.arrastre) >= 1 && (e.arrastre > 0 ? ' · más lo que quedó sin pagar' : ' · ya pagaron una parte')}
+                        {vigente && Math.abs(e.arrastre) >= 1 && (e.arrastre > 0 ? ' · más lo que quedó sin pagar' : e.aPagar > 0 ? ' · ya pagaron una parte' : ' · ya está pago')}
                       </div>
                     </button>
                     <Monto valor={vigente ? e.aPagar : r.total} className="text-base font-semibold" />
@@ -288,8 +304,8 @@ export default function Cuenta() {
         )}
       </Hoja>
 
-      <Hoja abierta={Boolean(aBorrar)} onCerrar={() => setABorrar(null)} titulo="¿Borrar este pase?">
-        <p className="text-base text-suave">Los saldos de las dos cuentas vuelven a como estaban antes.</p>
+      <Hoja abierta={Boolean(aBorrar)} onCerrar={() => setABorrar(null)} titulo={aBorrar?.tipo === 'pago_tarjeta' ? '¿Borrar este pago?' : '¿Borrar este pase?'}>
+        <p className="text-base text-suave">{aBorrar?.tipo === 'pago_tarjeta' ? 'La plata vuelve a la cuenta y la deuda de la tarjeta, a como estaba.' : 'Los saldos de las dos cuentas vuelven a como estaban antes.'}</p>
         <div className="mt-4 flex gap-3">
           <button type="button" className="boton-secundario flex-1" onClick={() => setABorrar(null)}>No</button>
           <button type="button" className="boton-peligro flex-1" onClick={borrarPase}>Sí, borrar</button>

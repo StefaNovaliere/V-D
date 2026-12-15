@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { useStore } from '../store/useStore.js'
 import { siguienteVencimiento } from '../lib/calculos.js'
-import { AREA, FRECUENCIAS } from '../lib/areas.js'
+import { AREA, AREAS_DE_CARGA, FRECUENCIAS } from '../lib/areas.js'
 import { fechaLarga, hoy } from '../lib/fechas.js'
 import { formatearEntrada, leerMonto, montoAEntrada } from '../lib/formato.js'
 import { Campo, Hoja, Interruptor, Segmentado } from './ui.jsx'
-import { Reparto, SelectorMedio } from './Medios.jsx'
+import { Reparto, SelectCategoria, SelectorMedio } from './Medios.jsx'
 import { partesDeReparto, repartoAFormulario, repartoValido } from '../lib/cuentas.js'
 
 function CampoMonto({ valor, onCambio, etiqueta = 'Monto', moneda = 'ARS', ayuda }) {
@@ -59,17 +59,14 @@ export function HojaPagar({ fijo, onCerrar }) {
         <form onSubmit={pagar} className="space-y-4">
           <p className="text-base text-suave">
             Vence el {fechaLarga(fijo.proximo_vencimiento)}. Al pagarlo se carga el gasto en {AREA[fijo.area].nombre} y
-            el próximo vencimiento pasa al {fechaLarga(siguienteVencimiento(fijo.proximo_vencimiento, fijo.frecuencia), true)}.
+            el próximo vencimiento pasa al {fechaLarga(siguienteVencimiento(fijo.proximo_vencimiento, fijo.frecuencia, fijo.dia_del_mes), true)}.
             {repartoValido(fijo.reparto) && ` Se reparte: ${fijo.reparto.map((p) => `${AREA[p.area].nombre} ${p.pct} %`).join(', ')}.`}
           </p>
           <CampoMonto valor={monto} onCambio={setMonto} etiqueta="Monto pagado" />
           <Campo etiqueta="Fecha de pago">
             <input type="date" className="campo" value={fecha} onChange={(e) => setFecha(e.target.value)} required />
           </Campo>
-          <div>
-            <div className="rotulo mb-2">Con qué lo pagaron</div>
-            <SelectorMedio tipo="gasto" valor={medio} onCambio={setMedio} sinCheque />
-          </div>
+          <SelectorMedio tipo="gasto" valor={medio} onCambio={setMedio} sinCheque titulo="¿Con qué lo pagaron? (si no eligen nada, no baja el saldo de ninguna cuenta)" />
           {error && <p role="alert" className="text-base text-negativo">{error}</p>}
           <button type="submit" className="boton-primario w-full py-3.5" disabled={guardando}>
             {guardando ? 'Guardando…' : 'Cargar el pago'}
@@ -80,7 +77,7 @@ export function HojaPagar({ fijo, onCerrar }) {
   )
 }
 
-const OPCIONES_AREA = ['casa', 'estudio', 'camiones'].map((a) => ({ valor: a, nombre: AREA[a].nombre, area: a }))
+const opcionDeArea = (a) => ({ valor: a, nombre: AREA[a].nombre, area: a })
 
 /** Alta o edición de un gasto fijo con vencimiento. */
 export function HojaGastoFijo({ abierta, fijo, inicial, onCerrar }) {
@@ -97,9 +94,9 @@ function FormGastoFijo({ fijo, inicial, onCerrar }) {
   const borrarGastoFijo = useStore((s) => s.borrarGastoFijo)
   const avisar = useStore((s) => s.avisar)
   const base = fijo ?? inicial ?? {}
-  const [area, setArea] = useState(base.area ?? 'camiones')
+  const [area, setArea] = useState(base.area ?? 'casa')
   const [categoriaId, setCategoriaId] = useState(
-    base.categoria_id ?? categorias.find((c) => c.area === (base.area ?? 'camiones') && c.tipo === 'gasto' && c.clave === base.clave)?.id ?? '',
+    base.categoria_id ?? categorias.find((c) => c.area === (base.area ?? 'casa') && c.tipo === 'gasto' && c.clave === base.clave)?.id ?? '',
   )
   const [concepto, setConcepto] = useState(base.concepto ?? '')
   const [detalle, setDetalle] = useState(base.detalle ?? '')
@@ -111,13 +108,12 @@ function FormGastoFijo({ fijo, inicial, onCerrar }) {
   const [automatico, setAutomatico] = useState(base.automatico ?? false)
   const [activo, setActivo] = useState(base.activo ?? true)
   const [medio, setMedio] = useState({ cuentaId: base.cuenta_id ?? null, cheque: false })
-  const [reparto, setReparto] = useState(() => repartoAFormulario(base.reparto, base.area ?? 'camiones'))
+  const [reparto, setReparto] = useState(() => repartoAFormulario(base.reparto, base.area ?? 'casa'))
   const [error, setError] = useState(null)
   const [guardando, setGuardando] = useState(false)
   const [confirmar, setConfirmar] = useState(false)
   const esSueldo = Boolean(fijo?.persona_id)
 
-  const opciones = categorias.filter((c) => c.area === area && c.tipo === 'gasto' && c.activa && c.clave !== 'mis_cargas')
 
   async function guardar(e) {
     e.preventDefault()
@@ -162,16 +158,14 @@ function FormGastoFijo({ fijo, inicial, onCerrar }) {
         </p>
       ) : (
         <>
-          <Segmentado opciones={OPCIONES_AREA} valor={area} onCambio={(a) => { setArea(a); setCategoriaId(''); setReparto({ activo: false, areas: {} }) }} etiqueta="Área" />
+          <Segmentado opciones={[...AREAS_DE_CARGA, ...(fijo?.area === 'camiones' ? ['camiones'] : [])].map(opcionDeArea)} valor={area} onCambio={(a) => { setArea(a); setCategoriaId(''); setReparto({ activo: false, areas: {} }) }} etiqueta="Área" />
           <Campo etiqueta="Nombre">
-            <input className="campo" value={concepto} onChange={(e) => setConcepto(e.target.value)} placeholder="Seguro de los camiones" />
+            <input className="campo" value={concepto} onChange={(e) => setConcepto(e.target.value)} placeholder="Ej.: Seguro del auto" />
           </Campo>
-          <Campo etiqueta="Categoría">
-            <select className="campo" value={categoriaId} onChange={(e) => setCategoriaId(e.target.value)}>
-              <option value="">Elegí…</option>
-              {opciones.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-            </select>
-          </Campo>
+          <div>
+            <span className="rotulo mb-1.5 block">Categoría</span>
+            <SelectCategoria area={area} valor={categoriaId} onCambio={setCategoriaId} />
+          </div>
           <CampoMonto valor={monto} onCambio={setMonto} etiqueta="Monto de cada pago" />
         </>
       )}
@@ -200,10 +194,7 @@ function FormGastoFijo({ fijo, inicial, onCerrar }) {
       {!esSueldo && categoriaId && (
         <Reparto area={area} categoriaId={categoriaId} monto={leerMonto(monto) ?? 0} valor={reparto} onCambio={setReparto} />
       )}
-      <div>
-        <div className="rotulo mb-2">Con qué se paga siempre (opcional)</div>
-        <SelectorMedio tipo="gasto" valor={medio} onCambio={setMedio} sinCheque />
-      </div>
+      <SelectorMedio tipo="gasto" valor={medio} onCambio={setMedio} sinCheque titulo="Con qué se paga siempre (opcional)" />
       {!esSueldo && (
         <div className="flex min-h-[2.75rem] items-center justify-between gap-3">
           <span className="text-base">Es un vencimiento impositivo</span>

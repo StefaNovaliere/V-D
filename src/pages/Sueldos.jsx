@@ -6,6 +6,7 @@ import { CampoMonto, HojaPagar } from '../components/Pagos.jsx'
 import { Campo, Chips, Hoja, Interruptor, Monto, PuntoArea, Rotulo, Segmentado, Tarjeta, Vacio } from '../components/ui.jsx'
 import { aguinaldoSugerido } from '../lib/calculos.js'
 import { AREA } from '../lib/areas.js'
+import { SelectorMedio } from '../components/Medios.jsx'
 import { fechaCorta, fechaLarga, hoy, semestreDe, sumarMesesAFecha } from '../lib/fechas.js'
 import { leerMonto, montoAEntrada } from '../lib/formato.js'
 
@@ -111,6 +112,7 @@ function HojaAguinaldo({ persona, pagos, onCerrar }) {
   const [fecha, setFecha] = useState(hoy())
   const sugerido = aguinaldoSugerido(persona, pagos, categorias, fecha)
   const [monto, setMonto] = useState(montoAEntrada(sugerido))
+  const [medio, setMedio] = useState({ cuentaId: null, cheque: false })
   const [error, setError] = useState(null)
   const [guardando, setGuardando] = useState(false)
   const semestre = semestreDe(fecha)
@@ -127,6 +129,7 @@ function HojaAguinaldo({ persona, pagos, onCerrar }) {
         tipo: 'gasto', area: persona.area, categoria_id: cat.id, monto: n, fecha,
         nota: `Aguinaldo ${semestre.desde.slice(5, 7) === '01' ? '1.er' : '2.º'} semestre`,
         persona_id: persona.id, concepto_deducible_id: cat.concepto_deducible_id,
+        cuenta_id: medio.cuentaId,
       })
       avisar('Aguinaldo cargado')
       onCerrar()
@@ -147,6 +150,7 @@ function HojaAguinaldo({ persona, pagos, onCerrar }) {
         <input type="date" className="campo" value={fecha} onChange={(e) => setFecha(e.target.value)} />
       </Campo>
       <CampoMonto valor={monto} onCambio={setMonto} etiqueta="Monto" />
+      <SelectorMedio tipo="gasto" valor={medio} onCambio={setMedio} sinCheque />
       {error && <p role="alert" className="text-base text-negativo">{error}</p>}
       <button type="submit" className="boton-primario w-full py-3.5" disabled={guardando}>Cargar aguinaldo</button>
     </form>

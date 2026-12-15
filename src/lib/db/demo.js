@@ -4,11 +4,11 @@
 
 import { hoy, sumarMeses } from '../fechas.js'
 import { siguienteVencimiento } from '../calculos.js'
-import { calcularResumenes, calcularSaldos, repartir, resumenDe } from '../cuentas.js'
+import { calcularResumenes, calcularSaldos, repartir, resumenDe, vencimientoDeResumen } from '../cuentas.js'
 import { crearSemilla, DADORES_DEMO, detalleDemoMisCargas, HOGAR, LAURA, nuevoId, PATENTES_DEMO } from './semilla.js'
 
 // v3: suma cuentas, tarjetas, cheques y pases entre cuentas.
-const CLAVE = 'cuentas-familia-demo-v7'
+const CLAVE = 'cuentas-familia-demo-v8'
 const CLAVE_VACIA = 'cuentas-familia-demo-vacia'
 const CLAVE_ARCHIVOS = 'cuentas-familia-demo-archivos'
 
@@ -303,10 +303,13 @@ export function crearDemo() {
             const ya = t.movimientos.some((m) => m.gasto_fijo_id === g.id && m.periodo === g.proximo_vencimiento)
             if (!ya) {
               const cuenta = t.cuentas.find((c) => c.id === g.cuenta_id)
+              // Con tarjeta cuenta el día en que vence el resumen, como cualquier compra.
+              const resumen = cuenta?.tipo === 'tarjeta' ? resumenDe(g.proximo_vencimiento, cuenta) : null
               const comun = {
-                tipo: 'gasto', fecha: g.proximo_vencimiento, nota: g.concepto, creado_por: null, origen: 'fijo',
-                gasto_fijo_id: g.id, periodo: g.proximo_vencimiento, cuenta_id: g.cuenta_id ?? null,
-                resumen: cuenta?.tipo === 'tarjeta' ? resumenDe(g.proximo_vencimiento, cuenta) : null,
+                tipo: 'gasto', fecha: resumen ? vencimientoDeResumen(resumen, cuenta) : g.proximo_vencimiento,
+                fecha_compra: resumen ? g.proximo_vencimiento : null,
+                nota: g.concepto, creado_por: null, origen: 'fijo',
+                gasto_fijo_id: g.id, periodo: g.proximo_vencimiento, cuenta_id: g.cuenta_id ?? null, resumen,
               }
               if (Array.isArray(g.reparto) && g.reparto.length > 1) {
                 const grupo = nuevoId()
@@ -328,7 +331,7 @@ export function crearDemo() {
               }
               cargados++
             }
-            g.proximo_vencimiento = siguienteVencimiento(g.proximo_vencimiento, g.frecuencia)
+            g.proximo_vencimiento = siguienteVencimiento(g.proximo_vencimiento, g.frecuencia, g.dia_del_mes)
             vueltas++
           }
         }

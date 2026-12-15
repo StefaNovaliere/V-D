@@ -1,6 +1,10 @@
 // Las tres áreas son fijas. El orden es el del boceto aprobado.
 export const AREAS = ['estudio', 'camiones', 'casa']
 
+// Las áreas en las que se carga a mano. Lo de los camiones no se carga acá:
+// llega todo desde Mis Cargas, para no anotar lo mismo en dos lugares.
+export const AREAS_DE_CARGA = ['casa', 'estudio']
+
 // Clases completas (Tailwind no ve clases armadas con template strings).
 export const AREA = {
   casa: {
@@ -49,7 +53,5 @@ export function mesesDeFrecuencia(valor) {
 // categoría: la fecha y el monto los carga la familia, porque cambian.
 export const ATAJOS_IMPOSITIVOS = [
   { concepto: 'Monotributo', area: 'estudio', clave: 'monotributo' },
-  { concepto: 'Ingresos Brutos', area: 'camiones', clave: 'iibb' },
   { concepto: 'Aportes casas particulares', area: 'casa', clave: 'aportes_cp' },
-  { concepto: 'Seguro de los camiones', area: 'camiones', clave: 'seguro' },
 ]

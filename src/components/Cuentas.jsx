@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useStore } from '../store/useStore.js'
-import { AREA } from '../lib/areas.js'
+import { AREA, AREAS_DE_CARGA } from '../lib/areas.js'
 import { CLASES_CUENTA, esTarjeta, estadoTarjeta } from '../lib/cuentas.js'
 import { fechaLarga, hoy, tituloMes } from '../lib/fechas.js'
 import { leerMonto, montoAEntrada, plata } from '../lib/formato.js'
@@ -71,7 +71,11 @@ function FormCuenta({ cuenta, tipoInicial, onCerrar }) {
     try {
       await guardarCuenta({
         tipo, nombre: nombreFinal, banco, clase, moneda,
-        saldo_inicial: !tarjeta && enRojo ? -monto : monto,
+        // En una tarjeta el saldo inicial puede haber quedado negativo por una
+        // corrección: si no lo tocaron, se conserva tal cual.
+        saldo_inicial: tarjeta
+          ? (cuenta && monto === Math.abs(Number(cuenta.saldo_inicial)) ? Number(cuenta.saldo_inicial) : monto)
+          : (enRojo ? -monto : monto),
         fecha_inicial: fecha,
         descubierto: leerMonto(descubierto),
         limite: leerMonto(limite),
@@ -171,7 +175,7 @@ function FormCuenta({ cuenta, tipoInicial, onCerrar }) {
           />
           {tipo === 'banco' && (
             <div className="flex min-h-[2.75rem] items-center justify-between gap-3">
-              <span className="text-base">Ese saldo es en rojo (descubierto)</span>
+              <span className="min-w-0 text-base">La cuenta está en negativo (hoy le debemos esa plata al banco)</span>
               <Interruptor activo={enRojo} onCambio={setEnRojo} etiqueta="El saldo es negativo" />
             </div>
           )}
@@ -181,7 +185,7 @@ function FormCuenta({ cuenta, tipoInicial, onCerrar }) {
             </Campo>
           )}
           {tipo === 'banco' && clase === 'cuenta_corriente' && moneda === 'ARS' && (
-            <CampoMonto valor={descubierto} onCambio={setDescubierto} etiqueta="Descubierto acordado (opcional)" ayuda="Hasta cuánto pueden girar en rojo. Sirve para avisar si un cheque no llega a cubrirse." />
+            <CampoMonto valor={descubierto} onCambio={setDescubierto} etiqueta="Cuánto les deja el banco quedar en negativo (opcional)" ayuda="Es el descubierto que tienen acordado. Sirve para avisar si un cheque no llega a cubrirse." />
           )}
         </>
       )}
@@ -198,7 +202,8 @@ function FormCuenta({ cuenta, tipoInicial, onCerrar }) {
         confirmar ? (
           <div className="space-y-2">
             <p className="text-chico text-suave">
-              Los gastos e ingresos que la usaban no se borran: quedan sin medio de pago. Sí se borran sus pases y pagos.
+              Los gastos e ingresos que la usaban no se borran: quedan sin medio de pago. Sí se borran sus pases y los pagos
+              de tarjeta que salieron de acá, así que pueden cambiar el saldo de otras cuentas y la deuda de las tarjetas.
               Si solo dejaron de usarla, mejor apagá "En uso".
             </p>
             <div className="flex gap-3">
@@ -280,14 +285,30 @@ function FormPase({ origenInicial, onCerrar }) {
         No cuenta como gasto ni como ingreso.
       </p>
       <Campo etiqueta="Sale de">
-        <select className="campo" value={origenId} onChange={(e) => setOrigenId(e.target.value)}>{cuentas.map(opcion)}</select>
+        <select
+          className="campo"
+          value={origenId}
+          onChange={(e) => {
+            setOrigenId(e.target.value)
+            // El destino no puede ser la misma cuenta: pasa a la primera de las otras.
+            if (e.target.value === destinoId) setDestinoId(cuentas.find((c) => c.id !== e.target.value)?.id ?? '')
+          }}
+        >
+          {cuentas.map(opcion)}
+        </select>
       </Campo>
       <Campo etiqueta="Entra en">
         <select className="campo" value={destinoId} onChange={(e) => setDestinoId(e.target.value)}>
           {cuentas.filter((c) => c.id !== origenId).map(opcion)}
         </select>
       </Campo>
-      <CampoMonto valor={monto} onCambio={setMonto} moneda={origen?.moneda} etiqueta={cambio ? 'Cuánto sale' : 'Monto'} />
+      <CampoMonto
+        valor={monto}
+        onCambio={setMonto}
+        moneda={origen?.moneda}
+        etiqueta={cambio ? 'Cuánto sale' : 'Monto'}
+        ayuda={origen && sale > (saldos[origen.id]?.saldo ?? 0) + (Number(origen.descubierto) || 0) ? `En ${origen.nombre} hay ${plata(saldos[origen.id]?.saldo ?? 0, { moneda: origen.moneda })}: con este pase queda en negativo.` : undefined}
+      />
       {cambio && (
         <CampoMonto
           valor={montoDestino}
@@ -357,7 +378,7 @@ function FormCorregir({ cuenta, onCerrar }) {
       <CampoMonto valor={real} onCambio={setReal} moneda={cuenta.moneda} etiqueta={tarjeta ? 'Deuda real' : 'Saldo real'} />
       {cuenta.tipo === 'banco' && (
         <div className="flex min-h-[2.75rem] items-center justify-between gap-3">
-          <span className="text-base">Está en rojo</span>
+          <span className="min-w-0 text-base">La cuenta está en negativo (le debemos plata al banco)</span>
           <Interruptor activo={enRojo} onCambio={setEnRojo} etiqueta="El saldo real es negativo" />
         </div>
       )}
@@ -367,7 +388,7 @@ function FormCorregir({ cuenta, onCerrar }) {
   )
 }
 
-const OPCIONES_AREA = ['casa', 'estudio', 'camiones'].map((a) => ({ valor: a, nombre: AREA[a].nombre, area: a }))
+const OPCIONES_AREA = AREAS_DE_CARGA.map((a) => ({ valor: a, nombre: AREA[a].nombre, area: a }))
 const FORMAS = [
   { valor: 'total', nombre: 'Todo' },
   { valor: 'otro', nombre: 'Otro monto' },
@@ -397,11 +418,11 @@ function FormPagarTarjeta({ tarjeta, resumenInicial, onCerrar }) {
   const e0 = estadoTarjeta(tarjeta, deuda, todos.filter((r) => r.cuenta_id === tarjeta.id), hoy())
   const resumen = resumenInicial ?? e0.resumen
 
-  const [forma, setForma] = useState('total')
+  const [forma, setForma] = useState(e0.aPagar > 0 ? 'total' : 'nada')
   const [monto, setMonto] = useState('')
   const [origenId, setOrigenId] = useState(tarjeta.cuenta_pago_id && cuentas.some((c) => c.id === tarjeta.cuenta_pago_id) ? tarjeta.cuenta_pago_id : cuentas[0]?.id ?? '')
   const [fecha, setFecha] = useState(hoy())
-  const [conCargos, setConCargos] = useState(false)
+  const [conCargos, setConCargos] = useState(!(e0.aPagar > 0))
   const [cargos, setCargos] = useState('')
   const [areaCargos, setAreaCargos] = useState('casa')
   const [guardando, setGuardando] = useState(false)

@@ -28,9 +28,10 @@ function datosDe(mov, { miembros, personas, cuentas }) {
 function avisoPendiente(mov) {
   const mes = nombreMes(mesDe(mov.fecha))
   if (mov.cheque_id) return `Cheque: cuenta en ${mes}`
-  return mov.cuotas_total > 1
+  if (!(mov.cuotas_total > 1)) return `Tarjeta: entra en el resumen de ${mes}`
+  return mov.cuota_numero === 1
     ? `Tarjeta: ${mov.cuotas_total} cuotas, la primera en el resumen de ${mes}`
-    : `Tarjeta: entra en el resumen de ${mes}`
+    : `Tarjeta: la cuota ${mov.cuota_numero} de ${mov.cuotas_total} entra en el resumen de ${mes}`
 }
 
 /**

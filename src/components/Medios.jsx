@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Banknote, CreditCard, Landmark, ScrollText } from 'lucide-react'
 import { useStore } from '../store/useStore.js'
@@ -18,7 +19,8 @@ const chipClase = (activo) => `chip ${activo ? 'elegido' : 'sin-elegir'}`
  * lo mismo lo saca: el medio de pago es opcional.
  *   valor: { cuentaId, cheque }
  */
-export function SelectorMedio({ tipo, moneda = 'ARS', valor, onCambio, fijarCuenta = false, sinCheque = false }) {
+export function SelectorMedio({ tipo, moneda = 'ARS', valor, onCambio, fijarCuenta = false, sinCheque = false, titulo }) {
+  const rotulo = titulo ?? (tipo === 'gasto' ? '¿Con qué se pagó?' : '¿Dónde entró?')
   const cuentas = useStore((s) => s.cuentas)
   const opciones = cuentas.filter((c) => {
     if (!c.activa && c.id !== valor.cuentaId) return false
@@ -41,7 +43,7 @@ export function SelectorMedio({ tipo, moneda = 'ARS', valor, onCambio, fijarCuen
 
   return (
     <div>
-      <Rotulo className="mb-2.5">{tipo === 'gasto' ? '¿Con qué se pagó?' : '¿Dónde entró?'}</Rotulo>
+      {rotulo && <Rotulo className="mb-2.5">{rotulo}</Rotulo>}
       <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
         {opciones.map((c) => (
           <button
@@ -66,6 +68,60 @@ export function SelectorMedio({ tipo, moneda = 'ARS', valor, onCambio, fijarCuen
           </button>
         )}
       </div>
+    </div>
+  )
+}
+
+/**
+ * Elegir una categoría de una lista, con la opción de agregar una nueva ahí
+ * mismo, sin tener que ir a la pantalla de Categorías y volver.
+ */
+export function SelectCategoria({ area, tipo = 'gasto', valor, onCambio, etiqueta = 'Categoría', className = 'campo' }) {
+  const categorias = useStore((s) => s.categorias)
+  const crearCategoria = useStore((s) => s.crearCategoria)
+  const [nueva, setNueva] = useState(null) // null = cerrado, texto = escribiendo
+  const [error, setError] = useState(null)
+  // La que ya tiene queda a la vista aunque la hayan escondido.
+  const opciones = categorias.filter((c) => c.area === area && c.tipo === tipo && (c.activa || c.id === valor) && c.clave !== 'mis_cargas')
+
+  async function agregar() {
+    const nombre = (nueva ?? '').trim()
+    if (!nombre) return setNueva(null)
+    try {
+      const creada = await crearCategoria({ area, tipo, nombre })
+      onCambio(creada.id)
+      setNueva(null)
+      setError(null)
+    } catch (e) {
+      setError(e.message)
+    }
+    return null
+  }
+
+  return (
+    <div>
+      <select className={className} aria-label={etiqueta} value={valor ?? ''} onChange={(e) => onCambio(e.target.value)}>
+        <option value="">Elegí la categoría…</option>
+        {opciones.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+      </select>
+      {nueva === null ? (
+        <button type="button" className="boton-fantasma" onClick={() => setNueva('')}>Agregar una categoría nueva</button>
+      ) : (
+        <div className="mt-2 flex gap-2">
+          <input
+            className="campo min-w-0 flex-1"
+            autoFocus
+            maxLength={40}
+            aria-label={`Nombre de la categoría nueva de ${AREA[area].nombre}`}
+            placeholder={`Nueva categoría de ${AREA[area].nombre}`}
+            value={nueva}
+            onChange={(e) => setNueva(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); agregar() } }}
+          />
+          <button type="button" className="boton-secundario shrink-0" onClick={agregar}>Agregar</button>
+        </div>
+      )}
+      {error && <p role="alert" className="mt-1 text-chico text-negativo">{error}</p>}
     </div>
   )
 }
@@ -125,17 +181,14 @@ export function Reparto({ area, categoriaId, monto, valor, onCambio }) {
                     {i > 0 && montos && <span className="num text-suave">· {plata(montos[i])}</span>}
                   </div>
                   {pct > 0 && (
-                    <select
-                      className="mt-1.5 w-full rounded-lg border border-borde bg-white px-2.5 py-1.5 text-chico"
-                      aria-label={`Categoría en ${AREA[a].nombre}`}
-                      value={valor.areas[a]?.categoria_id ?? ''}
-                      onChange={(e) => cambiar(a, { categoria_id: e.target.value })}
-                    >
-                      <option value="">Elegí la categoría…</option>
-                      {categorias.filter((c) => c.area === a && c.tipo === 'gasto' && c.activa && c.clave !== 'mis_cargas').map((c) => (
-                        <option key={c.id} value={c.id}>{c.nombre}</option>
-                      ))}
-                    </select>
+                    <div className="mt-1.5">
+                      <SelectCategoria
+                        area={a}
+                        valor={valor.areas[a]?.categoria_id ?? ''}
+                        onCambio={(id) => cambiar(a, { categoria_id: id })}
+                        etiqueta={`Categoría en ${AREA[a].nombre}`}
+                      />
+                    </div>
                   )}
                 </div>
                 <label className="relative self-start">
