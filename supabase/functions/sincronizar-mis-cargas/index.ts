@@ -15,7 +15,7 @@
 //   supabase functions deploy sincronizar-mis-cargas
 // SUPABASE_URL, SUPABASE_ANON_KEY y SUPABASE_SERVICE_ROLE_KEY ya vienen.
 
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",

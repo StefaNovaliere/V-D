@@ -22,7 +22,7 @@
 //   supabase functions deploy ingreso-mensual --no-verify-jwt
 // (SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY ya vienen configurados)
 
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 
 const MES = /^\d{4}-(0[1-9]|1[0-2])$/;
 
