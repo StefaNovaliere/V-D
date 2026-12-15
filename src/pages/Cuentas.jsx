@@ -14,7 +14,7 @@ function BarraUso({ usado, limite }) {
   const pct = limite > 0 ? Math.min(100, Math.max(0, (usado / limite) * 100)) : 0
   const color = pct >= 90 ? 'bg-negativo' : pct >= 70 ? 'bg-camiones' : 'bg-acento'
   return (
-    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#eceef1]" role="img" aria-label={`Usado ${Math.round(pct)} % del límite`}>
+    <div className="h-1.5 w-full overflow-hidden rounded-full bg-relleno" role="img" aria-label={`Usado ${Math.round(pct)} % del límite`}>
       <div className={`h-full rounded-full ${color}`} style={{ width: `${pct}%` }} />
     </div>
   )
@@ -32,7 +32,7 @@ function FilaCuenta({ cuenta, saldo }) {
         <div className="truncate text-[14px] text-suave">{detalleCuenta(cuenta)}</div>
         {pendientes > 0 && (
           <div className={`text-[13px] ${despues < tope ? 'font-semibold text-negativo' : 'text-suave'}`}>
-            Cheques por debitarse: <Monto valor={pendientes} /> · quedarían <Monto valor={despues} />
+            Faltan debitarse cheques por <Monto valor={pendientes} />
             {despues < tope && ' · no alcanza'}
           </div>
         )}

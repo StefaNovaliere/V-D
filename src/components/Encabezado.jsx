@@ -14,7 +14,7 @@ export default function Encabezado({ titulo, tituloCelular, area, volver, conMes
   return (
     <>
       {/* Celular */}
-      <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-borde bg-white px-5 pb-3.5 pt-[max(0.875rem,env(safe-area-inset-top))] md:hidden">
+      <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b-2 border-tinta bg-white px-5 pb-3 pt-[max(0.875rem,env(safe-area-inset-top))] md:hidden">
         <div className="flex min-w-0 items-center gap-2.5">
           {volver && (
             <Link to={volver} className="-ml-1 rounded-lg p-1 text-suave" aria-label="Volver">
@@ -53,7 +53,7 @@ function FlechasMes() {
       <button type="button" onClick={() => setMes(sumarMeses(mes, -1))} className="rounded-lg p-1.5 text-suave hover:bg-white" aria-label="Mes anterior">
         <ChevronLeft size={18} />
       </button>
-      <span className="min-w-[9.5rem] rounded-xl border border-borde bg-white px-4 py-2 text-center font-semibold">
+      <span className="min-w-[9.5rem] rounded-xl border border-[#b3a992] bg-white px-4 py-2 text-center font-titulo font-semibold">
         {tituloMes(mes)}
       </span>
       <button type="button" onClick={() => setMes(sumarMeses(mes, 1))} className="rounded-lg p-1.5 text-suave hover:bg-white" aria-label="Mes siguiente">
@@ -75,7 +75,7 @@ function PastillaMes({ corta }) {
       <button
         type="button"
         onClick={() => setAbierta(true)}
-        className="shrink-0 rounded-full bg-[#eceef1] px-3 py-1 text-[14px] text-suave"
+        className="shrink-0 rounded-xl border border-[#b3a992] px-2.5 py-1 text-[14px] text-tinta"
       >
         {corta ? nombreMesCorto(mes) : 'Cambiar mes'}
       </button>

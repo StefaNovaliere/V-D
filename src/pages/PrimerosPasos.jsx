@@ -154,7 +154,7 @@ export default function PrimerosPasos() {
             nada es obligatorio y todo se puede cambiar después. Pueden usar la app aunque falten pasos.
           </p>
           <div className="mt-4 flex items-center gap-3">
-            <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#eceef1]">
+            <div className="h-2 flex-1 overflow-hidden rounded-full bg-relleno">
               <div className="h-full rounded-full bg-acento transition-all" style={{ width: `${(avance.hechos / avance.total) * 100}%` }} />
             </div>
             <span className="text-[14px] font-semibold">{avance.hechos} de {avance.total}</span>
