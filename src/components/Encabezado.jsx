@@ -14,7 +14,7 @@ export default function Encabezado({ titulo, tituloCelular, area, volver, conMes
   return (
     <>
       {/* Celular */}
-      <header className="sticky top-0 z-30 flex min-h-[3.5rem] items-center justify-between gap-2 border-b border-borde bg-white px-3 pt-[env(safe-area-inset-top)] md:hidden">
+      <header className="sticky top-0 z-30 flex min-h-[3.5rem] items-center justify-between gap-2 border-b border-borde bg-papel px-3 pt-[env(safe-area-inset-top)] md:hidden">
         {mesComoTitulo ? (
           <>
             <PasoMes completo />

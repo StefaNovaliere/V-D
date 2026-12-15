@@ -62,7 +62,7 @@ function BarraInferior() {
   const destino = area ? `/nuevo?area=${area}` : cuenta ? `/nuevo?cuenta=${cuenta}` : '/nuevo'
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-[1fr_1fr_auto_1fr_1fr] items-start border-t border-borde bg-white safe-bottom md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-[1fr_1fr_auto_1fr_1fr] items-start border-t border-borde bg-papel safe-bottom md:hidden"
       aria-label="Secciones"
     >
       <NavLink to="/" end className={(p) => enlaceInferior({ isActive: p.isActive || pathname.startsWith('/area/') })}>

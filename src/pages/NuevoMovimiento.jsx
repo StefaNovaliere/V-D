@@ -355,9 +355,9 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
   ].filter(Boolean).join(' · ')
 
   return (
-    <div className="min-h-screen bg-white md:min-h-0 md:px-10 md:py-8">
+    <div className="min-h-screen bg-papel md:min-h-0 md:px-10 md:py-8">
       <form onSubmit={guardar} className="mx-auto md:max-w-xl">
-        <header className="sticky top-0 z-30 grid grid-cols-[1fr_auto_1fr] items-center border-b border-control bg-white px-4 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] md:static md:mb-6 md:border-0 md:p-0">
+        <header className="sticky top-0 z-30 grid grid-cols-[1fr_auto_1fr] items-center border-b border-control bg-papel px-4 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] md:static md:mb-6 md:border-0 md:p-0">
           <button type="button" onClick={alTerminar} className="justify-self-start text-base text-suave">Cancelar</button>
           {editando ? <h1 className="text-titulo font-semibold md:text-cifra">{titulo}</h1> : (
             <>
@@ -719,7 +719,7 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
             </p>
           )}
 
-          <div className="sticky bottom-0 z-20 -mx-4 space-y-2 border-t border-control bg-white px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 md:static md:mx-0 md:border-0 md:bg-transparent md:p-0">
+          <div className="sticky bottom-0 z-20 -mx-4 space-y-2 border-t border-control bg-papel px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 md:static md:mx-0 md:border-0 md:bg-transparent md:p-0">
           {error && <p role="alert" className="rounded-xl px-4 py-3 text-base text-negativo">{error}</p>}
 
           <button type="submit" disabled={guardando} className="boton-primario w-full py-4 text-base">

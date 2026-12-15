@@ -8,7 +8,7 @@
     -webkit-tap-highlight-color: transparent;
   }
   body {
-    @apply bg-white text-tinta font-sans text-base antialiased;
+    @apply bg-papel text-tinta font-sans text-base antialiased;
   }
   /* Los montos: la misma letra, con cifras del mismo ancho para que las
      columnas queden alineadas. Nunca se parten en dos renglones. */
@@ -20,7 +20,7 @@
     font: inherit;
   }
   input[type='checkbox'] {
-    accent-color: #1a4f9c;
+    accent-color: #33658a;
   }
 }
 

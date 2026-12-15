@@ -155,7 +155,7 @@ export function Hoja({ abierta, onCerrar, titulo, children }) {
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center" role="dialog" aria-modal="true" aria-label={titulo}>
       <button type="button" aria-label="Cerrar" className="absolute inset-0 bg-tinta/40" onClick={onCerrar} />
-      <div className="relative max-h-[90vh] w-full overflow-y-auto border-t border-control bg-white p-4 safe-bottom md:max-w-md md:rounded-lg md:border">
+      <div className="relative max-h-[90vh] w-full overflow-y-auto border-t border-control bg-papel p-4 safe-bottom md:max-w-md md:rounded-lg md:border">
         <div className="mb-4 flex items-center justify-between gap-4">
           <h2 className="text-titulo font-semibold">{titulo}</h2>
           <button type="button" onClick={onCerrar} className="rounded-lg p-1.5 text-suave hover:bg-fondo" aria-label="Cerrar">
