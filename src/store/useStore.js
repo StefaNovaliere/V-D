@@ -15,6 +15,18 @@ const SYNC_AUTOMATICA_MS = 3 * 60 * 60 * 1000
 
 let avisoTimer = null
 
+// Quién eligió ser en este celular, por cuenta.
+const clavePerfil = (usuarioId) => `cuentas-familia-perfil-${usuarioId ?? 'nadie'}`
+function leerPerfilElegido(usuarioId) {
+  try { return localStorage.getItem(clavePerfil(usuarioId)) } catch { return null }
+}
+function guardarPerfilElegido(usuarioId, id) {
+  try {
+    if (id) localStorage.setItem(clavePerfil(usuarioId), id)
+    else localStorage.removeItem(clavePerfil(usuarioId))
+  } catch { /* sin almacenamiento, pregunta cada vez */ }
+}
+
 // El mes que estaban mirando, para que recargar la página no los devuelva al actual.
 const CLAVE_MES = 'cuentas-familia-mes'
 function mesGuardado() {
@@ -49,6 +61,9 @@ export const useStore = create((set, get) => ({
   // IPC completado hasta el mes actual (null si no se pudo conseguir).
   inflacion: null,
   // Efectivo, bancos y tarjetas, con su saldo: { [id]: { saldo, cheques_pendientes } }.
+  // Cuando una sola cuenta la usan varias personas: sus nombres y cuál eligió este celular.
+  perfiles: [],
+  perfilActivoId: null,
   cuentas: [],
   saldos: {},
   // Total de cada resumen de cada tarjeta: [{ cuenta_id, resumen, total, cantidad }].
@@ -91,7 +106,7 @@ export const useStore = create((set, get) => ({
     await db.salir()
     set({
       estado: 'sin_sesion', usuario: null, hogar: null, miembros: [], movimientos: [], porCobrar: [], comprobantes: {},
-      cuentas: [], saldos: {}, resumenes: [], cheques: [],
+      cuentas: [], saldos: {}, resumenes: [], cheques: [], perfiles: [], perfilActivoId: null,
       categorias: [], conceptos: [], personas: [], gastosFijos: [], configuracion: null,
       misCargas: null, monotributo: null,
     })
@@ -134,8 +149,20 @@ export const useStore = create((set, get) => ({
       configuracion: configuraciones[0] ?? null,
       porCobrar,
     })
+    // Los nombres de quienes comparten cuenta. Si todavía no se corrió
+    // 09_perfiles.sql la tabla no existe: la app sigue como siempre.
+    let perfiles = []
+    try {
+      perfiles = await db.listar('perfiles', { orden: 'orden' })
+    } catch {
+      perfiles = []
+    }
+    const mios = perfiles.filter((p) => p.user_id === get().usuario?.id)
+    const elegido = leerPerfilElegido(get().usuario?.id)
+    const activo = mios.length === 1 ? mios[0].id : mios.some((p) => p.id === elegido) ? elegido : null
+    set({ perfiles, perfilActivoId: activo })
     await Promise.all([get().cargarMovimientos(), get().cargarSaldos()])
-    set({ estado: 'listo' })
+    set({ estado: mios.length > 1 && !activo ? 'elegir_perfil' : 'listo' })
     if (FUNCIONES.monotributo) get().cargarMonotributo()
     if (FUNCIONES.inflacion) get().cargarIpc()
     get().cargarEstadoMisCargas().then(() => get().sincronizarSiHaceFalta())
@@ -331,7 +358,7 @@ export const useStore = create((set, get) => ({
 
     let guardadas
     try {
-      guardadas = await db.insertarVarios('movimientos', filas)
+      guardadas = await db.insertarVarios('movimientos', filas.map(get().conPerfil))
     } catch (e) {
       // Que no quede un cheque ni un gasto fijo sin su movimiento.
       if (cheque) await db.borrar('cheques', cheque.id).catch(() => {})
@@ -486,7 +513,7 @@ export const useStore = create((set, get) => ({
         periodo: fijo.proximo_vencimiento,
       })
     })
-    await db.insertarVarios('movimientos', filas)
+    await db.insertarVarios('movimientos', filas.map(get().conPerfil))
     const actualizado = await db.actualizar('gastos_fijos', fijo.id, {
       proximo_vencimiento: siguienteVencimiento(fijo.proximo_vencimiento, fijo.frecuencia, fijo.dia_del_mes),
     })
@@ -614,6 +641,46 @@ export const useStore = create((set, get) => ({
   },
 
   // -------------------------------------------------------------------------
+  // Varias personas con una sola cuenta
+  // -------------------------------------------------------------------------
+  /** Le pone a un movimiento nuevo el nombre de quien lo está cargando, si eligió uno. */
+  conPerfil(fila) {
+    const id = get().perfilActivoId
+    return id ? { ...fila, perfil_id: id } : fila
+  },
+
+  elegirPerfil(id) {
+    guardarPerfilElegido(get().usuario?.id, id)
+    set({ perfilActivoId: id, estado: 'listo' })
+  },
+
+  /** Vuelve a la pantalla de "¿Quién sos?" sin cerrar la sesión. */
+  cambiarDePersona() {
+    guardarPerfilElegido(get().usuario?.id, null)
+    set({ perfilActivoId: null, estado: 'elegir_perfil' })
+  },
+
+  async agregarPerfil(nombre) {
+    const mios = get().perfiles.filter((p) => p.user_id === get().usuario?.id)
+    const creado = await db.insertar('perfiles', { nombre: nombre.trim(), orden: mios.length })
+    const perfiles = [...get().perfiles, creado]
+    // El primero que se agrega es quien lo está cargando.
+    if (!mios.length) guardarPerfilElegido(get().usuario?.id, creado.id)
+    set({ perfiles, perfilActivoId: mios.length ? get().perfilActivoId : creado.id })
+    return creado
+  },
+
+  async borrarPerfil(id) {
+    await db.borrar('perfiles', id)
+    const perfiles = get().perfiles.filter((p) => p.id !== id)
+    const mios = perfiles.filter((p) => p.user_id === get().usuario?.id)
+    const activo = get().perfilActivoId === id ? (mios.length === 1 ? mios[0].id : null) : get().perfilActivoId
+    guardarPerfilElegido(get().usuario?.id, activo)
+    set({ perfiles, perfilActivoId: activo, estado: mios.length > 1 && !activo ? 'elegir_perfil' : get().estado })
+    await get().cargarMovimientos()
+  },
+
+  // -------------------------------------------------------------------------
   // Cuentas, tarjetas y pases entre cuentas
   // -------------------------------------------------------------------------
   async cargarSaldos() {
@@ -725,7 +792,7 @@ export const useStore = create((set, get) => ({
    */
   async pagarTarjeta(tarjeta, { resumen, fecha, monto, origen_id, cargos }) {
     if (cargos?.monto > 0) {
-      await db.insertar('movimientos', {
+      await db.insertar('movimientos', get().conPerfil({
         tipo: 'gasto',
         area: cargos.area,
         categoria_id: cargos.categoria_id,
@@ -735,7 +802,7 @@ export const useStore = create((set, get) => ({
         nota: `Intereses y cargos · ${tarjeta.nombre}`,
         cuenta_id: tarjeta.id,
         resumen,
-      })
+      }))
     }
     if (monto > 0) {
       await db.insertar('transferencias', {
@@ -1014,3 +1081,7 @@ function ordenarFijos(lista) {
 // Selectores de uso común
 export const nombreMiembro = (miembros, userId) =>
   miembros.find((m) => m.user_id === userId)?.nombre ?? null
+
+/** Quién cargó un movimiento: el nombre que eligió al entrar o, si no hay, el de la cuenta. */
+export const quienCargo = (mov, miembros, perfiles) =>
+  perfiles.find((p) => p.id === mov.perfil_id)?.nombre ?? nombreMiembro(miembros, mov.creado_por)

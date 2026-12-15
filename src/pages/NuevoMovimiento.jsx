@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ChevronDown } from 'lucide-react'
-import { useStore, nombreMiembro } from '../store/useStore.js'
+import { useStore, quienCargo } from '../store/useStore.js'
 import { AREA, AREAS_DE_CARGA } from '../lib/areas.js'
 import { fechaCorta, hoy, nombreMes, sumarMeses, tituloMes } from '../lib/fechas.js'
 import { formatearEntrada, leerMonto, montoAEntrada, plata } from '../lib/formato.js'
@@ -82,6 +82,7 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
   const conceptos = useStore((s) => s.conceptos)
   const personas = useStore((s) => s.personas)
   const miembros = useStore((s) => s.miembros)
+  const perfiles = useStore((s) => s.perfiles)
   const movimientos = useStore((s) => s.movimientos)
   const cuentas = useStore((s) => s.cuentas)
   const saldos = useStore((s) => s.saldos)
@@ -746,7 +747,7 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
 
           {editando && (
             <p className="text-chico text-suave">
-              {existente.creado_por ? `Lo cargó ${nombreMiembro(miembros, existente.creado_por) ?? 'alguien del hogar'}` : 'Se cargó solo'} el {fechaCorta(hoy(new Date(existente.created_at)))}.
+              {existente.creado_por ? `Lo cargó ${quienCargo(existente, miembros, perfiles) ?? 'alguien del hogar'}` : 'Se cargó solo'} el {fechaCorta(hoy(new Date(existente.created_at)))}.
             </p>
           )}
 
