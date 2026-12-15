@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus } from 'lucide-react'
 import { useStore } from '../store/useStore.js'
 import Encabezado from '../components/Encabezado.jsx'
 import { ListaVencimientos } from '../components/Listas.jsx'
@@ -8,15 +7,15 @@ import { HojaGastoFijo, HojaPagar } from '../components/Pagos.jsx'
 import { HojaPagarTarjeta } from '../components/Cuentas.jsx'
 import { compromisos, compromisosComoVencimientos, mezclarVencimientos } from '../lib/cuentas.js'
 import { ATAJOS_IMPOSITIVOS } from '../lib/areas.js'
-import { Hoja, Monto, Rotulo, Tarjeta, Vacio } from '../components/ui.jsx'
+import { Hoja, Monto, Renglon, Seccion, Vacio } from '../components/ui.jsx'
 import { proximosVencimientos } from '../lib/calculos.js'
-import { hoy, mesDe, tituloMes } from '../lib/fechas.js'
+import { hoy } from '../lib/fechas.js'
 
 const FILTROS = [
   { valor: 'todos', nombre: 'Todos' },
   { valor: 'fijos', nombre: 'Gastos fijos' },
   { valor: 'tarjetas', nombre: 'Tarjetas y cheques' },
-  { valor: 'impositivos', nombre: 'Impositivos' },
+  { valor: 'impositivos', nombre: 'Impuestos' },
 ]
 
 /**
@@ -52,27 +51,35 @@ export default function Vencimientos() {
     else setElegido(v)
   }
 
-  const porMes = useMemo(() => {
-    const grupos = new Map()
-    for (const v of lista) {
-      const mes = mesDe(v.proximo_vencimiento)
-      grupos.set(mes, [...(grupos.get(mes) ?? []), v])
-    }
-    return [...grupos.entries()]
-  }, [lista])
+  const aPagar = lista.filter((v) => !v.entra)
+  const grupos = [
+    ['Ya vencieron', aPagar.filter((v) => v.dias < 0)],
+    ['Estos siete días', aPagar.filter((v) => v.dias >= 0 && v.dias <= 7)],
+    ['Más adelante', aPagar.filter((v) => v.dias > 7)],
+    ['A cobrar', lista.filter((v) => v.entra)],
+  ].filter(([, items]) => items.length)
 
   const inactivos = gastosFijos.filter((g) => !g.activo)
-  const totalProximos30 = lista.filter((v) => v.dias <= 30 && !v.entra).reduce((t, v) => t + Number(v.monto), 0)
+  const totalProximos30 = aPagar.filter((v) => v.dias <= 30).reduce((t, v) => t + Number(v.monto), 0)
+  const totalACobrar = lista.filter((v) => v.entra).reduce((t, v) => t + Number(v.monto), 0)
 
+  function pagar(v) {
+    if (v.clase === 'tarjeta') setPagarTarjeta(v)
+    else if (v.clase) navegar('/cheques')
+    else setPagando(v)
+  }
+
+  const nuevo = <button type="button" className="boton-fantasma" onClick={() => setEditando({})}>Nuevo vencimiento</button>
   return (
     <>
-      <Encabezado
-        titulo="Vencimientos"
-        conMes={false}
-        acciones={<button type="button" className="boton-secundario" onClick={() => setEditando({})}><Plus size={18} /> Nuevo vencimiento</button>}
-      />
-      <div className="space-y-4 px-4 py-4 md:max-w-3xl md:px-10 md:py-0">
-        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Qué vencimientos ver">
+      <Encabezado titulo="Vencimientos" conMes={false} acciones={nuevo} accionesCelular={<button type="button" className="boton-fantasma px-2" onClick={() => setEditando({})}>Nuevo</button>} />
+      <div className="space-y-6 px-4 py-4 md:max-w-3xl md:px-10 md:py-0">
+        <div className="max-w-sm divide-y divide-borde">
+          <Renglon nombre="A pagar en 30 días" fuerte><Monto valor={totalProximos30} /></Renglon>
+          {totalACobrar > 0 && <Renglon nombre="A cobrar"><Monto valor={totalACobrar} tipo="ingreso" /></Renglon>}
+        </div>
+
+        <div className="grid grid-cols-2 gap-1.5 md:flex" role="radiogroup" aria-label="Qué vencimientos ver">
           {FILTROS.map((f) => (
             <button
               key={f.valor}
@@ -80,60 +87,47 @@ export default function Vencimientos() {
               role="radio"
               aria-checked={filtro === f.valor}
               onClick={() => setFiltro(f.valor)}
-              className={`chip ${filtro === f.valor ? 'border-acento bg-acento-claro font-semibold text-acento' : 'border-borde bg-white'}`}
+              className={`chip md:px-4 ${filtro === f.valor ? 'elegido' : 'sin-elegir'}`}
             >
               {f.nombre}
             </button>
           ))}
         </div>
 
-        <div className="flex items-center justify-between gap-3 text-[15px] text-suave">
-          <span>A pagar en 30 días: <Monto valor={totalProximos30} className="font-semibold text-tinta" /></span>
-          <button type="button" className="boton-fantasma px-2 py-1 md:hidden" onClick={() => setEditando({})}>
-            <Plus size={16} /> Nuevo
-          </button>
-        </div>
-
         {filtro === 'impositivos' && (
-          <Tarjeta className="px-5 py-4">
-            <Rotulo>Agregar al calendario</Rotulo>
-            <p className="mt-1 text-[14px] text-suave">Las fechas cambian todos los años: cargalas según lo que les diga el contador o ARCA.</p>
-            <div className="mt-3 flex flex-wrap gap-2">
+          <div>
+            <p className="text-chico text-suave">Las fechas cambian todos los años: cárguenlas según lo que les diga el contador o ARCA. Para agregar:</p>
+            <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
               {ATAJOS_IMPOSITIVOS.map((a) => (
-                <button key={a.concepto} type="button" className="chip border-borde bg-white" onClick={() => setEditando({ inicial: { ...a, es_impositivo: true } })}>
-                  <Plus size={14} /> {a.concepto}
+                <button key={a.concepto} type="button" className="chip sin-elegir" onClick={() => setEditando({ inicial: { ...a, es_impositivo: true } })}>
+                  {a.concepto}
                 </button>
               ))}
             </div>
-          </Tarjeta>
+          </div>
         )}
 
-        {porMes.length ? porMes.map(([mes, items]) => (
-          <Tarjeta key={mes} className="px-5 pt-4 md:px-6">
-            <Rotulo>{tituloMes(mes)}</Rotulo>
-            <ListaVencimientos vencimientos={items} onElegir={elegir} mostrarDias={10} />
-          </Tarjeta>
-        )) : (
-          <Tarjeta className="px-5"><Vacio>{filtro === 'impositivos' ? 'Todavía no cargaron vencimientos impositivos.' : 'No hay nada por vencer.'}</Vacio></Tarjeta>
-        )}
+        {grupos.length ? grupos.map(([titulo, items]) => (
+          <Seccion key={titulo} titulo={titulo}>
+            <ListaVencimientos vencimientos={items} onElegir={elegir} onPagar={pagar} mostrarDias={10} />
+          </Seccion>
+        )) : <Vacio>{filtro === 'impositivos' ? 'Todavía no cargaron vencimientos de impuestos.' : 'No hay nada por vencer.'}</Vacio>}
 
         {inactivos.length > 0 && (
           <div>
-            <button type="button" className="text-[14px] text-suave underline" onClick={() => setVerInactivos(!verInactivos)}>
+            <button type="button" className="boton-fantasma" onClick={() => setVerInactivos(!verInactivos)}>
               {verInactivos ? 'Ocultar' : 'Ver'} los {inactivos.length} pausados
             </button>
             {verInactivos && (
-              <Tarjeta className="mt-2 px-5">
-                <ul className="divide-y divide-borde">
-                  {inactivos.map((g) => (
-                    <li key={g.id}>
-                      <button type="button" className="flex w-full justify-between py-3 text-left" onClick={() => setEditando({ fijo: g })}>
-                        <span>{g.concepto}</span><Monto valor={g.monto} className="text-suave" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </Tarjeta>
+              <ul className="divide-y divide-borde border-t border-borde">
+                {inactivos.map((g) => (
+                  <li key={g.id}>
+                    <button type="button" className="block w-full text-left" onClick={() => setEditando({ fijo: g })}>
+                      <Renglon nombre={g.concepto}><Monto valor={g.monto} className="text-suave" /></Renglon>
+                    </button>
+                  </li>
+                ))}
+              </ul>
             )}
           </div>
         )}

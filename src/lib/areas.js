@@ -5,23 +5,23 @@ export const AREAS = ['estudio', 'camiones', 'casa']
 export const AREA = {
   casa: {
     nombre: 'Casa',
-    punto: 'bg-casa',
-    texto: 'text-casa',
-    fondo: 'bg-casa-claro',
+    punto: 'hidden',
+    texto: 'text-tinta',
+    fondo: 'bg-banda',
     color: '#5a6b85',
   },
   estudio: {
     nombre: 'Estudio',
-    punto: 'bg-estudio',
-    texto: 'text-estudio',
-    fondo: 'bg-estudio-claro',
+    punto: 'hidden',
+    texto: 'text-tinta',
+    fondo: 'bg-banda',
     color: '#7a5577',
   },
   camiones: {
     nombre: 'Camiones',
-    punto: 'bg-camiones',
-    texto: 'text-camiones',
-    fondo: 'bg-camiones-claro',
+    punto: 'hidden',
+    texto: 'text-tinta',
+    fondo: 'bg-banda',
     color: '#a86a2c',
   },
 }

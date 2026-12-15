@@ -6,7 +6,7 @@ import { Rotulo } from './ui.jsx'
 
 function Miniatura({ url, esPdf, etiqueta, onQuitar, href }) {
   const contenido = esPdf
-    ? <span className="flex h-full w-full flex-col items-center justify-center gap-1 text-[12px] text-suave"><FileText size={22} /> PDF</span>
+    ? <span className="flex h-full w-full flex-col items-center justify-center gap-1 text-chico text-suave"><FileText size={22} /> PDF</span>
     : url
       ? <img src={url} alt={etiqueta} className="h-full w-full object-cover" />
       : <span className="h-full w-full animate-pulse bg-fondo" />
@@ -96,7 +96,7 @@ export default function Comprobantes({ movimientoId, nuevos, onNuevos }) {
         <button
           type="button"
           onClick={() => entrada.current?.click()}
-          className="flex h-20 w-20 shrink-0 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-[#c5cad1] bg-white text-[13px] text-suave hover:bg-fondo"
+          className="flex h-20 w-20 shrink-0 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-[#c5cad1] bg-white text-chico text-suave hover:bg-fondo"
         >
           <Camera size={20} /> Agregar
         </button>
@@ -112,7 +112,7 @@ export default function Comprobantes({ movimientoId, nuevos, onNuevos }) {
           e.target.value = ''
         }}
       />
-      <p className="mt-1.5 text-[13px] text-suave">Una foto del ticket o la factura en PDF. Van en la carpeta para el contador.</p>
+      <p className="mt-1.5 text-chico text-suave">Una foto del ticket o la factura en PDF. Van en la carpeta para el contador.</p>
     </div>
   )
 }

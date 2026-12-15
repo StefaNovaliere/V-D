@@ -77,7 +77,7 @@ export function ColumnasSaldo({ datos, etiquetas }) {
         {ticks.map((t) => (
           <g key={t}>
             <line x1={izq} x2={W - der} y1={y(t)} y2={y(t)} stroke={t === 0 ? '#c9ced5' : '#eceef1'} strokeWidth="1" />
-            <text x={izq - 8} y={y(t) + 4} textAnchor="end" className="num fill-suave text-[12px]">{compacto(t)}</text>
+            <text x={izq - 8} y={y(t) + 4} textAnchor="end" className="num fill-suave text-chico">{compacto(t)}</text>
           </g>
         ))}
         {datos.map((dato, i) => {
@@ -91,7 +91,7 @@ export function ColumnasSaldo({ datos, etiquetas }) {
                 className={positivo ? 'fill-positivo' : 'fill-negativo'}
                 opacity={activo === null || activo === i ? 1 : 0.45}
               />
-              <text x={izq + i * ranura + ranura / 2} y={H - 8} textAnchor="middle" className="fill-suave text-[12px]">{etiquetas[i]}</text>
+              <text x={izq + i * ranura + ranura / 2} y={H - 8} textAnchor="middle" className="fill-suave text-chico">{etiquetas[i]}</text>
               {/* Zona sensible más grande que la barra */}
               <rect
                 x={izq + i * ranura} y={arriba} width={ranura} height={alto}
@@ -106,7 +106,7 @@ export function ColumnasSaldo({ datos, etiquetas }) {
       </svg>
       {d && (
         <div
-          className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 rounded-lg border border-borde bg-white px-3 py-2 text-[13px]"
+          className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 rounded-lg border border-borde bg-white px-3 py-2 text-chico"
           style={{ left: `${((izq + activo * ranura + ranura / 2) / W) * 100}%` }}
         >
           <div className="font-semibold">{d.titulo}</div>
@@ -128,9 +128,9 @@ export function BarrasCategorias({ filas }) {
     <ul className="space-y-3">
       {filas.map((f) => (
         <li key={f.clave} className="grid grid-cols-[minmax(0,10rem)_1fr] items-center gap-3 md:grid-cols-[14rem_1fr]">
-          <span className="flex min-w-0 items-center gap-2 text-[14px]">
+          <span className="flex min-w-0 items-center gap-2 text-chico">
             {f.area && <PuntoArea area={f.area} />}
-            <span className="truncate">{f.nombre}</span>
+            <span className="break-words">{f.nombre}</span>
           </span>
           <span className="flex items-center gap-2">
             <span
@@ -138,7 +138,7 @@ export function BarrasCategorias({ filas }) {
               style={{ width: `${Math.max(1, (f.monto / max) * 100) * 0.72}%` }}
               title={`${f.nombre}: ${plata(f.monto)}`}
             />
-            <span className="num whitespace-nowrap text-[13px] text-suave">{plata(f.monto)}</span>
+            <span className="num whitespace-nowrap text-chico text-suave">{plata(f.monto)}</span>
           </span>
         </li>
       ))}
