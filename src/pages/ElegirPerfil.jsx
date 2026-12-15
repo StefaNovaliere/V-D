@@ -3,7 +3,7 @@ import { useStore } from '../store/useStore.js'
 /**
  * Cuando varias personas entran con la misma cuenta: después de la
  * contraseña, cada una dice quién es. Lo que cargue queda a su nombre. Se
- * pregunta una sola vez por celular; se cambia desde Ajustes.
+ * pregunta al entrar y no de nuevo hasta cerrar sesión; se cambia desde Ajustes.
  */
 export default function ElegirPerfil() {
   const usuario = useStore((s) => s.usuario)
@@ -19,7 +19,7 @@ export default function ElegirPerfil() {
         </div>
         <div className="panel space-y-3 p-4">
           <h1 className="text-titulo font-semibold">¿Quién sos?</h1>
-          <p className="text-chico text-suave">Lo que cargues queda anotado a tu nombre. En este celular se pregunta una sola vez.</p>
+          <p className="text-chico text-suave">Lo que cargues queda anotado a tu nombre. No se vuelve a preguntar hasta que cierren sesión.</p>
           <div className="grid gap-1.5">
             {perfiles.map((p) => (
               <button key={p.id} type="button" className="chip sin-elegir min-h-[3.25rem] justify-start px-4 text-left" onClick={() => elegirPerfil(p.id)}>

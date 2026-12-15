@@ -103,6 +103,9 @@ export const useStore = create((set, get) => ({
   },
 
   async salir() {
+    // Al cerrar sesión se olvida quién era: el próximo que entre con esta
+    // cuenta elige de nuevo.
+    guardarPerfilElegido(get().usuario?.id, null)
     await db.salir()
     set({
       estado: 'sin_sesion', usuario: null, hogar: null, miembros: [], movimientos: [], porCobrar: [], comprobantes: {},
