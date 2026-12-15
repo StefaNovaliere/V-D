@@ -135,3 +135,13 @@ test('plata en dólares', () => {
   assert.equal(plataExacta(1200.5, { moneda: 'USD' }), 'US$ 1.200,50')
   assert.equal(plata(1200), '$ 1.200')
 })
+
+test('perfiles de entrada: nombre y email interno', async () => {
+  const { leerPerfiles } = await import('./perfiles.js')
+  assert.deepEqual(leerPerfiles(' Laura:Laura@Cuentas.familia , Joel:joel@cuentas.familia '), [
+    { nombre: 'Laura', email: 'laura@cuentas.familia' },
+    { nombre: 'Joel', email: 'joel@cuentas.familia' },
+  ])
+  assert.deepEqual(leerPerfiles(undefined), [])
+  assert.deepEqual(leerPerfiles('Laura, :x@y, Joel:sin-arroba'), [])
+})

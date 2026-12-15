@@ -8,6 +8,7 @@ import { Interruptor, Rotulo, Tarjeta } from '../components/ui.jsx'
 import { BotonCarpetaContador } from '../components/CarpetaContador.jsx'
 import { CampoMonto } from '../components/Pagos.jsx'
 import { FUNCIONES } from '../lib/funciones.js'
+import { PERFILES } from '../lib/perfiles.js'
 import { leerMonto, montoAEntrada } from '../lib/formato.js'
 import { activarAvisos, avisoDePrueba, desactivarAvisos, estadoSoporte, suscripcionActual } from '../lib/avisos.js'
 
@@ -302,7 +303,7 @@ export default function Ajustes() {
               {miembros.map((m) => (
                 <li key={m.user_id} className="flex justify-between py-2.5 text-[15px]">
                   <span>{m.nombre}</span>
-                  {m.user_id === usuario?.id && <span className="text-suave">Vos{usuario.email && !demo ? ` · ${usuario.email}` : ''}</span>}
+                  {m.user_id === usuario?.id && <span className="text-suave">Vos{usuario.email && !demo && !PERFILES.length ? ` · ${usuario.email}` : ''}</span>}
                 </li>
               ))}
             </ul>
@@ -317,7 +318,7 @@ export default function Ajustes() {
                 </button>
               </div>
             ) : (
-              <button type="button" className="boton-secundario mt-4" onClick={salir}><LogOut size={18} /> Cerrar sesión</button>
+              <button type="button" className="boton-secundario mt-4" onClick={salir}><LogOut size={18} /> {PERFILES.length ? 'Salir o cambiar de persona' : 'Cerrar sesión'}</button>
             )}
           </Seccion>
           {FUNCIONES.deducibles && <Conceptos />}
