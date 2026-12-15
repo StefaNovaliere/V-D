@@ -62,7 +62,7 @@ export function pasosDeLaGuia({ cuentas, cheques, gastosFijos, personas, configu
     {
       clave: 'sueldos',
       titulo: 'Sueldos',
-      texto: 'Las personas a las que les pagan sueldo (el estudio, los choferes), para llevar los pagos y el aguinaldo.',
+      texto: 'Las personas a las que les pagan sueldo (la secretaria, la niñera), para llevar los pagos y el aguinaldo.',
       listo: personas.length > 0,
       omitir: 'No pagamos sueldos',
     },

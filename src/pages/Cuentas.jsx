@@ -89,9 +89,9 @@ export default function Cuentas() {
   return (
     <>
       <Encabezado titulo="Cuentas y tarjetas" tituloCelular="Cuentas" conMes={false} />
-      <div className="space-y-7 px-4 py-4 md:max-w-4xl md:px-10 md:py-0">
+      <div className="space-y-4 px-3 py-3 md:max-w-4xl md:px-10 md:py-0">
         {plataEn.length > 0 && (
-          <div className="max-w-md divide-y divide-borde">
+          <div className="panel divide-y divide-borde px-4 py-1">
             <Renglon nombre="Tienen en pesos" fuerte><Monto valor={total.ARS} className={total.ARS < 0 ? 'text-negativo' : ''} /></Renglon>
             {hayDolares && <Renglon nombre="Tienen en dólares" fuerte><Monto valor={total.USD} moneda="USD" /></Renglon>}
             {total.chequesPendientes > 0 && <Renglon nombre="Cheques que faltan debitarse"><Monto valor={total.chequesPendientes} /></Renglon>}
@@ -133,7 +133,7 @@ export default function Cuentas() {
           )}
         </Seccion>
 
-        <p><Link to="/cheques" className="text-acento hover:text-acento-oscuro">Cheques: los que dimos y los que nos dieron</Link></p>
+        <Link to="/cheques" className="panel flex min-h-[2.75rem] items-center justify-between px-4 text-acento hover:text-acento-oscuro"><span>Cheques: los que dimos y los que nos dieron</span><span aria-hidden="true">›</span></Link>
       </div>
 
       <HojaCuenta abierta={Boolean(alta)} tipoInicial={alta ?? 'banco'} onCerrar={() => setAlta(null)} />

@@ -126,7 +126,12 @@ export function detalleDemoMisCargas(mes, i) {
     fila('chofer', 10, 'gasto', 'comision_chofer', chofer, `${viajes} viajes`),
     fila('combustible', 8, 'gasto', 'combustible', combustible, 'Gasoil de los viajes'),
     fila('peajes', 6, 'gasto', 'peajes', peajes, null),
-  ].filter((f) => f.monto > 0)
+    // Gastos del camión que no son de un viaje: también llegan de Mis Cargas.
+    fila('gasto_camion:seguro', 5, 'gasto', 'seguro', 180000, 'Seguro'),
+    i === 1 ? fila('gasto_camion:rto', 14, 'gasto', 'rto', 95000, null) : null,
+    i === 0 ? fila('gasto_camion:service', 18, 'gasto', 'repuestos', 120000, 'Service: aceite y filtros') : null,
+  ].filter((f) => f && f.monto > 0).map((f) => (f.ref_externa.includes(':gasto_camion:')
+    ? { ...f, ref_externa: `mis_cargas:mov:gasto_camion:${mes}:${pat}:${f.clave}` } : f))
 }
 
 let contador = 0
@@ -324,7 +329,7 @@ export function crearSemilla() {
   const chHonorarios = cheque({ tipo: 'recibido', banco: 'Banco Macro', numero: '88107', monto: 600000,
     fecha_pago: `${siguiente}-05`, contraparte: 'Sucesión Ramírez' })
   tablas.cheques = [chRepuestos, chHonorarios]
-  m({ categoria: cat('camiones', 'gasto', 'repuestos'), monto: 280000, fecha: chRepuestos.fecha_pago, fecha_compra: hoyIso,
+  m({ categoria: cat('casa', 'gasto', 'otros'), monto: 280000, fecha: chRepuestos.fecha_pago, fecha_compra: hoyIso,
     nota: 'Cubiertas', patente: 'AC 930 LM', creado_por: MARTIN, cuenta_id: galicia.id, cheque_id: chRepuestos.id })
   m({ categoria: hon, monto: 600000, fecha: chHonorarios.fecha_pago, fecha_compra: hoyIso,
     nota: 'Sucesión Ramírez (saldo)', cheque_id: chHonorarios.id })
@@ -416,7 +421,9 @@ export function crearSemilla() {
     else mov.cuenta_id = galicia.id
   }
 
-  tablas.movimientos = movs
+  // Los camiones no se cargan a mano: de ellos queda solo lo que llega de Mis Cargas.
+  tablas.movimientos = movs.filter((x) => x.area !== 'camiones' || x.origen === 'mis_cargas')
+  tablas.gastos_fijos = tablas.gastos_fijos.filter((g) => g.area !== 'camiones')
 
   // Plata por cobrar: honorarios ya trabajados y lo que deben los dadores.
   const pc = (o) => ({

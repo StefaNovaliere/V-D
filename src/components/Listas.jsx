@@ -28,9 +28,10 @@ function datosDe(mov, { miembros, personas, cuentas }) {
 function avisoPendiente(mov) {
   const mes = nombreMes(mesDe(mov.fecha))
   if (mov.cheque_id) return `Cheque: cuenta en ${mes}`
-  return mov.cuotas_total > 1
+  if (!(mov.cuotas_total > 1)) return `Tarjeta: entra en el resumen de ${mes}`
+  return mov.cuota_numero === 1
     ? `Tarjeta: ${mov.cuotas_total} cuotas, la primera en el resumen de ${mes}`
-    : `Tarjeta: entra en el resumen de ${mes}`
+    : `Tarjeta: la cuota ${mov.cuota_numero} de ${mov.cuotas_total} entra en el resumen de ${mes}`
 }
 
 /**
@@ -102,23 +103,23 @@ export function ListaMovimientos({ movimientos, pendientes = [], limite, porDia 
       </ul>
 
       {/* Computadora */}
-      <table className="hidden w-full border-collapse text-left md:table">
+      <table className="-mx-4 -my-1 hidden w-[calc(100%+2rem)] border-collapse text-left md:table">
         <thead>
-          <tr className="bg-banda text-chico text-suave">
-            <th className="w-20 px-3 py-2 font-normal">Fecha</th>
+          <tr className="border-b border-borde text-chico text-suave">
+            <th className="w-20 px-4 py-2 font-normal">Fecha</th>
             <th className="px-3 py-2 font-normal">Concepto</th>
             {!sinArea && <th className="w-28 px-3 py-2 font-normal">Área</th>}
             <th className="w-40 px-3 py-2 font-normal">Cuenta</th>
             <th className="w-32 px-3 py-2 font-normal">Cargó</th>
-            <th className="w-36 px-3 py-2 text-right font-normal">Importe</th>
+            <th className="w-36 px-4 py-2 text-right font-normal">Importe</th>
           </tr>
         </thead>
         <tbody>
           {filas.map((f) => {
             const d = f.clase === 'mis_cargas' ? { medio: '', quien: 'Mis Cargas', extras: [] } : datosDe(f.mov, contexto)
             return (
-              <tr key={clave(f)} className="border-b border-borde align-top hover:bg-banda">
-                <td className="num px-3 py-2 text-suave">{diaMes(f.fecha)}</td>
+              <tr key={clave(f)} className="border-b border-borde align-top last:border-0 hover:bg-banda">
+                <td className="num px-4 py-2 text-suave">{diaMes(f.fecha)}</td>
                 <td className="px-3 py-2">
                   <Link to={destino(f)} className="block break-words">{titulo(f)}</Link>
                   {d.extras.length > 0 && <span className="block text-chico text-suave">{d.extras.join(', ')}</span>}
@@ -127,7 +128,7 @@ export function ListaMovimientos({ movimientos, pendientes = [], limite, porDia 
                 {!sinArea && <td className="px-3 py-2">{area(f)}</td>}
                 <td className="px-3 py-2">{d.medio}</td>
                 <td className="px-3 py-2 text-suave">{d.quien}</td>
-                <td className="px-3 py-2 text-right">{monto(f, '')}</td>
+                <td className="px-4 py-2 text-right">{monto(f, '')}</td>
               </tr>
             )
           })}

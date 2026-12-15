@@ -55,9 +55,10 @@ const enlaceInferior = ({ isActive }) =>
  * lo que más se usa y tiene que estar siempre en el mismo lugar.
  */
 function BarraInferior() {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   // Si están mirando un área o una cuenta, la carga arranca con eso elegido.
-  const area = pathname.match(/^\/area\/(casa|estudio|camiones)/)?.[1]
+  const filtrada = pathname === '/movimientos' ? new URLSearchParams(search).get('area') : null
+  const area = pathname.match(/^\/area\/(casa|estudio)/)?.[1] ?? (['casa', 'estudio'].includes(filtrada) ? filtrada : undefined)
   const cuenta = pathname.match(/^\/cuenta\/([^/]+)/)?.[1]
   const destino = area ? `/nuevo?area=${area}` : cuenta ? `/nuevo?cuenta=${cuenta}` : '/nuevo'
   return (
@@ -109,7 +110,8 @@ export default function Marco() {
     <div className="min-h-screen">
       <BarraLateral />
       <main className={`md:pl-60 ${pantallaCompleta ? '' : 'pb-barra'} md:pb-10`}>
-        <Outlet />
+        {/* En pantallas anchas el contenido no se estira: un renglón largo separa el dato de su monto. */}
+        <div className="max-w-[1180px]"><Outlet /></div>
       </main>
       {!pantallaCompleta && <BarraInferior />}
       <Aviso />

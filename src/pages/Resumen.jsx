@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import Encabezado from '../components/Encabezado.jsx'
 import { Faltan, ListaMovimientos, ListaVencimientos } from '../components/Listas.jsx'
@@ -150,7 +150,8 @@ function TienenHoy() {
   const cuentas = useStore((s) => s.cuentas)
   const saldos = useStore((s) => s.saldos)
   const resumenes = useStore((s) => s.resumenes)
-  const activas = cuentas.filter((c) => c.activa)
+  // Las que ya no usan siguen a la vista mientras tengan plata o deuda.
+  const activas = cuentas.filter((c) => c.activa || Math.abs(saldos[c.id]?.saldo ?? 0) >= 1)
   if (!activas.length) return null
   const total = totalDisponible(cuentas, saldos)
   const hayDolares = activas.some((c) => c.moneda === 'USD')
@@ -203,6 +204,7 @@ function SeAnotaronSolos() {
 }
 
 export default function Resumen() {
+  const navegar = useNavigate()
   const mes = useStore((s) => s.mes)
   const movimientos = useStore((s) => s.movimientos)
   const pendientes = useStore((s) => s.pendientes)
@@ -226,12 +228,12 @@ export default function Resumen() {
   return (
     <>
       <Encabezado titulo="Resumen de la familia" mesComoTitulo />
-      <div className="space-y-7 px-4 py-4 md:px-10 md:py-0">
+      <div className="space-y-4 px-3 py-3 md:px-10 md:py-0">
         <RenglonGuia />
         {FUNCIONES.monotributo && mono && (mono.estado === 'cerca' || mono.estado === 'superado') && (
           <Link to="/monotributo" className="block text-aviso">La facturación de los últimos 12 meses está cerca del tope del monotributo. <span className={enlace}>Ver</span></Link>
         )}
-        <div className="grid gap-5 md:grid-cols-2 md:gap-10">
+        <div className="panel grid gap-5 p-4 md:grid-cols-2 md:gap-10">
           <Principal mes={mes} actual={actual} anterior={anterior} />
           <div className="space-y-3 md:pt-1">
             <Apura vencimientos={vencimientos} />
@@ -239,10 +241,10 @@ export default function Resumen() {
           </div>
         </div>
         <PorArea actual={actual} />
-        <div className="grid gap-7 md:grid-cols-2 md:gap-10">
+        <div className="grid items-start gap-4 md:grid-cols-2">
           <TienenHoy />
           <Seccion titulo="Lo que viene" accion={<Link to="/vencimientos" className={enlace}>Ver todo</Link>}>
-            <ListaVencimientos vencimientos={vencimientos.slice(0, 5)} vacio="No hay nada por vencer." />
+            <ListaVencimientos vencimientos={vencimientos.slice(0, 5)} onElegir={() => navegar('/vencimientos')} vacio="No hay nada por vencer." />
           </Seccion>
         </div>
         <SeAnotaronSolos />

@@ -3,11 +3,23 @@ import { useSearchParams } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import Encabezado from '../components/Encabezado.jsx'
 import { ListaMovimientos } from '../components/Listas.jsx'
-import { Monto } from '../components/ui.jsx'
+import { Monto, Seccion } from '../components/ui.jsx'
 import { aCentavos, aPesos, delMes } from '../lib/calculos.js'
 import { AREA } from '../lib/areas.js'
-import { nombreMes } from '../lib/fechas.js'
 import { tituloMovimiento } from '../lib/textos.js'
+
+/**
+ * Busca en el título, la patente (con o sin espacios) y el monto, escrito
+ * como se ve en la pantalla ("1.100.000") o de corrido ("1100000").
+ */
+function coincide(m, q, categorias) {
+  const texto = sinAcentos(`${tituloMovimiento(m, categorias)} ${m.patente ?? ''}`)
+  if (texto.includes(q) || texto.replace(/\s/g, '').includes(q.replace(/\s/g, ''))) return true
+  const cifras = q.replace(/[$.\s]/g, '').replace(',', '.')
+  if (!/^\d+(\.\d*)?$/.test(cifras)) return false
+  const monto = Number(m.monto)
+  return String(Math.round(monto)).includes(cifras) || monto.toFixed(2).includes(cifras)
+}
 
 const sinAcentos = (t) => (t ?? '').toString().normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
@@ -55,8 +67,7 @@ export default function Movimientos() {
       if (f.cuenta === 'ninguna' ? m.cuenta_id : f.cuenta && m.cuenta_id !== f.cuenta) return false
       if (f.quien && m.creado_por !== f.quien) return false
       if (q) {
-        const texto = sinAcentos(`${tituloMovimiento(m, categorias)} ${m.patente ?? ''} ${Math.round(Number(m.monto))}`)
-        if (!texto.includes(q)) return false
+        if (!coincide(m, q, categorias)) return false
       }
       return true
     })
@@ -75,7 +86,7 @@ export default function Movimientos() {
       if (f.categoria && m.categoria_id !== f.categoria) return false
       if (f.cuenta === 'ninguna' ? m.cuenta_id : f.cuenta && m.cuenta_id !== f.cuenta) return false
       if (f.quien && m.creado_por !== f.quien) return false
-      return !q || sinAcentos(`${tituloMovimiento(m, categorias)} ${m.patente ?? ''}`).includes(q)
+      return !q || coincide(m, q, categorias)
     })
   }, [pendientes, f.q, f.area, f.tipo, f.categoria, f.cuenta, f.quien, categorias])
   const opcionesCategoria = categorias.filter((c) => (!f.area || c.area === f.area) && (!f.tipo || c.tipo === f.tipo))
@@ -85,8 +96,8 @@ export default function Movimientos() {
   return (
     <>
       <Encabezado titulo="Movimientos" tituloCelular="Movimientos" />
-      <div className="space-y-4 px-4 py-4 md:px-10 md:py-0">
-        <div className="space-y-2 md:flex md:flex-wrap md:items-center md:gap-2 md:space-y-0">
+      <div className="space-y-4 px-3 py-3 md:px-10 md:py-0">
+        <div className="panel space-y-2 p-3 md:flex md:flex-wrap md:items-center md:gap-2 md:space-y-0">
           <input
             type="search"
             className="campo md:w-72"
@@ -141,13 +152,17 @@ export default function Movimientos() {
           )}
         </div>
 
-        <p className="text-chico text-suave">
-          {filtrados.length} {filtrados.length === 1 ? 'movimiento' : 'movimientos'} en {nombreMes(mes)}{hayFiltros ? ` (de ${movsMes.length})` : ''}.
-          {total.entro > 0 && <> Entró <Monto valor={total.entro} className="text-tinta" />.</>}
-          {total.salio > 0 && <> Salió <Monto valor={total.salio} className="text-tinta" />.</>}
-        </p>
-
-        <div className={cargando ? 'opacity-60' : ''}>
+        <Seccion
+          titulo={`${filtrados.length} ${filtrados.length === 1 ? 'movimiento' : 'movimientos'}${hayFiltros ? ` de ${movsMes.length}` : ''}${aparte.length ? ` y ${aparte.length} que ${aparte.length === 1 ? 'cuenta' : 'cuentan'} en otro mes` : ''}`}
+          accion={(
+            <span className="text-right text-chico text-suave">
+              {total.entro > 0 && <>Entró <Monto valor={total.entro} className="text-tinta" /></>}
+              {total.entro > 0 && total.salio > 0 && <br className="sm:hidden" />}
+              {total.salio > 0 && <span className="sm:ml-3">Salió <Monto valor={total.salio} className="text-tinta" /></span>}
+            </span>
+          )}
+          className={cargando ? 'opacity-60' : ''}
+        >
           <ListaMovimientos
             movimientos={filtrados}
             pendientes={aparte}
@@ -155,7 +170,7 @@ export default function Movimientos() {
             sinArea={Boolean(f.area)}
             vacio={hayFiltros ? 'Nada coincide con lo que buscás en este mes.' : 'Todavía no hay movimientos en este mes.'}
           />
-        </div>
+        </Seccion>
       </div>
     </>
   )

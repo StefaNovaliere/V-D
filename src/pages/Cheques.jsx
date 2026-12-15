@@ -60,7 +60,7 @@ function AccionesCheque({ cheque, onCerrar }) {
   const emitido = cheque.tipo === 'emitido'
   const destinos = cuentas.filter((c) => !esTarjeta(c) && c.moneda === 'ARS' && c.activa)
   const [paso, setPaso] = useState('menu') // menu | cobrar | editar | confirmar:<estado> | borrar
-  const [fecha, setFecha] = useState(hoy() < cheque.fecha_pago ? cheque.fecha_pago : hoy())
+  const [fecha, setFecha] = useState(hoy())
   const [destino, setDestino] = useState(destinos.find((c) => c.tipo === 'banco')?.id ?? destinos[0]?.id ?? '')
   const [numero, setNumero] = useState(cheque.numero ?? '')
   const [banco, setBanco] = useState(cheque.banco ?? '')
