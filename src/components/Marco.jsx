@@ -7,7 +7,7 @@ import { PuntoArea } from './ui.jsx'
 
 const enlaceLateral = ({ isActive }) =>
   `flex items-center gap-3 rounded-xl px-3 py-2.5 text-[16px] transition-colors ${
-    isActive ? 'bg-[#eceef1] font-semibold text-tinta' : 'text-tinta/85 hover:bg-[#eceef1]/60'
+    isActive ? 'bg-tinta font-semibold text-white' : 'text-tinta/85 hover:bg-relleno/60'
   }`
 
 function BarraLateral() {
@@ -15,10 +15,10 @@ function BarraLateral() {
   const demo = useStore((s) => s.demo)
   const { pathname } = useLocation()
   return (
-    <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r border-borde bg-white px-4 py-6 md:flex">
+    <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r border-tinta/70 bg-white px-4 py-6 md:flex">
       <div className="mb-7 flex items-center gap-3 px-2">
         <img src="/icons/icon-192.png" alt="" className="h-9 w-9 rounded-lg" />
-        <span className="text-[17px] font-semibold leading-tight">Cuentas de la familia</span>
+        <span className="font-titulo text-[18px] font-semibold leading-tight">Cuentas de la familia</span>
       </div>
       <nav className="flex flex-1 flex-col gap-0.5" aria-label="Secciones">
         <NavLink to="/" end className={enlaceLateral}>Resumen</NavLink>
@@ -49,12 +49,12 @@ function BarraLateral() {
 }
 
 const enlaceInferior = ({ isActive }) =>
-  `flex flex-1 flex-col items-center gap-1 pt-2.5 pb-2 text-[13px] ${isActive ? 'font-semibold text-acento' : 'text-suave'}`
+  `flex flex-1 flex-col items-center gap-1 pt-2.5 pb-2 text-[13px] ${isActive ? 'font-semibold text-tinta' : 'text-suave'}`
 
 function BarraInferior() {
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-40 flex border-t border-borde bg-white safe-bottom md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 flex border-t-2 border-tinta bg-white safe-bottom md:hidden"
       aria-label="Secciones"
     >
       <NavLink to="/" end className={enlaceInferior}>

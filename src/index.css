@@ -10,44 +10,59 @@
   body {
     @apply bg-fondo text-tinta font-sans antialiased;
   }
-  /* Los números en columnas quedan alineados: todas las cifras miden igual. */
+  h1, h2 {
+    @apply font-titulo;
+    letter-spacing: -0.01em;
+  }
+  /* Los montos van en letra de máquina: todas las cifras miden lo mismo y las
+     columnas quedan alineadas, como en una planilla. */
   .num {
+    @apply font-mono;
     font-variant-numeric: tabular-nums;
+    letter-spacing: -0.045em;
+    font-feature-settings: 'zero' 0;
   }
   input, select, textarea, button {
     font: inherit;
+  }
+  /* Los renglones de las listas, punteados como los de un talonario. */
+  .divide-borde > :not([hidden]) ~ :not([hidden]) {
+    border-top-style: dotted;
+    border-color: #b9af98;
   }
 }
 
 @layer components {
   .tarjeta {
     @apply bg-white border border-borde rounded-2xl;
+    box-shadow: 0 1px 0 #cdc4b0;
   }
+  /* El título de cada bloque: en cursiva, como anotado al margen. */
   .rotulo {
-    @apply text-[11px] font-semibold uppercase tracking-[0.08em] text-suave;
+    @apply font-titulo text-[14px] font-medium italic text-suave;
   }
   .campo {
-    @apply w-full rounded-xl border border-borde bg-white px-3.5 py-3 text-[16px] text-tinta
-      placeholder:text-suave/70 focus:outline-none focus:border-acento focus:ring-2 focus:ring-acento/15;
+    @apply w-full rounded-xl border border-[#b3a992] bg-white px-3.5 py-3 text-[16px] text-tinta
+      placeholder:text-suave/70 focus:outline-none focus:border-acento focus:ring-2 focus:ring-acento/20;
   }
   .boton {
     @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-semibold
       transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
   }
   .boton-primario {
-    @apply boton bg-acento text-white hover:bg-acento-oscuro;
+    @apply boton bg-tinta text-white hover:bg-black;
   }
   .boton-secundario {
-    @apply boton bg-white text-tinta border border-borde hover:bg-fondo;
+    @apply boton bg-white text-tinta border border-[#b3a992] hover:bg-fondo;
   }
   .boton-fantasma {
-    @apply boton text-acento hover:bg-acento-claro;
+    @apply boton text-acento underline decoration-acento/40 underline-offset-4 hover:bg-acento-claro;
   }
   .boton-peligro {
-    @apply boton bg-white text-negativo border border-borde hover:bg-red-50;
+    @apply boton bg-white text-negativo border border-[#b3a992] hover:bg-red-50;
   }
   .chip {
-    @apply inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-[15px] transition-colors;
+    @apply inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-[15px] transition-colors;
   }
 }
 

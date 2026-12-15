@@ -181,7 +181,7 @@ function DetallePersona({ persona }) {
           <div className="flex items-center gap-2">
             <PuntoArea area={persona.area} />
             <h2 className="text-[19px] font-semibold">{persona.nombre}</h2>
-            {!persona.activa && <span className="rounded-full bg-fondo px-2 text-[13px] text-suave">ya no trabaja</span>}
+            {!persona.activa && <span className="rounded-lg bg-fondo px-2 text-[13px] text-suave">ya no trabaja</span>}
           </div>
           <div className="text-[15px] text-suave">{persona.rol} · {AREA[persona.area].nombre}</div>
         </div>
