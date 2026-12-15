@@ -44,11 +44,11 @@
 - [ ] Desplegar el endpoint: `supabase functions deploy ingreso-mensual --no-verify-jwt`
       (con la CLI linkeada al proyecto de Mis Cargas).
 - [ ] Desplegar Mis Cargas (Vercel) para que aparezca la sección nueva en
-      Configuración.
+      Ajustes.
 
 ## 5. Conectar las dos apps
 
-- [ ] En Mis Cargas, **con la cuenta que tiene los camiones**: Configuración →
+- [ ] En Mis Cargas, **con la cuenta que tiene los camiones**: Ajustes →
       "Token para la app familiar" → Generar token. Copiar el token y la
       dirección del endpoint.
 - [ ] En Cuentas de la familia: Ajustes → Mis Cargas → pegar la dirección y el

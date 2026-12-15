@@ -61,7 +61,7 @@ function MisCargas() {
     <Seccion id="mis-cargas" titulo="Mis Cargas">
       <p className="text-base text-suave">
         Trae lo de los camiones (fletes y gastos), así no hay que cargarlo a mano. Se actualiza solo cada vez que
-        abren la app, y también con el botón de abajo. Para conectarla: en Mis Cargas, entrá a Configuración →
+        abren la app, y también con el botón de abajo. Para conectarla: en Mis Cargas, entrá a Ajustes →
         "Token para la app familiar", generá el código de conexión y pegalo acá.
       </p>
       {misCargas?.conectado && !editando ? (

@@ -35,7 +35,7 @@ Edge Function ingreso-mensual          ← proyecto Supabase de MIS CARGAS
 2. **Edge Function**: copiar `docs/mis-cargas/functions/ingreso-mensual/index.ts`
    a `supabase/functions/ingreso-mensual/index.ts` y desplegarla con
    `supabase functions deploy ingreso-mensual --no-verify-jwt`.
-3. **Pantalla en Configuración**: una sección "Token para la app familiar".
+3. **Pantalla en Ajustes**: una sección "Token para la app familiar".
    - El botón "Generar token" llama a
      `supabase.rpc('generar_token_integracion', { p_nombre: 'App familiar' })`.
      La función devuelve el token y es la única vez que se puede ver, así que
