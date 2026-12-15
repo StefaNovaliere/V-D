@@ -8,7 +8,7 @@ const CLAVE_PUBLICA = import.meta.env.VITE_VAPID_PUBLIC_KEY
 
 export function estadoSoporte() {
   if (db.demo) return { ok: false, motivo: 'En la demostración no hay avisos.' }
-  if (!CLAVE_PUBLICA) return { ok: false, motivo: 'Falta configurar VITE_VAPID_PUBLIC_KEY (ver README).' }
+  if (!CLAVE_PUBLICA) return { ok: false, motivo: 'Los avisos todavía no están habilitados. Los habilita quien administra la app; no hay que hacer nada en este celular.' }
   if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
     const esIos = /iphone|ipad|ipod/i.test(navigator.userAgent)
     return {

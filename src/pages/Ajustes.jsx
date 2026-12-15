@@ -60,8 +60,9 @@ function MisCargas() {
   return (
     <Seccion id="mis-cargas" titulo="Mis Cargas">
       <p className="text-base text-suave">
-        Trae solo el ingreso limpio de cada camión por mes, así no hay que cargarlo a mano. En Mis Cargas, entrá a
-        Configuración → "Token para la app familiar", generá el código de conexión y pegalo acá.
+        Trae lo de los camiones (fletes y gastos), así no hay que cargarlo a mano. Se actualiza solo cada vez que
+        abren la app, y también con el botón de abajo. Para conectarla: en Mis Cargas, entrá a Configuración →
+        "Token para la app familiar", generá el código de conexión y pegalo acá.
       </p>
       {misCargas?.conectado && !editando ? (
         <div className="mt-4 space-y-3">

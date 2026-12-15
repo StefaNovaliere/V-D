@@ -5,7 +5,7 @@ import { AREA, AREAS_DE_CARGA, FRECUENCIAS } from '../lib/areas.js'
 import { fechaLarga, hoy } from '../lib/fechas.js'
 import { formatearEntrada, leerMonto, montoAEntrada } from '../lib/formato.js'
 import { Campo, Hoja, Interruptor, Segmentado } from './ui.jsx'
-import { Reparto, SelectorMedio } from './Medios.jsx'
+import { Reparto, SelectCategoria, SelectorMedio } from './Medios.jsx'
 import { partesDeReparto, repartoAFormulario, repartoValido } from '../lib/cuentas.js'
 
 function CampoMonto({ valor, onCambio, etiqueta = 'Monto', moneda = 'ARS', ayuda }) {
@@ -114,8 +114,6 @@ function FormGastoFijo({ fijo, inicial, onCerrar }) {
   const [confirmar, setConfirmar] = useState(false)
   const esSueldo = Boolean(fijo?.persona_id)
 
-  // La que ya tiene queda a la vista aunque la hayan escondido.
-  const opciones = categorias.filter((c) => c.area === area && c.tipo === 'gasto' && (c.activa || c.id === categoriaId) && c.clave !== 'mis_cargas')
 
   async function guardar(e) {
     e.preventDefault()
@@ -162,14 +160,12 @@ function FormGastoFijo({ fijo, inicial, onCerrar }) {
         <>
           <Segmentado opciones={[...AREAS_DE_CARGA, ...(fijo?.area === 'camiones' ? ['camiones'] : [])].map(opcionDeArea)} valor={area} onCambio={(a) => { setArea(a); setCategoriaId(''); setReparto({ activo: false, areas: {} }) }} etiqueta="Área" />
           <Campo etiqueta="Nombre">
-            <input className="campo" value={concepto} onChange={(e) => setConcepto(e.target.value)} placeholder="Seguro de los camiones" />
+            <input className="campo" value={concepto} onChange={(e) => setConcepto(e.target.value)} placeholder="Ej.: Seguro del auto" />
           </Campo>
-          <Campo etiqueta="Categoría">
-            <select className="campo" value={categoriaId} onChange={(e) => setCategoriaId(e.target.value)}>
-              <option value="">Elegí…</option>
-              {opciones.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-            </select>
-          </Campo>
+          <div>
+            <span className="rotulo mb-1.5 block">Categoría</span>
+            <SelectCategoria area={area} valor={categoriaId} onCambio={setCategoriaId} />
+          </div>
           <CampoMonto valor={monto} onCambio={setMonto} etiqueta="Monto de cada pago" />
         </>
       )}
