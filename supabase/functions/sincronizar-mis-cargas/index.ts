@@ -1,10 +1,11 @@
 // supabase/functions/sincronizar-mis-cargas/index.ts
 //
-// Trae de Mis Cargas el ingreso limpio (saldo del dueño) de cada camión por
-// mes y lo guarda como movimientos de Camiones con origen 'mis_cargas'.
-// Cada mes y patente es un solo movimiento (ref_externa única), así que
-// sincronizar de nuevo actualiza en vez de duplicar. Si un camión dio
-// negativo en el mes, se carga como gasto.
+// Trae de Mis Cargas los movimientos de los camiones y los guarda en Camiones
+// con origen 'mis_cargas'. Si Mis Cargas manda el detalle (cada flete y cada
+// descuento, ver docs/mis-cargas/CONTRATO.md), entra movimiento por
+// movimiento; si manda solo el saldo del dueño, entra un número por camión y
+// por mes. Cada fila tiene una ref_externa única, así que sincronizar de
+// nuevo actualiza en vez de duplicar, y lo que deja de venir se borra.
 //
 // La llama la app con la sesión del usuario. El token de Mis Cargas no pasa
 // nunca por el navegador: se lee acá de mis_cargas_conexion con la service
@@ -45,8 +46,29 @@ const ultimoDia = (mes: string) => {
 const normalizarPatente = (p: string) => p.toUpperCase().replace(/[^A-Z0-9]/g, "");
 
 type Patente = { patente: string; saldo_dueno: number; viajes?: number; viajes_sin_saldo?: number };
+type Detalle = {
+  id: string | number; fecha?: string; patente?: string; tipo: "ingreso" | "gasto";
+  concepto?: string; monto: number; detalle?: string;
+};
 type Dador = { dador: string; monto: number; viajes?: number };
-type RespuestaMisCargas = { meses: { mes: string; patentes: Patente[] }[]; por_cobrar?: Dador[] };
+type RespuestaMisCargas = {
+  meses: { mes: string; patentes?: Patente[]; movimientos?: Detalle[] }[];
+  por_cobrar?: Dador[];
+};
+type Categoria = { id: string; tipo: string; nombre: string; clave: string | null };
+
+const FECHA = /^\d{4}-\d{2}-\d{2}$/;
+// Para comparar nombres: sin acentos, sin mayúsculas, sin espacios ni signos.
+const normalizar = (t: string) =>
+  t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+// Conceptos de Mis Cargas que ya tienen una categoría propia en esta app.
+const CLAVES: Record<string, string> = {
+  flete: "flete", fletes: "flete",
+  comisionchofer: "comision_chofer", comisiondelchofer: "comision_chofer", chofer: "comision_chofer",
+  comisiontransporte: "comision_transporte", comisiondeltransporte: "comision_transporte",
+  combustible: "combustible", gasoil: "combustible", nafta: "combustible",
+  peaje: "peajes", peajes: "peajes",
+};
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -113,22 +135,101 @@ Deno.serve(async (req) => {
     return responder({ error: `No se pudo consultar Mis Cargas: ${detalle}` }, 502);
   }
 
-  // 5. Categorías del hogar para ingreso y pérdida
-  const { data: cats } = await admin
-    .from("categorias").select("id, tipo")
-    .eq("household_id", hogar).eq("area", "camiones").eq("clave", "mis_cargas");
-  const catIngreso = cats?.find((c) => c.tipo === "ingreso")?.id;
-  const catGasto = cats?.find((c) => c.tipo === "gasto")?.id;
-  if (!catIngreso || !catGasto) {
+  // 5. Categorías de Camiones del hogar
+  const { data: cats, error: errorCats } = await admin
+    .from("categorias").select("id, tipo, nombre, clave")
+    .eq("household_id", hogar).eq("area", "camiones");
+  const categorias = (cats ?? []) as Categoria[];
+  const catIngreso = categorias.find((c) => c.tipo === "ingreso" && c.clave === "mis_cargas")?.id;
+  const catGasto = categorias.find((c) => c.tipo === "gasto" && c.clave === "mis_cargas")?.id;
+  if (errorCats || !catIngreso || !catGasto) {
     await registrar(false, "Faltan las categorías de Mis Cargas");
     return responder({ error: "Faltan las categorías de Mis Cargas. Corré 03_datos_iniciales.sql." }, 500);
   }
 
-  // 6. Armar los movimientos
-  const filas = [];
+  // La categoría de un movimiento del detalle: la que ya exista con ese
+  // nombre y, si Mis Cargas usa un concepto que acá no está, se crea con el
+  // mismo nombre para que lo vean tal cual lo cargaron allá.
+  async function categoriaDe(tipo: "ingreso" | "gasto", concepto: string | undefined) {
+    const nombre = (concepto ?? "").trim().slice(0, 40);
+    if (!nombre) return tipo === "ingreso" ? catIngreso! : catGasto!;
+    const n = normalizar(nombre);
+    const clave = CLAVES[n];
+    const existente = categorias.find((c) => c.tipo === tipo && (
+      (clave && c.clave === clave) || normalizar(c.nombre) === n
+    ));
+    if (existente) return existente.id;
+    const { data: creada, error } = await admin
+      .from("categorias").insert({ household_id: hogar, area: "camiones", tipo, nombre, orden: 50 })
+      .select("id, tipo, nombre, clave").single();
+    if (error || !creada) return tipo === "ingreso" ? catIngreso! : catGasto!;
+    categorias.push(creada as Categoria);
+    return creada.id as string;
+  }
+
+  // 6. Armar los movimientos. Cada mes viene de una de dos formas:
+  //    · con `movimientos`: el detalle, flete por flete y gasto por gasto;
+  //    · solo con `patentes`: un número por camión (versión vieja del endpoint).
+  const filas: Record<string, unknown>[] = [];
   const refs = new Set<string>();
-  for (const { mes, patentes } of datos.meses) {
+  let ajustes = 0;
+  let mesesConDetalle = 0;
+  const base = { household_id: hogar, area: "camiones", origen: "mis_cargas", creado_por: null };
+
+  for (const { mes, patentes, movimientos } of datos.meses) {
     if (!MES.test(mes) || mes < desde || mes > hasta) continue;
+
+    if (Array.isArray(movimientos)) {
+      mesesConDetalle++;
+      const netoPorPatente = new Map<string, number>(); // en centavos
+      for (const m of movimientos) {
+        const valor = Math.round(Number(m?.monto) * 100);
+        if (m?.id === undefined || m?.id === null || !Number.isFinite(valor) || valor === 0) continue;
+        if (m.tipo !== "ingreso" && m.tipo !== "gasto") continue;
+        // Un monto negativo es lo contrario de lo que dice el tipo.
+        const tipo = valor > 0 ? m.tipo : (m.tipo === "ingreso" ? "gasto" : "ingreso");
+        const ref = `mis_cargas:mov:${String(m.id).slice(0, 120)}`;
+        if (refs.has(ref)) continue;
+        refs.add(ref);
+        const patente = m.patente ? String(m.patente).toUpperCase().trim() : null;
+        const clavePatente = patente ? normalizarPatente(patente) : "";
+        netoPorPatente.set(clavePatente, (netoPorPatente.get(clavePatente) ?? 0) + (tipo === "ingreso" ? 1 : -1) * Math.abs(valor));
+        filas.push({
+          ...base,
+          tipo,
+          categoria_id: await categoriaDe(tipo, m.concepto),
+          monto: Math.abs(valor) / 100,
+          // El día del viaje, siempre dentro del mes al que Mis Cargas lo imputa.
+          fecha: FECHA.test(m.fecha ?? "") && m.fecha!.startsWith(mes) ? m.fecha : ultimoDia(mes),
+          nota: m.detalle ? String(m.detalle).trim().slice(0, 200) : null,
+          patente,
+          ref_externa: ref,
+        });
+      }
+      // Si el detalle no suma lo mismo que el saldo que Mis Cargas le muestra
+      // al dueño, la diferencia queda a la vista en una fila aparte.
+      for (const p of patentes ?? []) {
+        if (!p?.patente) continue;
+        const clavePatente = normalizarPatente(p.patente);
+        const diferencia = Math.round(Number(p.saldo_dueno) * 100) - (netoPorPatente.get(clavePatente) ?? 0);
+        if (!Number.isFinite(diferencia) || Math.abs(diferencia) < 100) continue;
+        const ref = `mis_cargas:ajuste:${mes}:${clavePatente}`;
+        refs.add(ref);
+        ajustes++;
+        filas.push({
+          ...base,
+          tipo: diferencia > 0 ? "ingreso" : "gasto",
+          categoria_id: diferencia > 0 ? catIngreso : catGasto,
+          monto: Math.abs(diferencia) / 100,
+          fecha: ultimoDia(mes),
+          nota: "Diferencia entre el detalle y el saldo de Mis Cargas",
+          patente: p.patente.toUpperCase().trim(),
+          ref_externa: ref,
+        });
+      }
+      continue;
+    }
+
     for (const p of patentes ?? []) {
       const saldo = Math.round(Number(p.saldo_dueno) * 100) / 100;
       if (!p.patente || !Number.isFinite(saldo) || saldo === 0) continue;
@@ -136,38 +237,43 @@ Deno.serve(async (req) => {
       refs.add(ref);
       const viajes = Number(p.viajes) || 0;
       filas.push({
-        household_id: hogar,
+        ...base,
         tipo: saldo > 0 ? "ingreso" : "gasto",
-        area: "camiones",
         categoria_id: saldo > 0 ? catIngreso : catGasto,
         monto: Math.abs(saldo),
         // Cierre del mes: es lo que dejó el camión en todo el mes.
         fecha: ultimoDia(mes),
         nota: `${viajes} ${viajes === 1 ? "viaje" : "viajes"}`,
-        origen: "mis_cargas",
         patente: p.patente.toUpperCase().trim(),
         ref_externa: ref,
-        creado_por: null,
       });
     }
   }
 
-  if (filas.length) {
-    const { error } = await admin.from("movimientos").upsert(filas, { onConflict: "household_id,ref_externa" });
+  for (let i = 0; i < filas.length; i += 500) {
+    const { error } = await admin.from("movimientos")
+      .upsert(filas.slice(i, i + 500), { onConflict: "household_id,ref_externa" });
     if (error) {
       await registrar(false, error.message);
       return responder({ error: `No se pudo guardar: ${error.message}` }, 500);
     }
   }
 
-  // 7. Si en Mis Cargas borraron todos los viajes de un camión en un mes,
-  //    acá también tiene que desaparecer.
-  const { data: previos } = await admin
-    .from("movimientos").select("id, ref_externa")
-    .eq("household_id", hogar).eq("origen", "mis_cargas")
-    .gte("fecha", `${desde}-01`).lte("fecha", ultimoDia(hasta));
-  const sobran = (previos ?? []).filter((m) => !refs.has(m.ref_externa)).map((m) => m.id);
-  if (sobran.length) await admin.from("movimientos").delete().in("id", sobran);
+  // 7. Lo que ya no viene tiene que desaparecer: un viaje borrado en Mis
+  //    Cargas, o el número único del mes cuando empieza a llegar el detalle.
+  const sobran: string[] = [];
+  for (let desdeFila = 0; ; desdeFila += 1000) {
+    const { data: previos } = await admin
+      .from("movimientos").select("id, ref_externa")
+      .eq("household_id", hogar).eq("origen", "mis_cargas")
+      .gte("fecha", `${desde}-01`).lte("fecha", ultimoDia(hasta))
+      .order("id").range(desdeFila, desdeFila + 999);
+    for (const m of previos ?? []) if (!refs.has(m.ref_externa)) sobran.push(m.id);
+    if (!previos || previos.length < 1000) break;
+  }
+  for (let i = 0; i < sobran.length; i += 200) {
+    await admin.from("movimientos").delete().in("id", sobran.slice(i, i + 200));
+  }
 
   // 8. Lo que deben los dadores (si esta versión de Mis Cargas lo manda).
   //    Es una foto del momento: se reemplaza entera en cada sincronización.
@@ -197,7 +303,9 @@ Deno.serve(async (req) => {
   }
 
   const meses = datos.meses.filter((m) => MES.test(m.mes) && m.mes >= desde && m.mes <= hasta).length;
-  const detalle = `${filas.length} camión-mes en ${meses} ${meses === 1 ? "mes" : "meses"}`;
+  const detalle = `${filas.length} ${filas.length === 1 ? "movimiento" : "movimientos"} en ${meses} ${meses === 1 ? "mes" : "meses"}`
+    + (mesesConDetalle < meses ? ` (${meses - mesesConDetalle} sin detalle)` : "")
+    + (ajustes ? ` · ${ajustes} ${ajustes === 1 ? "diferencia" : "diferencias"} con el saldo de Mis Cargas` : "");
   await registrar(true, detalle);
   return responder({ ok: true, actualizados: filas.length, borrados: sobran.length, dadores, detalle });
 });

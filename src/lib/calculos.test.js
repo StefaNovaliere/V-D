@@ -239,3 +239,18 @@ test('carga rápida: recientes distintos y uso por categoría', async () => {
   assert.equal(uso.get('sup').veces, 3)
   assert.equal(uso.get('sup').ultimoMonto, 12)
 })
+
+test('el detalle de Mis Cargas se lista movimiento por movimiento', async () => {
+  const { agruparParaLista, esDetalleMisCargas } = await import('./calculos.js')
+  const movs = [
+    mov({ area: 'camiones', nota: null, id: 1, tipo: 'ingreso', monto: 1000, fecha: '2026-10-10', origen: 'mis_cargas', patente: 'A', ref_externa: 'mis_cargas:mov:v1:flete' }),
+    mov({ area: 'camiones', nota: null, id: 2, tipo: 'gasto', monto: 150, fecha: '2026-10-10', origen: 'mis_cargas', patente: 'A', ref_externa: 'mis_cargas:mov:v1:chofer' }),
+    mov({ area: 'camiones', nota: null, id: 3, tipo: 'gasto', monto: 50, fecha: '2026-10-31', origen: 'mis_cargas', patente: 'A', ref_externa: 'mis_cargas:ajuste:2026-10:A' }),
+    mov({ area: 'camiones', nota: null, id: 4, tipo: 'ingreso', monto: 500, fecha: '2026-09-30', origen: 'mis_cargas', patente: 'A', ref_externa: 'mis_cargas:2026-09:A' }),
+  ]
+  assert.deepEqual(movs.map(esDetalleMisCargas), [true, true, true, false])
+  const filas = agruparParaLista(movs)
+  assert.deepEqual(filas.map((f) => f.clase), ['movimiento', 'movimiento', 'movimiento', 'mis_cargas'])
+  const p = ingresoPorPatente(movs, '2026-10')
+  assert.deepEqual(p, [{ patente: 'A', monto: 800, nota: null, entro: 1000, salio: 200, detalle: true }])
+})

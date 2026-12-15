@@ -29,7 +29,7 @@ function IngresoMisCargas({ mes, movimientos }) {
   return (
     <Tarjeta className="px-5 py-5 md:px-6">
       <div className="flex items-center justify-between gap-3">
-        <Rotulo>Ingreso limpio</Rotulo>
+        <Rotulo>Lo que dejaron los viajes</Rotulo>
         <span className="flex items-center gap-1.5 text-[13px] font-medium text-positivo">
           <span className="h-1.5 w-1.5 rounded-full bg-positivo" /> Desde Mis Cargas
         </span>
@@ -38,9 +38,16 @@ function IngresoMisCargas({ mes, movimientos }) {
       {porPatente.length ? (
         <ul className="mt-2">
           {porPatente.map((p) => (
-            <li key={p.patente} className="flex items-baseline justify-between gap-3 py-1.5 text-[16px]">
-              <span className="text-suave">{p.patente}{p.nota ? ` · ${p.nota}` : ''}</span>
-              <Monto valor={p.monto} className={p.monto < 0 ? 'text-negativo' : 'text-tinta'} />
+            <li key={p.patente} className="py-1.5">
+              <Link to={`/movimientos?area=camiones&q=${encodeURIComponent(p.patente)}`} className="flex items-baseline justify-between gap-3 text-[16px]">
+                <span className="text-suave">{p.patente}{p.nota ? ` · ${p.nota}` : ''}</span>
+                <Monto valor={p.monto} className={p.monto < 0 ? 'text-negativo' : 'text-tinta'} />
+              </Link>
+              {p.detalle && (
+                <div className="text-[13px] text-suave">
+                  Fletes <Monto valor={p.entro} /> · descuentos <Monto valor={p.salio} />
+                </div>
+              )}
             </li>
           ))}
         </ul>
