@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { AREA } from '../lib/areas.js'
 import { MENOS, plata } from '../lib/formato.js'
@@ -113,14 +114,17 @@ export function Chips({ opciones, valor, onCambio }) {
 /** Sí o no: una casilla común. */
 export function Interruptor({ activo, onCambio, etiqueta }) {
   return (
-    <input
-      type="checkbox"
-      role="switch"
-      aria-label={etiqueta}
-      checked={Boolean(activo)}
-      onChange={(e) => onCambio(e.target.checked)}
-      className="h-5 w-5 shrink-0"
-    />
+    // El rótulo agranda la zona que se puede tocar alrededor de la casilla.
+    <label className="-m-3 flex shrink-0 cursor-pointer p-3">
+      <input
+        type="checkbox"
+        role="switch"
+        aria-label={etiqueta}
+        checked={Boolean(activo)}
+        onChange={(e) => onCambio(e.target.checked)}
+        className="h-5 w-5"
+      />
+    </label>
   )
 }
 
@@ -152,7 +156,9 @@ export function Hoja({ abierta, onCerrar, titulo, children }) {
   }, [abierta, onCerrar])
 
   if (!abierta) return null
-  return (
+  // Se dibuja al final de la página, por encima de todo: si quedara dentro del
+  // encabezado, la barra inferior le taparía el último renglón.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center" role="dialog" aria-modal="true" aria-label={titulo}>
       <button type="button" aria-label="Cerrar" className="absolute inset-0 bg-tinta/40" onClick={onCerrar} />
       <div className="relative max-h-[90vh] w-full overflow-y-auto border-t border-control bg-papel p-4 safe-bottom md:max-w-md md:rounded-lg md:border">
@@ -164,7 +170,8 @@ export function Hoja({ abierta, onCerrar, titulo, children }) {
         </div>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

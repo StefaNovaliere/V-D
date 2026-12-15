@@ -254,3 +254,30 @@ test('el detalle de Mis Cargas se lista movimiento por movimiento', async () => 
   const p = ingresoPorPatente(movs, '2026-10')
   assert.deepEqual(p, [{ patente: 'A', monto: 800, nota: null, entro: 1000, salio: 200, detalle: true }])
 })
+
+test('un vencimiento del 31 vuelve al 31 después de un mes corto', async () => {
+  const { siguienteVencimiento } = await import('./calculos.js')
+  assert.equal(siguienteVencimiento('2027-01-31', 'mensual', 31), '2027-02-28')
+  assert.equal(siguienteVencimiento('2027-02-28', 'mensual', 31), '2027-03-31')
+  assert.equal(siguienteVencimiento('2027-03-31', 'mensual', 31), '2027-04-30')
+  // Sin el día guardado se comporta como antes.
+  assert.equal(siguienteVencimiento('2027-02-28', 'mensual'), '2027-03-28')
+})
+
+test('el punto como decimal no multiplica el monto', async () => {
+  const { formatearEntrada, leerMonto } = await import('./formato.js')
+  assert.equal(formatearEntrada('1500.50'), '1.500,50')
+  assert.equal(formatearEntrada('1,500.50'), '1.500,50')
+  // Al borrar una cifra de "1.500" queda "1.50": sigue siendo ciento cincuenta.
+  assert.equal(formatearEntrada('1.50'), '150')
+  assert.equal(formatearEntrada('1.234.56'), '123.456')
+  assert.equal(formatearEntrada('15.'), '15,')
+  // Lo de siempre sigue igual: el punto de miles y la coma decimal.
+  assert.equal(formatearEntrada('1.500'), '1.500')
+  assert.equal(formatearEntrada('1.234.567,5'), '1.234.567,5')
+  assert.equal(formatearEntrada('1500'), '1.500')
+  assert.equal(leerMonto('1500.50'), 1500.5)
+  assert.equal(leerMonto('1.100.000'), 1100000)
+  assert.equal(leerMonto('1.234.567,89'), 1234567.89)
+  assert.equal(formatearEntrada('99999999999999999999'), '999.999.999.999')
+})

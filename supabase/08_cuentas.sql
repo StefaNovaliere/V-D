@@ -334,6 +334,31 @@ GRANT  EXECUTE ON FUNCTION public.resumenes_tarjetas(text) TO authenticated, ser
 -- Gastos fijos automáticos, ahora con medio de pago y reparto entre áreas.
 -- Reemplaza la versión de 06_mejoras.sql.
 -- ---------------------------------------------------------------------------
+-- El día del mes en que vence de verdad. Sin esto, un vencimiento del 31 pasa
+-- a ser del 28 después de febrero y no vuelve más al 31.
+ALTER TABLE public.gastos_fijos
+  ADD COLUMN IF NOT EXISTS dia_del_mes smallint CHECK (dia_del_mes BETWEEN 1 AND 31);
+
+CREATE OR REPLACE FUNCTION public.ajustar_dia(p_fecha date, p_dia smallint)
+RETURNS date
+LANGUAGE sql IMMUTABLE
+AS $$
+  SELECT CASE WHEN p_dia IS NULL THEN p_fecha
+    ELSE (date_trunc('month', p_fecha)
+          + make_interval(days => LEAST(p_dia::int,
+              extract(day FROM (date_trunc('month', p_fecha) + interval '1 month - 1 day'))::int) - 1))::date
+  END
+$$;
+
+-- El día en que vence un resumen de tarjeta ('aaaa-mm'). Igual que
+-- vencimientoDeResumen() en src/lib/cuentas.js.
+CREATE OR REPLACE FUNCTION public.vencimiento_de_resumen(p_resumen text, p_dia smallint)
+RETURNS date
+LANGUAGE sql IMMUTABLE
+AS $$
+  SELECT public.ajustar_dia(to_date(p_resumen || '-01', 'YYYY-MM-DD'), COALESCE(p_dia, 10::smallint))
+$$;
+
 CREATE OR REPLACE FUNCTION public.cargar_fijos_vencidos_de(p_household uuid)
 RETURNS int
 LANGUAGE plpgsql SECURITY DEFINER
@@ -349,6 +374,8 @@ DECLARE
   v_vueltas int;
   v_deducible uuid;
   v_resumen text;
+  v_fecha date;
+  v_compra date;
   v_grupo uuid;
   v_partes int;
   v_resto numeric(14,2);
@@ -368,14 +395,19 @@ BEGIN
     WHILE v_vence <= v_hoy AND v_vueltas < 24 LOOP
       v_resumen := CASE WHEN v_cuenta.tipo = 'tarjeta'
                         THEN public.resumen_de(v_vence, v_cuenta.dia_cierre, v_cuenta.dia_vencimiento) END;
+      -- Con tarjeta el gasto cuenta el día en que vence el resumen, como
+      -- cualquier otra compra con tarjeta.
+      v_fecha := CASE WHEN v_resumen IS NULL THEN v_vence
+                      ELSE public.vencimiento_de_resumen(v_resumen, v_cuenta.dia_vencimiento) END;
+      v_compra := CASE WHEN v_resumen IS NULL THEN NULL ELSE v_vence END;
       v_nuevo := false;
       IF v_partes < 2 THEN
         SELECT concepto_deducible_id INTO v_deducible FROM categorias WHERE id = g.categoria_id;
         INSERT INTO movimientos (household_id, tipo, area, categoria_id, monto, fecha, nota,
                                  creado_por, origen, persona_id, gasto_fijo_id, patente,
-                                 concepto_deducible_id, periodo, cuenta_id, resumen)
-        VALUES (g.household_id, 'gasto', g.area, g.categoria_id, g.monto, v_vence, g.concepto,
-                NULL, 'fijo', g.persona_id, g.id, g.patente, v_deducible, v_vence, g.cuenta_id, v_resumen)
+                                 concepto_deducible_id, periodo, cuenta_id, resumen, fecha_compra)
+        VALUES (g.household_id, 'gasto', g.area, g.categoria_id, g.monto, v_fecha, g.concepto,
+                NULL, 'fijo', g.persona_id, g.id, g.patente, v_deducible, v_vence, g.cuenta_id, v_resumen, v_compra)
         ON CONFLICT (gasto_fijo_id, periodo, area) WHERE gasto_fijo_id IS NOT NULL AND periodo IS NOT NULL
         DO NOTHING;
         IF FOUND THEN v_nuevo := true; END IF;
@@ -394,17 +426,17 @@ BEGIN
           CONTINUE WHEN v_monto <= 0;
           INSERT INTO movimientos (household_id, tipo, area, categoria_id, monto, fecha, nota,
                                    creado_por, origen, gasto_fijo_id, patente, periodo,
-                                   cuenta_id, resumen, grupo_id)
-          VALUES (g.household_id, 'gasto', p.area, p.categoria_id, v_monto, v_vence, g.concepto,
+                                   cuenta_id, resumen, grupo_id, fecha_compra)
+          VALUES (g.household_id, 'gasto', p.area, p.categoria_id, v_monto, v_fecha, g.concepto,
                   NULL, 'fijo', g.id, CASE WHEN p.area = 'camiones' THEN g.patente END, v_vence,
-                  g.cuenta_id, v_resumen, v_grupo)
+                  g.cuenta_id, v_resumen, v_grupo, v_compra)
           ON CONFLICT (gasto_fijo_id, periodo, area) WHERE gasto_fijo_id IS NOT NULL AND periodo IS NOT NULL
           DO NOTHING;
           IF FOUND THEN v_nuevo := true; END IF;
         END LOOP;
       END IF;
       IF v_nuevo THEN v_cargados := v_cargados + 1; END IF;
-      v_vence := public.siguiente_vencimiento(v_vence, g.frecuencia);
+      v_vence := public.ajustar_dia(public.siguiente_vencimiento(v_vence, g.frecuencia), g.dia_del_mes);
       v_vueltas := v_vueltas + 1;
     END LOOP;
     UPDATE gastos_fijos SET proximo_vencimiento = v_vence WHERE id = g.id;

@@ -202,3 +202,13 @@ dirección interna inventada que nunca ven.
   nueva en los dos.
 - Si cada uno prefiere su propia contraseña, también funciona: al elegir el
   nombre entra solo quien puso la suya.
+
+# Correcciones después de la prueba a fondo
+
+- [ ] **Antes de publicar esta versión**, SQL Editor: correr de nuevo
+      `supabase/08_cuentas.sql`. Agrega la columna `dia_del_mes` a los gastos
+      fijos y corrige la función que los carga solos. Sin este paso, guardar
+      un gasto fijo da error.
+- Los camiones ya no se cargan a mano en esta app: todo lo de los camiones
+  llega desde Mis Cargas. Al cargar un gasto o un vencimiento solo se elige
+  Casa o Estudio.

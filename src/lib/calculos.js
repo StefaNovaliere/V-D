@@ -3,9 +3,7 @@
 // deja restos como 0,30000000000000004 que después aparecen en un total.
 
 import { AREAS, mesesDeFrecuencia } from './areas.js'
-import {
-  diasEntre, mesDe, primerDia, semestreDe, sumarMeses, sumarMesesAFecha, ultimoDia,
-} from './fechas.js'
+import { armarFecha, diasDelMes, diasEntre, mesDe, partes, primerDia, semestreDe, sumarMeses, sumarMesesAFecha, ultimoDia } from './fechas.js'
 
 export const aCentavos = (monto) => Math.round((Number(monto) || 0) * 100)
 export const aPesos = (centavos) => centavos / 100
@@ -107,8 +105,16 @@ export function proporciones(resumen, campo) {
 // Vencimientos
 // ---------------------------------------------------------------------------
 
-export function siguienteVencimiento(fecha, frecuencia) {
-  return sumarMesesAFecha(fecha, mesesDeFrecuencia(frecuencia))
+/**
+ * La fecha del próximo vencimiento. `dia` es el día del mes en que vence de
+ * verdad: sin él, un vencimiento del 31 pasaría a ser del 28 después de
+ * febrero y no volvería más al 31.
+ */
+export function siguienteVencimiento(fecha, frecuencia, dia = null) {
+  const siguiente = sumarMesesAFecha(fecha, mesesDeFrecuencia(frecuencia))
+  if (!dia) return siguiente
+  const { a, m } = partes(siguiente)
+  return armarFecha(a, m, Math.min(Number(dia), diasDelMes(a, m)))
 }
 
 /** Gastos fijos activos ordenados por fecha, con cuántos días faltan. */
@@ -160,6 +166,11 @@ export function aguinaldoSugerido(persona, pagos, categorias, fecha) {
  */
 export function esDetalleMisCargas(mov) {
   return mov.origen === 'mis_cargas' && /^mis_cargas:(mov|ajuste):/.test(mov.ref_externa ?? '')
+}
+
+/** Un gasto del camión que no es de un viaje: seguro, service, gomas. Llega de Mis Cargas. */
+export function esGastoDelCamion(mov) {
+  return (mov.ref_externa ?? '').startsWith('mis_cargas:mov:gasto_camion:')
 }
 
 /** Lo que dejó cada camión en el mes según Mis Cargas, por patente. */

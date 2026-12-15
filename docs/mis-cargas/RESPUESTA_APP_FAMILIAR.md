@@ -6,6 +6,10 @@ función SQL, la Edge Function ampliada y la consulta de control.
 
 ## 1. Gastos del camión: van, pero sin cambiar `saldo_dueno`
 
+Los clientes confirmaron que **todo lo de los camiones se carga solo en Mis
+Cargas**: la app familiar ya no permite anotar gastos de camiones a mano. Por
+eso lo que no venga de Mis Cargas, en la app familiar no existe.
+
 Ni A ni B tal cual: una tercera opción que el contrato ya prevé.
 
 - Los gastos de `gastos_camion` **se mandan** en `movimientos`, porque el

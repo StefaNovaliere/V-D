@@ -8,6 +8,19 @@ import { aCentavos, aPesos, delMes } from '../lib/calculos.js'
 import { AREA } from '../lib/areas.js'
 import { tituloMovimiento } from '../lib/textos.js'
 
+/**
+ * Busca en el título, la patente (con o sin espacios) y el monto, escrito
+ * como se ve en la pantalla ("1.100.000") o de corrido ("1100000").
+ */
+function coincide(m, q, categorias) {
+  const texto = sinAcentos(`${tituloMovimiento(m, categorias)} ${m.patente ?? ''}`)
+  if (texto.includes(q) || texto.replace(/\s/g, '').includes(q.replace(/\s/g, ''))) return true
+  const cifras = q.replace(/[$.\s]/g, '').replace(',', '.')
+  if (!/^\d+(\.\d*)?$/.test(cifras)) return false
+  const monto = Number(m.monto)
+  return String(Math.round(monto)).includes(cifras) || monto.toFixed(2).includes(cifras)
+}
+
 const sinAcentos = (t) => (t ?? '').toString().normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
 /**
@@ -54,8 +67,7 @@ export default function Movimientos() {
       if (f.cuenta === 'ninguna' ? m.cuenta_id : f.cuenta && m.cuenta_id !== f.cuenta) return false
       if (f.quien && m.creado_por !== f.quien) return false
       if (q) {
-        const texto = sinAcentos(`${tituloMovimiento(m, categorias)} ${m.patente ?? ''} ${Math.round(Number(m.monto))}`)
-        if (!texto.includes(q)) return false
+        if (!coincide(m, q, categorias)) return false
       }
       return true
     })
@@ -74,7 +86,7 @@ export default function Movimientos() {
       if (f.categoria && m.categoria_id !== f.categoria) return false
       if (f.cuenta === 'ninguna' ? m.cuenta_id : f.cuenta && m.cuenta_id !== f.cuenta) return false
       if (f.quien && m.creado_por !== f.quien) return false
-      return !q || sinAcentos(`${tituloMovimiento(m, categorias)} ${m.patente ?? ''}`).includes(q)
+      return !q || coincide(m, q, categorias)
     })
   }, [pendientes, f.q, f.area, f.tipo, f.categoria, f.cuenta, f.quien, categorias])
   const opcionesCategoria = categorias.filter((c) => (!f.area || c.area === f.area) && (!f.tipo || c.tipo === f.tipo))
@@ -141,7 +153,7 @@ export default function Movimientos() {
         </div>
 
         <Seccion
-          titulo={`${filtrados.length} ${filtrados.length === 1 ? 'movimiento' : 'movimientos'}${hayFiltros ? ` de ${movsMes.length}` : ''}`}
+          titulo={`${filtrados.length} ${filtrados.length === 1 ? 'movimiento' : 'movimientos'}${hayFiltros ? ` de ${movsMes.length}` : ''}${aparte.length ? ` y ${aparte.length} que ${aparte.length === 1 ? 'cuenta' : 'cuentan'} en otro mes` : ''}`}
           accion={(
             <span className="text-right text-chico text-suave">
               {total.entro > 0 && <>Entró <Monto valor={total.entro} className="text-tinta" /></>}

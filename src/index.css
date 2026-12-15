@@ -9,6 +9,8 @@
   }
   body {
     @apply bg-pagina text-tinta font-sans text-base antialiased;
+    /* Un nombre larguísimo sin espacios se parte antes que salirse de la pantalla. */
+    overflow-wrap: anywhere;
   }
   /* Los montos: la misma letra, con cifras del mismo ancho para que las
      columnas queden alineadas. Nunca se parten en dos renglones. */
