@@ -299,9 +299,9 @@ export default function Ajustes() {
             <Rotulo className="mb-1">Ven y cargan los mismos datos</Rotulo>
             <ul className="divide-y divide-borde">
               {miembros.map((m) => (
-                <li key={m.user_id} className="flex justify-between py-2.5 text-base">
-                  <span>{m.nombre}</span>
-                  {m.user_id === usuario?.id && <span className="text-suave">Vos{usuario.email && !demo && !PERFILES.length ? ` · ${usuario.email}` : ''}</span>}
+                <li key={m.user_id} className="flex items-baseline justify-between gap-3 py-2.5 text-base">
+                  <span className="min-w-0 break-words">{m.nombre}</span>
+                  {m.user_id === usuario?.id && <span className="shrink-0 text-suave">Vos</span>}
                 </li>
               ))}
             </ul>
