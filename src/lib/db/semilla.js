@@ -61,6 +61,7 @@ const CATEGORIAS = [
   ['estudio', 'gasto', 'Monotributo', 'monotributo', 7],
   ['estudio', 'gasto', 'Otros', 'otros', 99],
   ['camiones', 'ingreso', 'Ingreso limpio (Mis Cargas)', 'mis_cargas', 1],
+  ['camiones', 'ingreso', 'Fletes', 'flete', 1],
   ['camiones', 'ingreso', 'Otros ingresos', 'otros', 2],
   ['camiones', 'gasto', 'Resultado negativo (Mis Cargas)', 'mis_cargas', 90],
   ['camiones', 'gasto', 'Seguro', 'seguro', 1],
@@ -69,6 +70,9 @@ const CATEGORIAS = [
   ['camiones', 'gasto', 'Técnica (RTO)', 'rto', 4],
   ['camiones', 'gasto', 'Combustible', 'combustible', 5],
   ['camiones', 'gasto', 'Repuestos y taller', 'repuestos', 6],
+  ['camiones', 'gasto', 'Comisión del chofer', 'comision_chofer', 7],
+  ['camiones', 'gasto', 'Comisión del transporte', 'comision_transporte', 8],
+  ['camiones', 'gasto', 'Peajes', 'peajes', 9],
   ['camiones', 'gasto', 'Intereses y cargos de tarjeta', 'cargos_tarjeta', 91],
   ['camiones', 'gasto', 'Otros', 'otros', 99],
 ]
@@ -98,6 +102,31 @@ export function saldoDemoMisCargas(mes, i) {
   const [a, m] = mes.split('-').map(Number)
   const factor = 0.8 + (((a * 12 + m) * 7 + i * 13) % 10) / 25
   return { saldo: Math.round((p.base * factor) / 1000) * 1000, viajes: Math.max(3, p.viajes - 2 + (m % 3)) }
+}
+
+/**
+ * El detalle que mandaría Mis Cargas para un camión en un mes: lo que
+ * facturó en fletes y lo que se le descontó, de modo que la resta dé el saldo
+ * del dueño. Números inventados pero estables.
+ */
+export function detalleDemoMisCargas(mes, i) {
+  const { saldo, viajes } = saldoDemoMisCargas(mes, i)
+  const p = PATENTES_DEMO[i]
+  const pat = p.patente.replace(/\s/g, '')
+  const flete = Math.round(saldo / 0.62 / 1000) * 1000
+  const chofer = Math.round((flete * 0.15) / 1000) * 1000
+  const combustible = Math.round((flete * 0.18) / 1000) * 1000
+  const peajes = flete - chofer - combustible - saldo
+  const fila = (id, dia, tipo, clave, monto, nota) => ({
+    tipo, clave, monto, nota, fecha: `${mes}-${String(dia).padStart(2, '0')}`, patente: p.patente,
+    ref_externa: `mis_cargas:mov:${mes}:${pat}:${id}`,
+  })
+  return [
+    fila('flete', 10, 'ingreso', 'flete', flete, `${viajes} viajes`),
+    fila('chofer', 10, 'gasto', 'comision_chofer', chofer, `${viajes} viajes`),
+    fila('combustible', 8, 'gasto', 'combustible', combustible, 'Gasoil de los viajes'),
+    fila('peajes', 6, 'gasto', 'peajes', peajes, null),
+  ].filter((f) => f.monto > 0)
 }
 
 let contador = 0
@@ -362,24 +391,24 @@ export function crearSemilla() {
     }
   }
 
-  // Ingreso limpio de Mis Cargas del mes en curso y el anterior
+  // Lo que llega de Mis Cargas del mes en curso y el anterior: los fletes
+  // de cada camión y lo que se les descontó.
   for (const mm of [anterior, mes]) {
     PATENTES_DEMO.forEach((p, i) => {
-      const { saldo, viajes } = saldoDemoMisCargas(mm, i)
-      const [a, me] = mm.split('-').map(Number)
-      const ultimo = new Date(a, me, 0).getDate()
-      m({
-        categoria: cat('camiones', 'ingreso', 'mis_cargas'), monto: saldo, fecha: armarFecha(a, me, ultimo),
-        nota: `${viajes} viajes`, origen: 'mis_cargas', patente: p.patente, creado_por: null,
-        ref_externa: `mis_cargas:${mm}:${p.patente.replace(/\s/g, '')}`,
-      })
+      for (const d of detalleDemoMisCargas(mm, i)) {
+        m({
+          categoria: cat('camiones', d.tipo, d.clave), monto: d.monto, fecha: d.fecha, nota: d.nota,
+          origen: 'mis_cargas', patente: d.patente, creado_por: null, ref_externa: d.ref_externa,
+        })
+      }
     })
   }
 
   // Con qué se pagó lo demás: los honorarios y lo de Mis Cargas entran al
   // Galicia, el súper sale en efectivo y el resto por el banco.
   for (const mov of movs) {
-    if (mov.cuenta_id || mov.cheque_id) continue
+    // Lo que llega de Mis Cargas no trae medio de pago.
+    if (mov.cuenta_id || mov.cheque_id || mov.origen === 'mis_cargas') continue
     const c = tablas.categorias.find((x) => x.id === mov.categoria_id)
     if (c.clave === 'supermercado') mov.cuenta_id = efectivo.id
     else if (c.clave === 'sueldo' && mov.area === 'casa') mov.cuenta_id = efectivo.id

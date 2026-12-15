@@ -68,6 +68,7 @@ BEGIN
     (p_household, 'estudio', 'gasto',   'Otros',                'otros',        99, false),
     -- Camiones
     (p_household, 'camiones', 'ingreso', 'Ingreso limpio (Mis Cargas)', 'mis_cargas', 1, false),
+    (p_household, 'camiones', 'ingreso', 'Fletes',              'flete',        1, false),
     (p_household, 'camiones', 'ingreso', 'Otros ingresos',      'otros',        2, false),
     -- Si un camión dio pérdida en el mes, la sincronización lo carga acá.
     (p_household, 'camiones', 'gasto',   'Resultado negativo (Mis Cargas)', 'mis_cargas', 90, false),
@@ -77,6 +78,9 @@ BEGIN
     (p_household, 'camiones', 'gasto',   'Técnica (RTO)',       'rto',          4, false),
     (p_household, 'camiones', 'gasto',   'Combustible',         'combustible',  5, false),
     (p_household, 'camiones', 'gasto',   'Repuestos y taller',  'repuestos',    6, false),
+    (p_household, 'camiones', 'gasto',   'Comisión del chofer', 'comision_chofer', 7, false),
+    (p_household, 'camiones', 'gasto',   'Comisión del transporte', 'comision_transporte', 8, false),
+    (p_household, 'camiones', 'gasto',   'Peajes',              'peajes',       9, false),
     (p_household, 'camiones', 'gasto',   'Intereses y cargos de tarjeta', 'cargos_tarjeta', 91, false),
     (p_household, 'camiones', 'gasto',   'Otros',               'otros',        99, false)
   ON CONFLICT (household_id, area, tipo, nombre) DO NOTHING;

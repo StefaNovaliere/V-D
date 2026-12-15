@@ -20,6 +20,7 @@ function subtituloMovimiento(mov, miembros, personas, cuentas) {
   if (persona) partesTexto.push(persona.nombre)
   if (mov.patente) partesTexto.push(mov.patente)
   const quien = nombreMiembro(miembros, mov.creado_por)
+  if (mov.origen === 'mis_cargas') partesTexto.push('Desde Mis Cargas')
   if (mov.origen === 'fijo') partesTexto.push(quien ? 'Gasto fijo' : 'Se cargó solo')
   if (quien) partesTexto.push(`Cargó ${quien}`)
   return partesTexto.join(' · ')

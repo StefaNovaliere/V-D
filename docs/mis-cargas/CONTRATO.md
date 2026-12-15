@@ -1,24 +1,36 @@
 # Contrato: Mis Cargas → Cuentas de la familia
 
 Para pasarle a la sesión que maneja el repositorio de **Mis Cargas**. Describe
-lo único que la app familiar necesita de Mis Cargas y cómo lo va a pedir. Si lo
-que ya está expuesto cumple esto, no hay que tocar nada; si difiere en algo,
-hay que avisar la diferencia (o ajustar el endpoint) antes de conectar.
+lo que la app familiar necesita de Mis Cargas y cómo lo va a pedir.
 
-> Pedido para la sesión de Mis Cargas: **verificá el endpoint y la llave que ya
-> existen contra este contrato y contestá punto por punto qué cumple y qué no.**
-> No cambies el cálculo de los viajes ni ninguna pantalla. Si algo no coincide,
-> decí qué devolvés hoy y proponé el cambio mínimo.
+> Pedido para la sesión de Mis Cargas: **el endpoint `ingreso-mensual` y la
+> llave ya existen; hay que ampliarlo para que, además del saldo por camión,
+> devuelva el detalle de movimientos (punto 3).** Antes de escribir código,
+> contestá las preguntas del punto 7. No cambies el cálculo de los viajes ni
+> ninguna pantalla.
 
 ## 1. Qué dato se necesita
 
-El **saldo del dueño por mes y por patente**: lo que le quedó limpio a cada
-camión en cada mes calendario, ya descontado lo que Mis Cargas descuenta
-(comisiones, adelantos, gastos del viaje). Es el mismo número que Mis Cargas le
-muestra al dueño como resultado del mes (`calcularTotalesMensuales(mes).saldoFinal`),
-separado por patente.
+**Todos los movimientos de plata de los camiones**: cada flete que entró y
+cada cosa que se le descontó o gastó (comisión del chofer, comisión del
+transporte, combustible, peajes, adelantos, reparaciones, lo que Mis Cargas
+tenga cargado), con su fecha y su patente. Los clientes quieren ver en la app
+familiar el detalle completo, no solo el resultado.
 
-La app familiar no necesita viajes, dadores, choferes ni tarifas. Solo lee.
+Además, como control, el **saldo del dueño por mes y por patente**: el mismo
+número que Mis Cargas le muestra al dueño como resultado del mes
+(`calcularTotalesMensuales(mes).saldoFinal`), separado por patente.
+
+La regla que une las dos cosas: para cada mes y patente,
+**suma de ingresos − suma de gastos del detalle = `saldo_dueno`**.
+
+La app familiar solo lee. No necesita tarifas, kilómetros ni datos del chofer.
+
+> Hoy el endpoint devuelve solo `patentes` (el saldo). Lo que hay que agregar
+> es la lista `movimientos` dentro de cada mes. La app familiar ya acepta las
+> dos formas: mientras `movimientos` no venga, sigue mostrando un número por
+> camión; cuando empiece a venir, lo reemplaza por el detalle, sin tocar nada
+> más.
 
 ## 2. Pedido
 
@@ -46,35 +58,73 @@ Authorization: Bearer {LLAVE}
     {
       "mes": "2027-01",
       "patentes": [
-        { "patente": "AE 412 KT", "saldo_dueno": 1250000.50, "viajes": 9, "viajes_sin_saldo": 0 },
-        { "patente": "AC 930 LM", "saldo_dueno": -80000, "viajes": 2, "viajes_sin_saldo": 1 }
+        { "patente": "AE 412 KT", "saldo_dueno": 700000, "viajes": 1, "viajes_sin_saldo": 0 }
+      ],
+      "movimientos": [
+        { "id": "viaje:8f3a:flete", "fecha": "2027-01-14", "patente": "AE 412 KT",
+          "tipo": "ingreso", "concepto": "Flete", "monto": 1000000,
+          "detalle": "Rosario → Córdoba · Cargill" },
+        { "id": "viaje:8f3a:comision_chofer", "fecha": "2027-01-14", "patente": "AE 412 KT",
+          "tipo": "gasto", "concepto": "Comisión del chofer", "monto": 150000,
+          "detalle": "Rosario → Córdoba" },
+        { "id": "gasto:c21d", "fecha": "2027-01-14", "patente": "AE 412 KT",
+          "tipo": "gasto", "concepto": "Combustible", "monto": 150000,
+          "detalle": "YPF Ruta 9" }
       ]
     }
   ]
 }
 ```
 
+### `meses[]`
+
 | Campo | Tipo | Obligatorio | Significado |
 |---|---|---|---|
-| `meses` | lista | sí | Un elemento por mes con datos. Un mes sin viajes puede no venir o venir con `patentes: []`. |
-| `meses[].mes` | texto `aaaa-mm` | sí | Mes calendario de la **fecha del viaje**. |
-| `meses[].patentes[].patente` | texto | sí | La patente tal como está cargada en Mis Cargas. Tiene que ser **estable**: es la clave con la que se reemplaza el dato en cada actualización. |
-| `meses[].patentes[].saldo_dueno` | número | sí | En **pesos**, con hasta 2 decimales, punto decimal, sin separador de miles. Puede ser **negativo** (el camión dio pérdida ese mes). |
-| `meses[].patentes[].viajes` | entero | no | Cantidad de viajes del mes (se muestra como detalle). |
-| `meses[].patentes[].viajes_sin_saldo` | entero | no | Viajes todavía sin saldo calculado, si ese concepto existe. |
-| `por_cobrar` | lista | no | Hoy la app familiar **no la usa**. Si ya se devuelve, no molesta. |
+| `mes` | texto `aaaa-mm` | sí | Mes al que Mis Cargas imputa esos viajes. |
+| `patentes` | lista | sí | El saldo del dueño por camión (control). Puede ser `[]`. |
+| `movimientos` | lista | sí, desde esta versión | El detalle del mes. Si el mes no tuvo nada, `[]`. Si **no viene la clave**, la app entiende que el endpoint todavía es el viejo y usa solo `patentes`. |
 
-Reglas que la app familiar da por ciertas:
+### `meses[].patentes[]`
 
-1. **Cada respuesta es la foto completa** de los meses pedidos. La app
-   reemplaza lo que tenía: si una patente deja de venir para un mes, borra ese
-   ingreso. Por eso no hay que devolver respuestas parciales con HTTP 200.
-2. **Idempotente y sin efectos**: pedir dos veces lo mismo no cambia nada en
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `patente` | texto | sí | Tal como está cargada en Mis Cargas. |
+| `saldo_dueno` | número | sí | Pesos, hasta 2 decimales, punto decimal. Puede ser negativo. |
+| `viajes` | entero | no | Cantidad de viajes del mes. |
+| `viajes_sin_saldo` | entero | no | Viajes todavía sin saldo calculado. |
+
+### `meses[].movimientos[]`
+
+| Campo | Tipo | Obligatorio | Significado |
+|---|---|---|---|
+| `id` | texto | sí | Identificador **estable y único** de ese movimiento para ese usuario. Tiene que ser el mismo en cada pedido mientras el movimiento exista (por ejemplo `viaje:<id del viaje>:flete`, `viaje:<id>:comision_chofer`, `gasto:<id del gasto>`). Hasta 120 caracteres. Con él la app actualiza en vez de duplicar, y borra lo que deja de venir. |
+| `fecha` | texto `aaaa-mm-dd` | sí | Día del viaje o del gasto. Tiene que caer dentro de `mes`; si no, la app lo anota el último día de `mes`. |
+| `patente` | texto | sí | El camión. Igual que en `patentes`. |
+| `tipo` | `"ingreso"` o `"gasto"` | sí | Desde el punto de vista del dueño: `ingreso` es plata que le entra, `gasto` es lo que se le descuenta o paga. |
+| `concepto` | texto | sí | El nombre del rubro tal como lo ve el usuario en Mis Cargas, en singular y con mayúscula inicial: `Flete`, `Comisión del chofer`, `Comisión del transporte`, `Combustible`, `Peaje`, o el tipo de gasto que corresponda. La app lo usa como categoría: si no existe una con ese nombre, la crea. Por eso tiene que ser un conjunto **chico y estable** de nombres, no un texto libre por movimiento. |
+| `monto` | número | sí | Pesos, **positivo**, hasta 2 decimales, punto decimal. Los movimientos en cero no se mandan. |
+| `detalle` | texto | no | Lo que ayude a reconocerlo: origen y destino, dador, número de remito, estación de servicio. Hasta 200 caracteres. |
+
+### Reglas
+
+1. **Cierra con el saldo.** Para cada `mes` y `patente`:
+   `Σ ingresos − Σ gastos` de `movimientos` = `saldo_dueno`. Si no cierra por
+   $ 1 o más, la app carga la diferencia en una fila aparte, visible para el
+   cliente ("Diferencia entre el detalle y el saldo de Mis Cargas"). Lo ideal
+   es que nunca aparezca.
+2. **Solo lo que mueve el saldo del dueño.** Si algo no le suma ni le resta
+   (hoy, el gasto de tipo "Kilos descontados"), no va en `movimientos`.
+3. **Cada respuesta es la foto completa** de los meses pedidos. La app borra
+   lo que tenía de esos meses y ya no viene. No hay que devolver respuestas
+   parciales con HTTP 200.
+4. **Idempotente y sin efectos**: pedir dos veces lo mismo no cambia nada en
    Mis Cargas (como mucho, la fecha de último uso de la llave).
-3. El mes se corta igual que en las pantallas de Mis Cargas (hoy, en UTC con
-   `mesDeFecha()`), para que el número coincida con el que ve el dueño.
-4. Solo se devuelven los camiones del usuario dueño de la llave.
-5. Si un viaje se edita o se borra, el próximo pedido ya refleja el cambio.
+5. El mes se corta igual que en las pantallas de Mis Cargas (hoy, en UTC con
+   `mesDeFecha()`), para que coincida con lo que ve el dueño. Los gastos de un
+   viaje van en el mes de ese viaje.
+6. Solo se devuelven los camiones del usuario dueño de la llave.
+7. Si un viaje o un gasto se edita o se borra, el próximo pedido ya lo refleja.
+8. `por_cobrar`, si ya se devuelve, puede seguir: hoy la app no lo usa.
 
 ## 4. Errores
 
@@ -98,31 +148,42 @@ sin una lista en `meses` se trata como falla.
 
 ## 6. Cómo lo usa la app familiar
 
-Por cada `mes` + `patente` guarda **un ingreso** en el área Camiones, categoría
-"Mis Cargas", con fecha en el último día de ese mes (o un gasto, si el saldo es
-negativo). Ese ingreso no se puede editar a mano: siempre manda lo que diga Mis
-Cargas. Los gastos de los camiones que **no** pasan por Mis Cargas (seguros,
-patentes, sueldos, repuestos) se cargan aparte en la app familiar.
+Cada elemento de `movimientos` se guarda como un ingreso o un gasto del área
+Camiones, con su fecha, su patente y la categoría que diga `concepto`. No se
+pueden editar a mano: siempre manda lo que diga Mis Cargas. Los clientes los
+ven en la lista de movimientos, los pueden buscar y filtrar, y suman al
+resultado del mes de los camiones.
 
-Importante para no contar dos veces: si un gasto ya está descontado dentro de
-`saldo_dueno`, no hay que cargarlo de nuevo en la app familiar. Por eso
-necesito que me confirmes **exactamente qué resta `saldo_dueno`** (comisión del
-chofer, comisión del transporte, adelantos, combustible, peajes, otros gastos
-del viaje) y qué no.
+Lo que **no** pasa por Mis Cargas (seguros, patentes, impuestos, sueldos fijos,
+cuotas) lo cargan ellos aparte en la app familiar. Por eso es clave saber con
+exactitud qué manda Mis Cargas: lo que venga por acá no lo tienen que cargar de
+nuevo.
 
-## 7. Qué necesito que me confirmes
+## 7. Qué necesito que me contestes
 
 1. La dirección exacta del endpoint y que acepta `desde` y `hasta` como arriba.
 2. Que la llave que ya está expuesta se manda como `Authorization: Bearer …`
    (y qué prefijo tiene, por ejemplo `mc_`).
-3. Que la respuesta tiene la forma del punto 3 (nombres de campos incluidos).
-4. La lista de lo que `saldo_dueno` ya tiene descontado.
-5. Si hay un límite de pedidos o de meses por llamada.
-6. Un ejemplo real de respuesta para un mes con viajes (con los montos
+3. **De dónde sale cada movimiento**: qué columnas de `viajes` y de `gastos`
+   vas a usar para armar `movimientos`, y qué `id` y qué `concepto` le ponés a
+   cada uno.
+4. **La lista completa de conceptos** que pueden aparecer (los tipos de gasto
+   que existen hoy en Mis Cargas), y cuáles quedan afuera por no afectar el
+   saldo del dueño.
+5. Cómo comprobaste que el detalle cierra con `saldo_dueno`: un test o una
+   consulta que lo verifique para un mes real, incluido el caso en que el
+   saldo guardado en el viaje difiere del cálculo de respaldo
+   (`calcularSaldoFinal()`).
+6. Si hay un límite de pedidos, de meses o de tamaño por llamada.
+7. Un ejemplo real de respuesta para un mes con viajes (con los montos
    cambiados si hace falta).
+
+Cambios permitidos en Mis Cargas para esto: la función SQL que arma la
+respuesta y la Edge Function `ingreso-mensual`. Nada de pantallas ni del
+cálculo de los viajes. El SQL lo corro yo; no lo ejecutes contra ninguna base.
 
 ## 8. Fuera de este contrato
 
 Los cambios internos de Mis Cargas que se hablaron con el cliente (la planilla,
 el corte del "5 de febrero") van por separado: no afectan este intercambio
-mientras `saldo_dueno` por mes y patente siga significando lo mismo.
+mientras `saldo_dueno` y los movimientos sigan significando lo mismo.

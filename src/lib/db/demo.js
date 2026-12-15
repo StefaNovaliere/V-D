@@ -2,13 +2,13 @@
 // datos guardados en el navegador. Se usa cuando no hay variables de entorno
 // de Supabase, para ver y probar la app sin cuenta.
 
-import { hoy, sumarMeses, ultimoDia } from '../fechas.js'
+import { hoy, sumarMeses } from '../fechas.js'
 import { siguienteVencimiento } from '../calculos.js'
 import { calcularResumenes, calcularSaldos, repartir, resumenDe } from '../cuentas.js'
-import { crearSemilla, DADORES_DEMO, HOGAR, LAURA, nuevoId, PATENTES_DEMO, saldoDemoMisCargas } from './semilla.js'
+import { crearSemilla, DADORES_DEMO, detalleDemoMisCargas, HOGAR, LAURA, nuevoId, PATENTES_DEMO } from './semilla.js'
 
 // v3: suma cuentas, tarjetas, cheques y pases entre cuentas.
-const CLAVE = 'cuentas-familia-demo-v5'
+const CLAVE = 'cuentas-familia-demo-v6'
 const CLAVE_VACIA = 'cuentas-familia-demo-vacia'
 const CLAVE_ARCHIVOS = 'cuentas-familia-demo-archivos'
 
@@ -349,25 +349,22 @@ export function crearDemo() {
       if (nombre !== 'sincronizar-mis-cargas') throw new Error(`Función desconocida: ${nombre}`)
       await esperar(600)
       if (!datos.misCargas.conectado) throw new Error('Falta conectar Mis Cargas en Ajustes.')
-      const catIngreso = t.categorias.find((c) => c.area === 'camiones' && c.tipo === 'ingreso' && c.clave === 'mis_cargas')
-      const catGasto = t.categorias.find((c) => c.area === 'camiones' && c.tipo === 'gasto' && c.clave === 'mis_cargas')
       const meses = []
       for (let m = cuerpo.desde; m <= cuerpo.hasta; m = sumarMeses(m, 1)) meses.push(m)
       let actualizados = 0
       for (const mes of meses) {
         PATENTES_DEMO.forEach((p, i) => {
-          const { saldo, viajes } = saldoDemoMisCargas(mes, i)
-          const ref = `mis_cargas:${mes}:${p.patente.replace(/\s/g, '')}`
-          const cat = saldo >= 0 ? catIngreso : catGasto
-          const fila = {
-            tipo: cat.tipo, area: 'camiones', categoria_id: cat.id, monto: Math.abs(saldo),
-            fecha: ultimoDia(mes), nota: `${viajes} viajes`, origen: 'mis_cargas',
-            patente: p.patente, ref_externa: ref, creado_por: null,
+          for (const d of detalleDemoMisCargas(mes, i)) {
+            const cat = t.categorias.find((c) => c.area === 'camiones' && c.tipo === d.tipo && c.clave === d.clave)
+            const fila = {
+              tipo: d.tipo, area: 'camiones', categoria_id: cat.id, monto: d.monto, fecha: d.fecha, nota: d.nota,
+              origen: 'mis_cargas', patente: d.patente, ref_externa: d.ref_externa, creado_por: null,
+            }
+            const existente = t.movimientos.find((m) => m.ref_externa === d.ref_externa)
+            if (existente) Object.assign(existente, fila, { updated_at: new Date().toISOString() })
+            else t.movimientos.push(completar('movimientos', fila))
+            actualizados++
           }
-          const existente = t.movimientos.find((m) => m.ref_externa === ref)
-          if (existente) Object.assign(existente, fila, { updated_at: new Date().toISOString() })
-          else t.movimientos.push(completar('movimientos', fila))
-          actualizados++
         })
       }
       // Lo que deben los dadores (en Mis Cargas, viajes sin liquidar)

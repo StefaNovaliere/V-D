@@ -153,19 +153,35 @@ export function aguinaldoSugerido(persona, pagos, categorias, fecha) {
 // Camiones
 // ---------------------------------------------------------------------------
 
+/**
+ * Mis Cargas puede mandar un solo número por camión y por mes (el saldo del
+ * dueño) o el detalle: cada flete y cada descuento. El detalle se reconoce
+ * por su referencia y se muestra movimiento por movimiento.
+ */
+export function esDetalleMisCargas(mov) {
+  return mov.origen === 'mis_cargas' && /^mis_cargas:(mov|ajuste):/.test(mov.ref_externa ?? '')
+}
+
 /** Lo que dejó cada camión en el mes según Mis Cargas, por patente. */
 export function ingresoPorPatente(movimientos, mes) {
   const porPatente = new Map()
   for (const m of delMes(movimientos, mes)) {
     if (m.area !== 'camiones' || m.origen !== 'mis_cargas') continue
     const clave = m.patente || 'Sin patente'
-    const p = porPatente.get(clave) ?? { patente: clave, centavos: 0, nota: m.nota }
+    const p = porPatente.get(clave) ?? { patente: clave, centavos: 0, entro: 0, salio: 0, nota: null, detalle: false }
     p.centavos += (m.tipo === 'ingreso' ? 1 : -1) * aCentavos(m.monto)
-    p.nota = m.nota
+    if (m.tipo === 'ingreso') p.entro += aCentavos(m.monto)
+    else p.salio += aCentavos(m.monto)
+    if (esDetalleMisCargas(m)) p.detalle = true
+    // La nota que importa es la del ingreso ("9 viajes").
+    if (m.tipo === 'ingreso' || !p.nota) p.nota = m.nota
     porPatente.set(clave, p)
   }
   return [...porPatente.values()]
-    .map((p) => ({ patente: p.patente, monto: aPesos(p.centavos), nota: p.nota }))
+    .map((p) => ({
+      patente: p.patente, monto: aPesos(p.centavos), nota: p.nota,
+      entro: aPesos(p.entro), salio: aPesos(p.salio), detalle: p.detalle,
+    }))
     .sort((a, b) => b.monto - a.monto)
 }
 
@@ -244,7 +260,7 @@ export function agruparParaLista(movimientos) {
   const grupos = new Map()
   const filas = []
   for (const m of movimientos) {
-    if (m.origen !== 'mis_cargas') {
+    if (m.origen !== 'mis_cargas' || esDetalleMisCargas(m)) {
       filas.push({ clase: 'movimiento', fecha: m.fecha, mov: m })
       continue
     }

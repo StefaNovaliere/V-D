@@ -157,7 +157,23 @@ día" muestra cómo lo van a ver.
 - [ ] El dueño de los camiones genera la llave en Mis Cargas y la pega en
       Ajustes → Mis Cargas (o desde el paso "Conectar Mis Cargas" de la guía).
 
-## H. Lo que quedó apagado
+## H. Detalle de los camiones desde Mis Cargas
+
+La app ya no trae solo "lo que dejó cada camión": si Mis Cargas manda el
+detalle, entra cada flete y cada descuento como un movimiento de Camiones.
+
+- [ ] SQL Editor: correr `supabase/03_datos_iniciales.sql` otra vez (agrega
+      Fletes, Comisión del chofer, Comisión del transporte y Peajes).
+- [ ] Redesplegar `sincronizar-mis-cargas` con el código nuevo de
+      `supabase/functions/sincronizar-mis-cargas/index.ts`.
+- [ ] Mis Cargas: pasarle `docs/mis-cargas/CONTRATO.md` a esa sesión para que
+      amplíe `ingreso-mensual`. Hasta que eso esté, la app sigue mostrando un
+      número por camión; cuando esté, alcanza con tocar "Actualizar" en
+      Camiones y el detalle reemplaza a ese número.
+- Los movimientos que llegan de Mis Cargas no tienen medio de pago: suman al
+  resultado de los camiones, pero no mueven el saldo de ninguna cuenta.
+
+## I. Lo que quedó apagado
 
 No lo pidieron, así que no se ve, pero el código sigue ahí: monotributo,
 deducibles, resumen anual, inflación, plata por cobrar, comprobantes y carpeta
