@@ -49,6 +49,8 @@ type Patente = { patente: string; saldo_dueno: number; viajes?: number; viajes_s
 type Detalle = {
   id: string | number; fecha?: string; patente?: string; tipo: "ingreso" | "gasto";
   concepto?: string; monto: number; detalle?: string;
+  // false: un gasto del camión que Mis Cargas no descuenta del saldo del dueño.
+  afecta_saldo?: boolean;
 };
 type Dador = { dador: string; monto: number; viajes?: number };
 type RespuestaMisCargas = {
@@ -193,7 +195,7 @@ Deno.serve(async (req) => {
         refs.add(ref);
         const patente = m.patente ? String(m.patente).toUpperCase().trim() : null;
         const clavePatente = patente ? normalizarPatente(patente) : "";
-        netoPorPatente.set(clavePatente, (netoPorPatente.get(clavePatente) ?? 0) + (tipo === "ingreso" ? 1 : -1) * Math.abs(valor));
+        if (m.afecta_saldo !== false) netoPorPatente.set(clavePatente, (netoPorPatente.get(clavePatente) ?? 0) + (tipo === "ingreso" ? 1 : -1) * Math.abs(valor));
         filas.push({
           ...base,
           tipo,

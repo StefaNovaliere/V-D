@@ -103,17 +103,22 @@ Authorization: Bearer {LLAVE}
 | `tipo` | `"ingreso"` o `"gasto"` | sí | Desde el punto de vista del dueño: `ingreso` es plata que le entra, `gasto` es lo que se le descuenta o paga. |
 | `concepto` | texto | sí | El nombre del rubro tal como lo ve el usuario en Mis Cargas, en singular y con mayúscula inicial: `Flete`, `Comisión del chofer`, `Comisión del transporte`, `Combustible`, `Peaje`, o el tipo de gasto que corresponda. La app lo usa como categoría: si no existe una con ese nombre, la crea. Por eso tiene que ser un conjunto **chico y estable** de nombres, no un texto libre por movimiento. |
 | `monto` | número | sí | Pesos, **positivo**, hasta 2 decimales, punto decimal. Los movimientos en cero no se mandan. |
+| `afecta_saldo` | booleano | no | Por defecto `true`. Mandar `false` en los gastos del camión que Mis Cargas registra pero **no** descuenta de `saldo_dueno`. Igual entran en la app familiar como gasto; solo quedan fuera del control del punto 1. |
 | `detalle` | texto | no | Lo que ayude a reconocerlo: origen y destino, dador, número de remito, estación de servicio. Hasta 200 caracteres. |
 
 ### Reglas
 
 1. **Cierra con el saldo.** Para cada `mes` y `patente`:
-   `Σ ingresos − Σ gastos` de `movimientos` = `saldo_dueno`. Si no cierra por
+   `Σ ingresos − Σ gastos` de los `movimientos` que afectan el saldo =
+   `saldo_dueno`. Si no cierra por
    $ 1 o más, la app carga la diferencia en una fila aparte, visible para el
    cliente ("Diferencia entre el detalle y el saldo de Mis Cargas"). Lo ideal
    es que nunca aparezca.
-2. **Solo lo que mueve el saldo del dueño.** Si algo no le suma ni le resta
-   (hoy, el gasto de tipo "Kilos descontados"), no va en `movimientos`.
+2. **Va toda la plata que salió o entró por el camión.** Los gastos que
+   Mis Cargas descuenta del saldo del dueño van normales. Los gastos del
+   camión que Mis Cargas registra pero no descuenta de ese saldo **también
+   van**, con `"afecta_saldo": false`. Lo que no es plata del dueño (hoy, el
+   gasto de tipo "Kilos descontados", que no le resta nada) no va.
 3. **Cada respuesta es la foto completa** de los meses pedidos. La app borra
    lo que tenía de esos meses y ya no viene. No hay que devolver respuestas
    parciales con HTTP 200.
