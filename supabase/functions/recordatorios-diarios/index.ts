@@ -16,7 +16,7 @@
 //   VAPID_PRIVATE_KEY  }
 //   VAPID_SUBJECT      mailto: de contacto, por ejemplo mailto:vos@dominio.com
 
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import webpush from "npm:web-push@3.6.7";
 
 const responder = (cuerpo: unknown, status = 200) =>
