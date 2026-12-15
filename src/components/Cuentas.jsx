@@ -175,7 +175,7 @@ function FormCuenta({ cuenta, tipoInicial, onCerrar }) {
           />
           {tipo === 'banco' && (
             <div className="flex min-h-[2.75rem] items-center justify-between gap-3">
-              <span className="text-base">Ese saldo es en rojo (descubierto)</span>
+              <span className="min-w-0 text-base">La cuenta está en negativo (hoy le debemos esa plata al banco)</span>
               <Interruptor activo={enRojo} onCambio={setEnRojo} etiqueta="El saldo es negativo" />
             </div>
           )}
@@ -185,7 +185,7 @@ function FormCuenta({ cuenta, tipoInicial, onCerrar }) {
             </Campo>
           )}
           {tipo === 'banco' && clase === 'cuenta_corriente' && moneda === 'ARS' && (
-            <CampoMonto valor={descubierto} onCambio={setDescubierto} etiqueta="Descubierto acordado (opcional)" ayuda="Hasta cuánto pueden girar en rojo. Sirve para avisar si un cheque no llega a cubrirse." />
+            <CampoMonto valor={descubierto} onCambio={setDescubierto} etiqueta="Cuánto les deja el banco quedar en negativo (opcional)" ayuda="Es el descubierto que tienen acordado. Sirve para avisar si un cheque no llega a cubrirse." />
           )}
         </>
       )}
@@ -378,7 +378,7 @@ function FormCorregir({ cuenta, onCerrar }) {
       <CampoMonto valor={real} onCambio={setReal} moneda={cuenta.moneda} etiqueta={tarjeta ? 'Deuda real' : 'Saldo real'} />
       {cuenta.tipo === 'banco' && (
         <div className="flex min-h-[2.75rem] items-center justify-between gap-3">
-          <span className="text-base">Está en rojo</span>
+          <span className="min-w-0 text-base">La cuenta está en negativo (le debemos plata al banco)</span>
           <Interruptor activo={enRojo} onCambio={setEnRojo} etiqueta="El saldo real es negativo" />
         </div>
       )}

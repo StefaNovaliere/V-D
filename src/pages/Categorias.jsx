@@ -3,9 +3,11 @@ import { Eye, EyeOff, Pencil, Plus } from 'lucide-react'
 import { useStore } from '../store/useStore.js'
 import Encabezado from '../components/Encabezado.jsx'
 import { Campo, Hoja, PuntoArea, Segmentado, Tarjeta } from '../components/ui.jsx'
-import { AREA } from '../lib/areas.js'
+import { AREA, AREAS_DE_CARGA } from '../lib/areas.js'
 
-const OPCIONES_AREA = ['casa', 'estudio', 'camiones'].map((a) => ({ valor: a, nombre: AREA[a].nombre, area: a }))
+// Las de Camiones no se tocan acá: las maneja Mis Cargas, y cambiarlas
+// dejaría sin categoría lo que llega de allá.
+const OPCIONES_AREA = AREAS_DE_CARGA.map((a) => ({ valor: a, nombre: AREA[a].nombre, area: a }))
 const OPCIONES_TIPO = [
   { valor: 'gasto', nombre: 'Gastos' },
   { valor: 'ingreso', nombre: 'Ingresos' },
@@ -121,6 +123,7 @@ export default function Categorias() {
       <div className="space-y-4 px-4 py-4 md:max-w-2xl md:px-10 md:py-0">
         <p className="text-base text-suave">
           Son los rubros en los que se ordenan los gastos y los ingresos. Agreguen los que usen y escondan (con el ojo) los que no.
+          Las categorías de los camiones no aparecen acá: llegan solas desde Mis Cargas.
         </p>
         <Segmentado opciones={OPCIONES_AREA} valor={area} onCambio={setArea} etiqueta="Área" />
         <Segmentado opciones={OPCIONES_TIPO} valor={tipo} onCambio={setTipo} etiqueta="Gastos o ingresos" />

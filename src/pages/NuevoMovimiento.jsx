@@ -123,6 +123,7 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
     cheque: Boolean(existente?.cheque_id) || (!editando && conChequeInicial),
   })
   const [cuotasTexto, setCuotasTexto] = useState('1')
+  const [planZ, setPlanZ] = useState(false)
   const [anterior, setAnterior] = useState(!editando && compraAnterior)
   const [pagadasTexto, setPagadasTexto] = useState('')
   const [resumenElegido, setResumenElegido] = useState(existente?.resumen ?? null)
@@ -291,7 +292,8 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
     setGuardando(true)
     try {
       const guardado = await guardarMovimiento({
-        tipo, area, categoria_id: categoriaId, monto, fecha, nota,
+        tipo, area, categoria_id: categoriaId, monto, fecha,
+        nota: planZ && tarjeta && cuotas === 3 ? (nota.trim() ? `${nota.trim()} (Plan Z)` : 'Plan Z') : nota,
         moneda, monto_original: enDolares ? original : null, cotizacion: enDolares ? cotizacion : null,
         cuenta_id: medio.cheque && tipo === 'ingreso' ? null : medio.cuentaId,
         cuotas, cuotas_pagadas: pagadas, primer_resumen: primerResumen,
@@ -349,6 +351,8 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
   if (soloLectura) return <DetalleMisCargas mov={existente} categoria={categoria} alVolver={alTerminar} />
 
   const simbolo = enDolares ? 'US$' : '$'
+  // El Plan Z es de Naranja: se ofrece solo en esas tarjetas.
+  const tienePlanZ = Boolean(tarjeta) && /naranja/i.test(`${tarjeta.nombre} ${tarjeta.banco ?? ''}`)
   const disponibleTarjeta = tarjeta && tarjeta.limite !== null && tarjeta.limite !== undefined
     ? Number(tarjeta.limite) - (saldos[tarjeta.id]?.saldo ?? 0) : null
   // Camiones aparece solo si se está corrigiendo algo que ya estaba cargado ahí.
@@ -511,21 +515,37 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
                       key={n}
                       type="button"
                       aria-pressed={cuotas === n}
-                      onClick={() => setCuotasTexto(String(n))}
-                      className={`chip min-w-[3rem] ${cuotas === n ? 'elegido' : 'sin-elegir'}`}
+                      onClick={() => { setCuotasTexto(String(n)); setPlanZ(false) }}
+                      className={`chip min-w-[3rem] ${cuotas === n && !planZ ? 'elegido' : 'sin-elegir'}`}
                     >
                       {n === 1 ? '1 pago' : n}
                     </button>
                   ))}
+                  {tienePlanZ && (
+                    <button
+                      type="button"
+                      aria-pressed={planZ}
+                      onClick={() => { setCuotasTexto('3'); setPlanZ(true) }}
+                      className={`chip px-3 ${planZ ? 'elegido' : 'sin-elegir'}`}
+                    >
+                      Plan Z
+                    </button>
+                  )}
                   <input
                     className="campo num w-20 py-1.5 text-center"
                     inputMode="numeric"
                     aria-label="Cantidad de cuotas"
                     value={cuotasTexto}
-                    onChange={(e) => { const n = e.target.value.replace(/\D/g, '').slice(0, 3); setCuotasTexto(n && Number(n) > 120 ? '120' : n) }}
+                    onChange={(e) => { const n = e.target.value.replace(/\D/g, '').slice(0, 3); setCuotasTexto(n && Number(n) > 120 ? '120' : n); setPlanZ(false) }}
                   />
                 </div>
               </div>
+              {planZ && (
+                <p className="text-chico text-suave">
+                  Plan Z: queda anotada en 3 cuotas sin interés. Si al llegar el resumen deciden pagarla en 1 o en 2, anoten
+                  ese pago: lo que adelanten se descuenta solo de los resúmenes siguientes.
+                </p>
+              )}
               {cuotas > 1 && (
                 <div>
                   <div className="flex items-center justify-between gap-3 text-base">
