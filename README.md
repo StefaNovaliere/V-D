@@ -108,7 +108,7 @@ La explicación completa está en [`docs/INTEGRACION_MIS_CARGAS.md`](docs/INTEGR
 - En **este** proyecto de Supabase:
   `supabase functions deploy sincronizar-mis-cargas`.
 - En **Mis Cargas** hay que agregar lo que está en `docs/mis-cargas/`: un SQL,
-  la Edge Function `ingreso-mensual` y una sección en Configuración para
+  la Edge Function `ingreso-mensual` y una sección en Ajustes para
   generar el token.
 - Después, en esta app: Ajustes → Mis Cargas → pegar la dirección del
   endpoint y el token.
