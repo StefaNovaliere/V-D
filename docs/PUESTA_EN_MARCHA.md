@@ -178,3 +178,27 @@ detalle, entra cada flete y cada descuento como un movimiento de Camiones.
 No lo pidieron, así que no se ve, pero el código sigue ahí: monotributo,
 deducibles, resumen anual, inflación, plata por cobrar, comprobantes y carpeta
 para el contador. Se prenden de a uno en `src/lib/funciones.js`.
+
+# Entrar con una contraseña y elegir quién sos
+
+Para que no tengan que escribir un email. Por debajo cada persona sigue
+teniendo su cuenta (por eso cada movimiento queda a su nombre), pero con una
+dirección interna inventada que nunca ven.
+
+- [ ] Supabase → Authentication → Users → Add user → Create new user, una vez
+      por persona, con "Auto Confirm User" marcado:
+      - Email: una dirección interna, por ejemplo `laura@cuentas.familia` y
+        `joel@cuentas.familia`. No hace falta que exista: nunca se le manda nada.
+      - Password: **la misma para los dos** (larga; es la única llave de la app).
+- [ ] SQL Editor: correr `supabase/05_crear_hogar.sql` con esos dos emails y los
+      nombres que se van a ver ("Laura", "Joel"). Si el hogar ya existe con
+      otros usuarios, poné uno de los emails viejos en la lista para que los
+      sume a ese mismo hogar en vez de crear otro.
+- [ ] Vercel → Environment Variables (Production):
+      `VITE_PERFILES` = `Laura:laura@cuentas.familia,Joel:joel@cuentas.familia`
+      y volver a desplegar.
+- Para cambiar la contraseña: Authentication → Users → cada usuario →
+  "Reset password" no sirve (no hay mail real); usar "Update user" y poner la
+  nueva en los dos.
+- Si cada uno prefiere su propia contraseña, también funciona: al elegir el
+  nombre entra solo quien puso la suya.
