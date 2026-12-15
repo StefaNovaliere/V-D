@@ -17,11 +17,11 @@ function Etiqueta({ cheque }) {
   const texto = ESTADOS_CHEQUE[cheque.tipo][cheque.estado]
   if (cheque.estado !== 'pendiente') {
     const mal = cheque.estado === 'rechazado' || cheque.estado === 'anulado'
-    return <span className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-[13px] font-semibold ${mal ? 'bg-red-50 text-negativo' : 'bg-fondo text-suave'}`}>{texto}</span>
+    return <span className={`whitespace-nowrap rounded-lg px-2.5 py-0.5 text-[13px] font-semibold ${mal ? 'bg-red-50 text-negativo' : 'bg-fondo text-suave'}`}>{texto}</span>
   }
   const dias = diasEntre(hoy(), cheque.fecha_pago)
   const clase = dias < 0 ? 'bg-red-50 text-negativo' : dias <= 7 ? 'bg-camiones-claro text-camiones' : 'bg-fondo text-suave'
-  return <span className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-[13px] font-semibold ${clase}`}>{textoDias(dias)}</span>
+  return <span className={`whitespace-nowrap rounded-lg px-2.5 py-0.5 text-[13px] font-semibold ${clase}`}>{textoDias(dias)}</span>
 }
 
 function FilaCheque({ cheque, cuentas, onElegir }) {

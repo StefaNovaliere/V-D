@@ -204,7 +204,7 @@ export default function Cuenta() {
                 return (
                   <li key={r.resumen} className="flex items-center gap-3 py-3">
                     <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setVerResumen(r.resumen)}>
-                      <div className="text-[16px]">{tituloMes(r.resumen)}{vigente && <span className="ml-2 rounded-full bg-acento-claro px-2 py-0.5 text-[12px] font-semibold text-acento">el próximo</span>}</div>
+                      <div className="text-[16px]">{tituloMes(r.resumen)}{vigente && <span className="ml-2 rounded-lg bg-acento-claro px-2 py-0.5 text-[12px] font-semibold text-acento">el próximo</span>}</div>
                       <div className="text-[14px] text-suave">
                         Vence el {diaMes(vence)}{vigente ? ` · ${textoDias(e.dias)}` : ''}
                         {vigente && Math.abs(e.arrastre) >= 1 && (e.arrastre > 0 ? ' · más lo que quedó sin pagar' : ' · ya pagaron una parte')}

@@ -371,14 +371,14 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
           <div className="space-y-3">
             <Segmentado opciones={OPCIONES_AREA} valor={area} onCambio={cambiarArea} etiqueta="Área" />
             <div className="flex justify-center">
-              <div className="inline-flex rounded-full bg-[#eceef1] p-0.5 text-[14px]">
+              <div className="inline-flex rounded-xl border border-[#b3a992] bg-white p-0.5 text-[14px]">
                 {OPCIONES_TIPO.map((o) => (
                   <button
                     key={o.valor}
                     type="button"
                     aria-pressed={tipo === o.valor}
                     onClick={() => cambiarTipo(o.valor)}
-                    className={`rounded-full px-4 py-1 ${tipo === o.valor ? 'bg-white font-semibold text-tinta' : 'text-suave'}`}
+                    className={`rounded-lg px-4 py-1 ${tipo === o.valor ? 'bg-tinta font-semibold text-white' : 'text-suave'}`}
                   >
                     {o.nombre}
                   </button>
@@ -404,7 +404,7 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
             </label>
             {usaDolares && (
               <div className="mt-1 flex flex-col items-center gap-2">
-                <div className="inline-flex rounded-full bg-[#eceef1] p-0.5 text-[14px]" role="radiogroup" aria-label="Moneda">
+                <div className="inline-flex rounded-xl border border-[#b3a992] bg-white p-0.5 text-[14px]" role="radiogroup" aria-label="Moneda">
                   {[['ARS', 'Pesos'], ['USD', 'Dólares']].map(([valor, nombre]) => (
                     <button
                       key={valor}
@@ -413,7 +413,7 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
                       aria-checked={moneda === valor}
                       disabled={medioFijo}
                       onClick={() => cambiarMoneda(valor)}
-                      className={`rounded-full px-4 py-1 ${moneda === valor ? 'bg-white font-semibold text-tinta' : 'text-suave'}`}
+                      className={`rounded-lg px-4 py-1 ${moneda === valor ? 'bg-tinta font-semibold text-white' : 'text-suave'}`}
                     >
                       {nombre}
                     </button>

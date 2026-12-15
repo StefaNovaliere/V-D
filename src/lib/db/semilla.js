@@ -295,7 +295,7 @@ export function crearSemilla() {
     cuenta_pago_id: null, activa: true, created_at: ahora, ...o,
   })
   const galicia = cta({ tipo: 'banco', nombre: 'Galicia', banco: 'Banco Galicia', clase: 'cuenta_corriente', saldo_inicial: 2400000, descubierto: 500000, orden: 1 })
-  const nacion = cta({ tipo: 'banco', nombre: 'Nación', banco: 'Banco Nación', clase: 'caja_ahorro', saldo_inicial: 850000, orden: 2 })
+  const nacion = cta({ tipo: 'banco', nombre: 'Nación', banco: 'Banco Nación', clase: 'caja_ahorro', saldo_inicial: 2650000, orden: 2 })
   const efectivo = cta({ tipo: 'efectivo', nombre: 'Efectivo', saldo_inicial: 2100000, orden: 0 })
   const dolares = cta({ tipo: 'efectivo', nombre: 'Dólares', moneda: 'USD', saldo_inicial: 3200, orden: 3 })
   const visa = cta({ tipo: 'tarjeta', nombre: 'Visa Galicia', banco: 'Banco Galicia', limite: 4500000, dia_cierre: 25, dia_vencimiento: 8, cuenta_pago_id: galicia.id, orden: 4 })

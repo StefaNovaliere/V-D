@@ -360,14 +360,14 @@ function TarjetaArea({ area, r }) {
   const soloGastos = r.entro === 0
   const filas = desglose(r, 5)
   return (
-    <Link to={`/area/${area}`} className="tarjeta block p-6 transition-colors hover:border-[#cfd4da]">
+    <Link to={`/area/${area}`} className="tarjeta block p-6 transition-colors hover:border-tinta">
       <div className="flex items-center gap-2.5">
         <PuntoArea area={area} />
         <span className="text-[18px] font-semibold">{AREA[area].nombre}</span>
       </div>
       <div className="mt-5 flex items-baseline justify-between gap-3 border-b border-borde pb-4">
         <Rotulo>{soloGastos ? 'Gastos' : 'Saldo'}</Rotulo>
-        <Monto valor={r.quedo} saldo className="text-[28px] font-semibold" />
+        <Monto valor={r.quedo} saldo className="text-[23px] font-semibold" />
       </div>
       {filas.length ? (
         <ul className="mt-3">
@@ -386,25 +386,25 @@ function ResumenComputadora({ mes, actual, anterior, movsMes, vencimientos }) {
     <div className="hidden space-y-6 px-10 md:block">
       <AvisoMonotributo />
       <TarjetaGuia />
-      <Tarjeta className="grid grid-cols-[1.35fr_1fr_1fr_1fr] gap-0 px-8 py-7">
+      <Tarjeta className="grid grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))] gap-0 px-8 py-7">
         <div className="pr-8">
           <Rotulo>{tituloQuedo(mes)}</Rotulo>
-          <Monto valor={actual.quedo} saldo className="mt-2 block text-[46px] font-semibold leading-tight" />
+          <Monto valor={actual.quedo} saldo className="mt-2 block text-[42px] font-semibold leading-tight" />
           <div className="mt-1 text-[15px] text-suave">Casa, estudio y camiones juntos</div>
         </div>
         <div className="border-l border-borde px-6 pt-3">
           <Rotulo>Entró</Rotulo>
-          <Monto valor={actual.entro} className="mt-2 block text-[24px] font-semibold" />
+          <Monto valor={actual.entro} className="mt-2 block text-[21px] font-semibold" />
         </div>
         <div className="border-l border-borde px-6 pt-3">
           <Rotulo>Salió</Rotulo>
-          <Monto valor={actual.salio} className="mt-2 block text-[24px] font-semibold" />
+          <Monto valor={actual.salio} className="mt-2 block text-[21px] font-semibold" />
         </div>
         <div className="border-l border-borde pl-6 pt-2">
           <Rotulo>{nombreMesCorto(mesAnterior)}</Rotulo>
           {anterior.cantidad ? (
             <>
-              <Monto valor={anterior.quedo} className="mt-2 block text-[24px] font-semibold text-suave" />
+              <Monto valor={anterior.quedo} className="mt-2 block text-[21px] font-semibold text-suave" />
               <Comparacion mes={mes} actual={actual} anterior={anterior} className="mt-1" />
             </>
           ) : (
@@ -417,13 +417,13 @@ function ResumenComputadora({ mes, actual, anterior, movsMes, vencimientos }) {
 
       <TarjetaCuentas />
 
-      <div className="grid grid-cols-3 gap-6">
+      <div className="grid grid-cols-[repeat(3,minmax(0,1fr))] gap-6">
         {AREAS.map((area) => <TarjetaArea key={area} area={area} r={actual.areas[area]} />)}
       </div>
 
       <SeCargaronSolos />
 
-      <div className="grid grid-cols-[1.75fr_1fr] gap-6">
+      <div className="grid grid-cols-[minmax(0,1.75fr)_minmax(0,1fr)] gap-6">
         <Tarjeta className="px-6 pb-3 pt-5">
           <div className="mb-1 flex items-center justify-between border-b border-borde pb-3">
             <h2 className="text-[17px] font-semibold">Últimos movimientos</h2>

@@ -93,7 +93,7 @@ function etiquetaDias(dias) {
     : dias <= 7
       ? 'bg-camiones-claro text-camiones'
       : 'bg-fondo text-suave'
-  return <span className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-[13px] font-semibold ${clase}`}>{textoDias(dias)}</span>
+  return <span className={`whitespace-nowrap rounded-lg px-2.5 py-0.5 text-[13px] font-semibold ${clase}`}>{textoDias(dias)}</span>
 }
 
 /** Vencimientos con el día grande a la izquierda, como en el boceto. */
@@ -111,7 +111,7 @@ export function ListaVencimientos({ vencimientos, onElegir, mostrarDias = 7 }) {
             <div className="min-w-0 flex-1">
               <div className="truncate text-[16px]">
                 {v.concepto}{v.patente ? ` · ${v.patente}` : ''}
-                {v.automatico && <span className="ml-2 rounded-full bg-fondo px-2 py-0.5 text-[12px] text-suave">se carga solo</span>}
+                {v.automatico && <span className="ml-2 rounded-lg bg-fondo px-2 py-0.5 text-[12px] text-suave">se carga solo</span>}
               </div>
               <div className="truncate text-[14px] text-suave">
                 {v.subtitulo ?? AREA[v.area].nombre} · <span className="num">{v.monto ? <Monto valor={v.monto} tipo={v.entra ? 'ingreso' : undefined} /> : 'sin monto'}</span>

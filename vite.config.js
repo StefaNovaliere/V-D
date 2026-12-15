@@ -31,8 +31,8 @@ export default defineConfig({
         short_name: 'Cuentas',
         description: 'La plata de la casa, el estudio y los camiones en un solo lugar',
         lang: 'es-AR',
-        theme_color: '#1f4e79',
-        background_color: '#f4f5f7',
+        theme_color: '#1c1a17',
+        background_color: '#efe9dc',
         display: 'standalone',
         start_url: '/',
         icons: [

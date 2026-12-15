@@ -9,7 +9,7 @@ export function PuntoArea({ area, className = '' }) {
 
 export function EtiquetaArea({ area }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-fondo px-2.5 py-0.5 text-[13px] text-suave">
+    <span className="inline-flex items-center gap-1.5 rounded-lg bg-fondo px-2.5 py-0.5 text-[13px] text-suave">
       <PuntoArea area={area} />
       {AREA[area].nombre}
     </span>
@@ -45,7 +45,7 @@ export function Rotulo({ children, className = '' }) {
 /** Control segmentado del boceto (Casa · Estudio · Camiones). */
 export function Segmentado({ opciones, valor, onCambio, etiqueta }) {
   return (
-    <div role="radiogroup" aria-label={etiqueta} className="flex rounded-xl bg-[#eceef1] p-1">
+    <div role="radiogroup" aria-label={etiqueta} className="flex rounded-xl border border-[#b3a992] bg-white p-0.5">
       {opciones.map((o) => {
         const activo = o.valor === valor
         return (
@@ -56,7 +56,7 @@ export function Segmentado({ opciones, valor, onCambio, etiqueta }) {
             aria-checked={activo}
             onClick={() => onCambio(o.valor)}
             className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-2 py-2 text-[15px] transition-colors ${
-              activo ? 'bg-white font-semibold text-tinta' : 'text-suave hover:text-tinta'
+              activo ? 'bg-tinta font-semibold text-white' : 'text-suave hover:text-tinta'
             }`}
           >
             {o.area && <PuntoArea area={o.area} />}
@@ -100,7 +100,7 @@ export function Interruptor({ activo, onCambio, etiqueta }) {
       aria-checked={activo}
       aria-label={etiqueta}
       onClick={() => onCambio(!activo)}
-      className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${activo ? 'bg-positivo' : 'bg-[#cfd4da]'}`}
+      className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${activo ? 'bg-positivo' : 'bg-[#b3a992]'}`}
     >
       <span
         className={`absolute left-0 top-0.5 h-6 w-6 rounded-full bg-white transition-transform ${

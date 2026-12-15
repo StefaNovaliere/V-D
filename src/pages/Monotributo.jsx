@@ -112,7 +112,7 @@ export default function Monotributo() {
                   <div className="mt-1 text-[14px] text-suave">Del {fechaCorta(mono.desde)} al {fechaCorta(mono.hasta)}</div>
                 </div>
                 {ESTADO[mono.estado] && (
-                  <span className={`rounded-full px-3 py-1 text-[13px] font-semibold ${ESTADO[mono.estado].clase}`}>{ESTADO[mono.estado].texto}</span>
+                  <span className={`rounded-lg px-3 py-1 text-[13px] font-semibold ${ESTADO[mono.estado].clase}`}>{ESTADO[mono.estado].texto}</span>
                 )}
               </div>
               <Monto valor={mono.facturado} className="mt-3 block text-[36px] font-semibold" />
