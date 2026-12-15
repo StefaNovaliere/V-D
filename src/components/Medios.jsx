@@ -29,8 +29,28 @@ export function SelectorMedio({ tipo, moneda = 'ARS', valor, onCambio, fijarCuen
     return c.moneda === moneda
   })
   const elegir = (cuentaId) => onCambio({ cuentaId: valor.cuentaId === cuentaId && !valor.cheque ? null : cuentaId, cheque: false })
+  const guardarCuenta = useStore((s) => s.guardarCuenta)
+  const avisar = useStore((s) => s.avisar)
+  const [creando, setCreando] = useState(false)
+  // El efectivo se ofrece siempre, aunque todavía no lo hayan cargado como
+  // cuenta: es con lo que se pagan los gastos chicos de todos los días.
+  const faltaEfectivo = moneda === 'ARS' && !fijarCuenta && !cuentas.some((c) => c.tipo === 'efectivo' && c.moneda === 'ARS')
 
-  if (!cuentas.length) {
+  async function usarEfectivo() {
+    setCreando(true)
+    try {
+      const creada = await guardarCuenta({ tipo: 'efectivo', nombre: 'Efectivo', moneda: 'ARS', saldo_inicial: 0 })
+      onCambio({ cuentaId: creada.id, cheque: false })
+      avisar('Listo. Cuando quieran, en Cuentas pueden poner cuánto efectivo tienen hoy.')
+    } catch (e) {
+      avisar(e.message, 'error')
+    } finally {
+      setCreando(false)
+    }
+  }
+
+
+  if (!cuentas.length && !faltaEfectivo) {
     return (
       <div>
         <Rotulo className="mb-2">{tipo === 'gasto' ? 'Con qué se pagó' : 'Dónde entró'}</Rotulo>
@@ -57,6 +77,11 @@ export function SelectorMedio({ tipo, moneda = 'ARS', valor, onCambio, fijarCuen
             {c.nombre}
           </button>
         ))}
+        {faltaEfectivo && (
+          <button type="button" aria-pressed="false" disabled={creando} onClick={usarEfectivo} className={`${chipClase(false)} disabled:opacity-40`}>
+            Efectivo
+          </button>
+        )}
         {!sinCheque && moneda === 'ARS' && !fijarCuenta && (
           <button
             type="button"
