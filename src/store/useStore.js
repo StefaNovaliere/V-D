@@ -140,6 +140,18 @@ export const useStore = create((set, get) => ({
       db.listar('cuentas', { orden: 'orden' }),
       db.listar('cheques', { orden: 'fecha_pago' }),
     ])
+    // El efectivo existe siempre: es con lo que se pagan los gastos de todos
+    // los días, y tiene que estar para elegirlo y para filtrar aunque nadie lo
+    // haya cargado. Arranca en cero; después ponen cuánto tienen.
+    if (!cuentas.some((c) => c.tipo === 'efectivo' && c.moneda === 'ARS')) {
+      try {
+        cuentas.unshift(await db.insertar('cuentas', {
+          tipo: 'efectivo', nombre: 'Efectivo', moneda: 'ARS', saldo_inicial: 0, fecha_inicial: hoy(), orden: 0, activa: true,
+        }))
+      } catch {
+        // Si otro celular la creó en el mismo momento, ya va a estar la próxima vez.
+      }
+    }
     set({
       cuentas,
       cheques,
