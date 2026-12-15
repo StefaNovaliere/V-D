@@ -29,7 +29,7 @@ function IngresoMisCargas({ mes, movimientos }) {
   return (
     <Tarjeta className="px-5 py-5 md:px-6">
       <div className="flex items-center justify-between gap-3">
-        <Rotulo>Ingreso limpio</Rotulo>
+        <Rotulo>Lo que dejaron los viajes</Rotulo>
         <span className="flex items-center gap-1.5 text-[13px] font-medium text-positivo">
           <span className="h-1.5 w-1.5 rounded-full bg-positivo" /> Desde Mis Cargas
         </span>
@@ -38,9 +38,16 @@ function IngresoMisCargas({ mes, movimientos }) {
       {porPatente.length ? (
         <ul className="mt-2">
           {porPatente.map((p) => (
-            <li key={p.patente} className="flex items-baseline justify-between gap-3 py-1.5 text-[16px]">
-              <span className="text-suave">{p.patente}{p.nota ? ` · ${p.nota}` : ''}</span>
-              <Monto valor={p.monto} className={p.monto < 0 ? 'text-negativo' : 'text-tinta'} />
+            <li key={p.patente} className="py-1.5">
+              <Link to={`/movimientos?area=camiones&q=${encodeURIComponent(p.patente)}`} className="flex items-baseline justify-between gap-3 text-[16px]">
+                <span className="text-suave">{p.patente}{p.nota ? ` · ${p.nota}` : ''}</span>
+                <Monto valor={p.monto} className={p.monto < 0 ? 'text-negativo' : 'text-tinta'} />
+              </Link>
+              {p.detalle && (
+                <div className="text-[13px] text-suave">
+                  Fletes <Monto valor={p.entro} /> · descuentos <Monto valor={p.salio} />
+                </div>
+              )}
             </li>
           ))}
         </ul>
@@ -115,19 +122,28 @@ function GastosFijos({ area, mes, movimientos }) {
   )
 }
 
-function Desglose({ r }) {
+function Desglose({ r, area }) {
   const filas = desglose(r, 50)
   return (
     <Tarjeta className="px-5 py-5 md:px-6">
       <Rotulo>Por categoría</Rotulo>
+      <p className="text-[13px] text-suave">Tocá una para ver el detalle.</p>
       {filas.length ? (
         <ul className="mt-2">
           {filas.map((f) => (
-            <li key={f.categoria_id ?? f.nombre} className="flex items-baseline justify-between gap-3 py-1.5 text-[16px]">
-              <span className={f.tipo === 'ingreso' ? 'font-medium' : 'text-suave'}>
-                {f.nombre} <span className="text-[13px] text-suave">({f.cantidad})</span>
-              </span>
-              <Monto valor={f.monto} tipo={f.tipo === 'gasto' ? 'gasto' : undefined} className="text-tinta" />
+            <li key={f.categoria_id ?? f.nombre}>
+              <Link
+                to={f.categoria_id ? `/movimientos?area=${area}&categoria=${f.categoria_id}` : `/movimientos?area=${area}`}
+                className="flex items-baseline justify-between gap-3 py-2 text-[16px] hover:bg-fondo/60 md:-mx-2 md:rounded-lg md:px-2"
+              >
+                <span className={f.tipo === 'ingreso' ? 'font-medium' : 'text-suave'}>
+                  {f.nombre} <span className="text-[13px] text-suave">({f.cantidad})</span>
+                </span>
+                <span className="flex items-baseline gap-1.5">
+                  <Monto valor={f.monto} tipo={f.tipo === 'gasto' ? 'gasto' : undefined} className="text-tinta" />
+                  <span className="text-acento">›</span>
+                </span>
+              </Link>
             </li>
           ))}
         </ul>
@@ -179,7 +195,8 @@ export default function Area() {
             </Tarjeta>
           )}
           <GastosFijos area={area} mes={mes} movimientos={movimientos} />
-          {esCamiones ? quedo : <Desglose r={r} />}
+          {esCamiones && quedo}
+          <Desglose r={r} area={area} />
           {deudas.length > 0 && (
             <Link to="/por-cobrar" className="tarjeta flex items-center justify-between gap-3 px-5 py-4 md:px-6">
               <span>

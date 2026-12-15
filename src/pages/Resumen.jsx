@@ -6,12 +6,14 @@ import Encabezado from '../components/Encabezado.jsx'
 import { ListaMovimientos, ListaVencimientos } from '../components/Listas.jsx'
 import { Monto, PuntoArea, Rotulo, Tarjeta } from '../components/ui.jsx'
 import {
-  desglose, delMes, proporciones, proximosVencimientos, proyeccionFinDeMes, resumenDelMes, variacionReal,
+  desglose, delMes, proximosVencimientos, textoDias, proyeccionFinDeMes, resumenDelMes, variacionReal,
 } from '../lib/calculos.js'
 import { tituloMovimiento } from '../lib/textos.js'
 import { AREA, AREAS } from '../lib/areas.js'
 import { diasEntre, fechaLarga, hoy, mesActual, nombreMes, nombreMesCorto, sumarMeses, tituloMes } from '../lib/fechas.js'
 import { plata, porcentaje } from '../lib/formato.js'
+import { compromisos, compromisosComoVencimientos, esTarjeta, estadoTarjeta, mezclarVencimientos, totalDisponible } from '../lib/cuentas.js'
+import { avanceDeLaGuia, pasosDeLaGuia } from '../lib/guia.js'
 
 function useResumen() {
   const mes = useStore((s) => s.mes)
@@ -26,18 +28,6 @@ function useResumen() {
 
 function tituloQuedo(mes) {
   return mes === mesActual() ? 'Les quedó este mes' : `Les quedó en ${nombreMes(mes)}`
-}
-
-/** Barra fina con la parte de cada área en lo que entró o salió. */
-function BarraAreas({ resumen, campo }) {
-  const partes = proporciones(resumen, campo)
-  return (
-    <div className="mt-3 flex h-1.5 overflow-hidden rounded-full bg-fondo" aria-hidden="true">
-      {partes.map((p) => (
-        <div key={p.area} className={AREA[p.area].punto} style={{ width: `${p.pct}%` }} />
-      ))}
-    </div>
-  )
 }
 
 function Comparacion({ mes, actual, anterior, className = '' }) {
@@ -106,6 +96,106 @@ function Proyeccion({ mes, actual, className = '' }) {
   )
 }
 
+/** Mientras no la cierren, la guía de primeros pasos queda arriba de todo. */
+function TarjetaGuia() {
+  const cuentas = useStore((s) => s.cuentas)
+  const cheques = useStore((s) => s.cheques)
+  const gastosFijos = useStore((s) => s.gastosFijos)
+  const personas = useStore((s) => s.personas)
+  const configuracion = useStore((s) => s.configuracion)
+  const misCargas = useStore((s) => s.misCargas)
+  if (!configuracion || configuracion.guia_cerrada) return null
+  const avance = avanceDeLaGuia(pasosDeLaGuia({ cuentas, cheques, gastosFijos, personas, configuracion, misCargas }))
+  return (
+    <Link to="/primeros-pasos" className="block rounded-2xl border border-acento/30 bg-acento-claro px-5 py-4">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <div className="text-[16px] font-semibold text-acento">
+            {avance.hechos === 0 ? 'Empecemos: carguen sus cuentas y tarjetas' : avance.completa ? 'Ya está todo listo' : `Primeros pasos: van ${avance.hechos} de ${avance.total}`}
+          </div>
+          <div className="truncate text-[14px] text-tinta/80">
+            {avance.siguiente ? `Sigue: ${avance.siguiente.titulo.toLowerCase()}` : 'Tocá para cerrar la guía.'}
+          </div>
+        </div>
+        <ChevronRight size={20} className="shrink-0 text-acento" />
+      </div>
+      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white">
+        <div className="h-full rounded-full bg-acento" style={{ width: `${(avance.hechos / avance.total) * 100}%` }} />
+      </div>
+    </Link>
+  )
+}
+
+/** Cuánta plata hay, cuánto deben en tarjetas y cuánto les queda disponible. */
+function TarjetaCuentas() {
+  const cuentas = useStore((s) => s.cuentas)
+  const saldos = useStore((s) => s.saldos)
+  const resumenes = useStore((s) => s.resumenes)
+  const activas = cuentas.filter((c) => c.activa)
+  if (!activas.length) return null
+  const total = totalDisponible(cuentas, saldos)
+  const hayDolares = activas.some((c) => c.moneda === 'USD')
+  const tarjetas = activas.filter(esTarjeta).map((t) => ({
+    t, e: estadoTarjeta(t, saldos[t.id]?.saldo ?? 0, resumenes.filter((r) => r.cuenta_id === t.id), hoy()),
+  }))
+  return (
+    <Tarjeta className="px-5 py-4 md:px-7 md:py-5">
+      <div className="flex items-center justify-between">
+        <Rotulo>Cuentas y tarjetas</Rotulo>
+        <Link to="/cuentas" className="text-[14px] text-acento">Ver todo</Link>
+      </div>
+      <div className="mt-2 grid grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-4">
+        <div>
+          <div className="text-[14px] text-suave">Tienen en pesos</div>
+          <Monto valor={total.ARS} saldo={total.ARS < 0} className="text-[20px] font-semibold" />
+        </div>
+        {hayDolares && (
+          <div>
+            <div className="text-[14px] text-suave">En dólares</div>
+            <Monto valor={total.USD} moneda="USD" className="text-[20px] font-semibold" />
+          </div>
+        )}
+        {total.chequesPendientes > 0 && (
+          <div>
+            <div className="text-[14px] text-suave">Cheques por debitarse</div>
+            <Monto valor={total.chequesPendientes} className="text-[20px] font-semibold" />
+          </div>
+        )}
+        {tarjetas.length > 0 && (
+          <div>
+            <div className="text-[14px] text-suave">Deben en tarjetas</div>
+            <Monto valor={total.deudaTarjetas} className="text-[20px] font-semibold" />
+          </div>
+        )}
+      </div>
+      {tarjetas.length > 0 && (
+        <ul className="mt-3 divide-y divide-borde border-t border-borde">
+          {tarjetas.map(({ t, e }) => (
+            <li key={t.id}>
+              <Link to={`/cuenta/${t.id}`} className="flex items-center justify-between gap-3 py-2.5 text-[15px]">
+                <span className="min-w-0">
+                  <span className="block truncate font-medium">{t.nombre}</span>
+                  <span className="block truncate text-[13px] text-suave">
+                    {e.aPagar > 0 ? <>Resumen <Monto valor={e.aPagar} /> · {textoDias(e.dias)}</> : 'Sin resumen por pagar'}
+                  </span>
+                </span>
+                <span className="text-right">
+                  {e.limite === null ? <span className="text-[13px] text-suave">sin límite cargado</span> : (
+                    <>
+                      <Monto valor={e.disponible} saldo={e.disponible < 0} className="block font-semibold" />
+                      <span className="block text-[13px] text-suave">disponible</span>
+                    </>
+                  )}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Tarjeta>
+  )
+}
+
 /** Los gastos fijos que se cargaron solos en la última semana, para revisarlos. */
 function SeCargaronSolos({ className = '' }) {
   const movimientos = useStore((s) => s.movimientos)
@@ -164,6 +254,7 @@ function ResumenCelular({ mes, actual, anterior, movsMes, vencimientos }) {
   return (
     <div className="space-y-4 px-4 py-4 md:hidden">
       <AvisoMonotributo />
+      <TarjetaGuia />
       <Tarjeta className="px-5 py-5">
         <Rotulo>{tituloQuedo(mes)}</Rotulo>
         <Monto valor={actual.quedo} saldo className="mt-2 block text-[40px] font-semibold leading-tight" />
@@ -175,6 +266,8 @@ function ResumenCelular({ mes, actual, anterior, movsMes, vencimientos }) {
       </Tarjeta>
 
       <Proyeccion mes={mes} actual={actual} />
+
+      <TarjetaCuentas />
 
       <Tarjeta className="px-5">
         <ul className="divide-y divide-borde">
@@ -201,14 +294,21 @@ function ResumenCelular({ mes, actual, anterior, movsMes, vencimientos }) {
       {vencimientos[0] && (
         <Tarjeta className="px-5 py-4">
           <Link to="/vencimientos" className="block">
-            <Rotulo>Próximo vencimiento</Rotulo>
-            <div className="mt-2 flex items-center justify-between gap-3">
-              <div>
-                <div className="text-[17px] font-medium">{vencimientos[0].concepto}</div>
-                <div className="text-[14px] text-suave">{fechaLarga(vencimientos[0].proximo_vencimiento)}</div>
-              </div>
-              <Monto valor={vencimientos[0].monto} className="text-[17px]" />
+            <div className="flex items-center justify-between">
+              <Rotulo>Lo que viene</Rotulo>
+              <span className="text-[14px] text-acento">Ver todo</span>
             </div>
+            <ul className="mt-1 divide-y divide-borde">
+              {vencimientos.slice(0, 3).map((v) => (
+                <li key={v.id} className="flex items-center justify-between gap-3 py-2.5">
+                  <div className="min-w-0">
+                    <div className="truncate text-[16px] font-medium">{v.concepto}</div>
+                    <div className="text-[14px] text-suave">{fechaLarga(v.proximo_vencimiento)} · {textoDias(v.dias)}</div>
+                  </div>
+                  <Monto valor={v.monto} tipo={v.entra ? 'ingreso' : undefined} className="text-[16px]" />
+                </li>
+              ))}
+            </ul>
           </Link>
         </Tarjeta>
       )}
@@ -285,6 +385,7 @@ function ResumenComputadora({ mes, actual, anterior, movsMes, vencimientos }) {
   return (
     <div className="hidden space-y-6 px-10 md:block">
       <AvisoMonotributo />
+      <TarjetaGuia />
       <Tarjeta className="grid grid-cols-[1.35fr_1fr_1fr_1fr] gap-0 px-8 py-7">
         <div className="pr-8">
           <Rotulo>{tituloQuedo(mes)}</Rotulo>
@@ -294,12 +395,10 @@ function ResumenComputadora({ mes, actual, anterior, movsMes, vencimientos }) {
         <div className="border-l border-borde px-6 pt-3">
           <Rotulo>Entró</Rotulo>
           <Monto valor={actual.entro} className="mt-2 block text-[24px] font-semibold" />
-          <BarraAreas resumen={actual} campo="entro" />
         </div>
         <div className="border-l border-borde px-6 pt-3">
           <Rotulo>Salió</Rotulo>
           <Monto valor={actual.salio} className="mt-2 block text-[24px] font-semibold" />
-          <BarraAreas resumen={actual} campo="salio" />
         </div>
         <div className="border-l border-borde pl-6 pt-2">
           <Rotulo>{nombreMesCorto(mesAnterior)}</Rotulo>
@@ -315,6 +414,8 @@ function ResumenComputadora({ mes, actual, anterior, movsMes, vencimientos }) {
       </Tarjeta>
 
       <Proyeccion mes={mes} actual={actual} />
+
+      <TarjetaCuentas />
 
       <div className="grid grid-cols-3 gap-6">
         {AREAS.map((area) => <TarjetaArea key={area} area={area} r={actual.areas[area]} />)}
@@ -332,7 +433,7 @@ function ResumenComputadora({ mes, actual, anterior, movsMes, vencimientos }) {
         </Tarjeta>
         <Tarjeta className="px-6 pb-3 pt-5">
           <div className="mb-1 flex items-center justify-between border-b border-borde pb-3">
-            <h2 className="text-[17px] font-semibold">Próximos vencimientos</h2>
+            <h2 className="text-[17px] font-semibold">Lo que viene</h2>
             <Link to="/vencimientos" className="flex items-center text-[15px] text-suave hover:text-acento">
               Ver todos <ChevronRight size={16} />
             </Link>
@@ -347,7 +448,14 @@ function ResumenComputadora({ mes, actual, anterior, movsMes, vencimientos }) {
 export default function Resumen() {
   const datos = useResumen()
   const gastosFijos = useStore((s) => s.gastosFijos)
-  const vencimientos = useMemo(() => proximosVencimientos(gastosFijos, hoy()), [gastosFijos])
+  const cuentas = useStore((s) => s.cuentas)
+  const saldos = useStore((s) => s.saldos)
+  const resumenes = useStore((s) => s.resumenes)
+  const cheques = useStore((s) => s.cheques)
+  const vencimientos = useMemo(() => mezclarVencimientos(
+    proximosVencimientos(gastosFijos, hoy()),
+    compromisosComoVencimientos(compromisos(cuentas, saldos, resumenes, cheques, hoy())),
+  ), [gastosFijos, cuentas, saldos, resumenes, cheques])
   return (
     <>
       <Encabezado titulo="Resumen de la familia" tituloCelular={tituloMes(datos.mes)} />

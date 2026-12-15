@@ -1,0 +1,163 @@
+import { Link } from 'react-router-dom'
+import { Banknote, CreditCard, Landmark, ScrollText } from 'lucide-react'
+import { useStore } from '../store/useStore.js'
+import { AREA } from '../lib/areas.js'
+import { OTRAS_AREAS, categoriaEquivalente, partesDeReparto, repartir } from '../lib/cuentas.js'
+import { plata } from '../lib/formato.js'
+import { Interruptor, PuntoArea, Rotulo } from './ui.jsx'
+
+export function IconoCuenta({ cuenta, size = 16, className = '' }) {
+  const Icono = cuenta.tipo === 'tarjeta' ? CreditCard : cuenta.tipo === 'banco' ? Landmark : Banknote
+  return <Icono size={size} strokeWidth={1.8} className={className} aria-hidden="true" />
+}
+
+const chipClase = (activo) =>
+  `chip ${activo ? 'border-acento bg-acento-claro font-semibold text-acento' : 'border-borde bg-white text-tinta hover:bg-fondo'}`
+
+/**
+ * Con qué se pagó (o dónde entró la plata). Un toque elige, otro toque sobre
+ * lo mismo lo saca: el medio de pago es opcional.
+ *   valor: { cuentaId, cheque }
+ */
+export function SelectorMedio({ tipo, moneda = 'ARS', valor, onCambio, fijarCuenta = false, sinCheque = false }) {
+  const cuentas = useStore((s) => s.cuentas)
+  const opciones = cuentas.filter((c) => {
+    if (!c.activa && c.id !== valor.cuentaId) return false
+    // Con tarjeta solo se gasta; una tarjeta no está en dólares.
+    if (c.tipo === 'tarjeta') return tipo === 'gasto'
+    return c.moneda === moneda
+  })
+  const elegir = (cuentaId) => onCambio({ cuentaId: valor.cuentaId === cuentaId && !valor.cheque ? null : cuentaId, cheque: false })
+
+  if (!cuentas.length) {
+    return (
+      <div>
+        <Rotulo className="mb-2">{tipo === 'gasto' ? 'Con qué se pagó' : 'Dónde entró'}</Rotulo>
+        <Link to="/cuentas" className="campo block text-[15px] text-suave">
+          Todavía no cargaron cuentas ni tarjetas. <span className="font-semibold text-acento">Cargarlas ahora</span>
+        </Link>
+      </div>
+    )
+  }
+
+  return (
+    <div>
+      <Rotulo className="mb-2.5">{tipo === 'gasto' ? 'Con qué se pagó' : 'Dónde entró'}</Rotulo>
+      <div className="flex flex-wrap gap-2">
+        {opciones.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            aria-pressed={valor.cuentaId === c.id && !valor.cheque}
+            disabled={fijarCuenta && valor.cuentaId !== c.id}
+            onClick={() => !fijarCuenta && elegir(c.id)}
+            className={`${chipClase(valor.cuentaId === c.id && !valor.cheque)} disabled:opacity-40`}
+          >
+            <IconoCuenta cuenta={c} /> {c.nombre}
+          </button>
+        ))}
+        {!sinCheque && moneda === 'ARS' && !fijarCuenta && (
+          <button
+            type="button"
+            aria-pressed={valor.cheque}
+            onClick={() => onCambio({ cuentaId: valor.cheque ? null : valor.cuentaId, cheque: !valor.cheque })}
+            className={chipClase(valor.cheque)}
+          >
+            <ScrollText size={16} strokeWidth={1.8} aria-hidden="true" /> {tipo === 'gasto' ? 'Cheque' : 'Cheque recibido'}
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Repartir un gasto entre áreas: el área elegida arriba se queda con lo que
+ * no se le pasa a las otras dos.
+ *   valor: { activo, areas: { [area]: { pct, categoria_id } } }
+ */
+export function Reparto({ area, categoriaId, monto, valor, onCambio }) {
+  const categorias = useStore((s) => s.categorias)
+  const principal = categorias.find((c) => c.id === categoriaId)
+  const otras = OTRAS_AREAS[area]
+
+  function activar(activo) {
+    if (!activo) return onCambio({ ...valor, activo: false })
+    // De entrada, mitad y mitad con la otra área de todos los días.
+    const socia = otras[0]
+    const areas = {}
+    for (const a of otras) {
+      areas[a] = {
+        pct: valor.areas[a]?.pct ?? (a === socia ? '50' : ''),
+        categoria_id: valor.areas[a]?.categoria_id ?? categoriaEquivalente(principal, a, categorias)?.id ?? '',
+      }
+    }
+    onCambio({ activo: true, areas })
+  }
+
+  const cambiar = (a, cambios) => onCambio({ ...valor, areas: { ...valor.areas, [a]: { ...valor.areas[a], ...cambios } } })
+  const partes = partesDeReparto({ area, categoriaId, reparto: valor })
+  const montos = partes && monto ? repartir(monto, partes) : null
+  const propio = partes ? partes[0].pct : 100
+
+  return (
+    <div>
+      <Rotulo className="mb-2">Repartir</Rotulo>
+      <div className="campo flex items-center justify-between">
+        <span>Entre varias áreas</span>
+        <Interruptor activo={valor.activo} onCambio={activar} etiqueta="Repartir entre varias áreas" />
+      </div>
+      {valor.activo && (
+        <div className="mt-2 space-y-2 rounded-xl border border-borde p-3">
+          <div className="flex items-center justify-between gap-3 text-[15px]">
+            <span className="flex items-center gap-2"><PuntoArea area={area} /> {AREA[area].nombre} se queda con</span>
+            <span className={`num font-semibold ${propio <= 0 ? 'text-negativo' : ''}`}>
+              {Math.round(propio * 100) / 100} %{montos ? ` · ${plata(montos[0])}` : ''}
+            </span>
+          </div>
+          {otras.map((a) => {
+            const pct = Number(valor.areas[a]?.pct) || 0
+            const i = partes ? partes.findIndex((p) => p.area === a) : -1
+            return (
+              <div key={a} className="grid grid-cols-[1fr_5.5rem] items-center gap-2 border-t border-borde pt-2">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 text-[15px]">
+                    <PuntoArea area={a} /> {AREA[a].nombre}
+                    {i > 0 && montos && <span className="num text-suave">· {plata(montos[i])}</span>}
+                  </div>
+                  {pct > 0 && (
+                    <select
+                      className="mt-1.5 w-full rounded-lg border border-borde bg-white px-2.5 py-1.5 text-[14px]"
+                      aria-label={`Categoría en ${AREA[a].nombre}`}
+                      value={valor.areas[a]?.categoria_id ?? ''}
+                      onChange={(e) => cambiar(a, { categoria_id: e.target.value })}
+                    >
+                      <option value="">Elegí la categoría…</option>
+                      {categorias.filter((c) => c.area === a && c.tipo === 'gasto' && c.activa && c.clave !== 'mis_cargas').map((c) => (
+                        <option key={c.id} value={c.id}>{c.nombre}</option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+                <label className="relative self-start">
+                  <span className="sr-only">Porcentaje para {AREA[a].nombre}</span>
+                  <input
+                    className="campo num py-2 pr-8 text-right"
+                    inputMode="decimal"
+                    placeholder="0"
+                    value={valor.areas[a]?.pct ?? ''}
+                    onChange={(e) => cambiar(a, { pct: e.target.value.replace(/[^\d.,]/g, '').replace(',', '.').slice(0, 5) })}
+                  />
+                  <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-suave">%</span>
+                </label>
+              </div>
+            )
+          })}
+          <p className="pt-1 text-[13px] text-suave">
+            Se carga un gasto en cada área, cada uno con su parte. El medio de pago es el mismo para todos.
+          </p>
+        </div>
+      )}
+    </div>
+  )
+}

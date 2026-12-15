@@ -4,6 +4,11 @@ import { completarIpc, controlMonotributo, rangoMonotributo, siguienteVencimient
 import { prepararArchivo, TAMANO_MAXIMO } from '../lib/archivos.js'
 import { traerIpc } from '../lib/inflacion.js'
 import { hoy, mesActual, mesDe, primerDia, sumarMeses, ultimoDia } from '../lib/fechas.js'
+import { esTarjeta, planDeCuotas, repartir, repartoValido, resumenDe, vencimientoDeResumen } from '../lib/cuentas.js'
+import { FUNCIONES } from '../lib/funciones.js'
+
+const redondear = (n) => Math.round(Number(n) * 100) / 100
+const nuevoUuid = () => crypto.randomUUID()
 
 // Cada cuánto, como mínimo, se vuelve a consultar Mis Cargas solo al abrir la app.
 const SYNC_AUTOMATICA_MS = 3 * 60 * 60 * 1000
@@ -32,6 +37,12 @@ export const useStore = create((set, get) => ({
   comprobantes: {},
   // IPC completado hasta el mes actual (null si no se pudo conseguir).
   inflacion: null,
+  // Efectivo, bancos y tarjetas, con su saldo: { [id]: { saldo, cheques_pendientes } }.
+  cuentas: [],
+  saldos: {},
+  // Total de cada resumen de cada tarjeta: [{ cuenta_id, resumen, total, cantidad }].
+  resumenes: [],
+  cheques: [],
 
   mes: mesActual(),
   // Movimientos del mes elegido y del anterior (para la comparación).
@@ -67,6 +78,7 @@ export const useStore = create((set, get) => ({
     await db.salir()
     set({
       estado: 'sin_sesion', usuario: null, hogar: null, miembros: [], movimientos: [], porCobrar: [], comprobantes: {},
+      cuentas: [], saldos: {}, resumenes: [], cheques: [],
       categorias: [], conceptos: [], personas: [], gastosFijos: [], configuracion: null,
       misCargas: null, monotributo: null,
     })
@@ -86,16 +98,20 @@ export const useStore = create((set, get) => ({
     } catch {
       // Si falla, el cron lo hace a la mañana; la app abre igual.
     }
-    const [hogares, categorias, conceptos, personas, gastosFijos, configuraciones, porCobrar] = await Promise.all([
+    const [hogares, categorias, conceptos, personas, gastosFijos, configuraciones, porCobrar, cuentas, cheques] = await Promise.all([
       db.listar('households'),
       db.listar('categorias', { orden: 'orden' }),
       db.listar('conceptos_deducibles', { orden: 'orden' }),
       db.listar('personas', { orden: 'nombre' }),
       db.listar('gastos_fijos', { orden: 'proximo_vencimiento' }),
       db.listar('configuracion'),
-      db.listar('por_cobrar', { eq: { cobrado_el: null }, orden: 'created_at' }),
+      FUNCIONES.porCobrar ? db.listar('por_cobrar', { eq: { cobrado_el: null }, orden: 'created_at' }) : [],
+      db.listar('cuentas', { orden: 'orden' }),
+      db.listar('cheques', { orden: 'fecha_pago' }),
     ])
     set({
+      cuentas,
+      cheques,
       miembros,
       hogar: hogares[0] ?? null,
       categorias,
@@ -105,10 +121,10 @@ export const useStore = create((set, get) => ({
       configuracion: configuraciones[0] ?? null,
       porCobrar,
     })
-    await get().cargarMovimientos()
+    await Promise.all([get().cargarMovimientos(), get().cargarSaldos()])
     set({ estado: 'listo' })
-    get().cargarMonotributo()
-    get().cargarIpc()
+    if (FUNCIONES.monotributo) get().cargarMonotributo()
+    if (FUNCIONES.inflacion) get().cargarIpc()
     get().cargarEstadoMisCargas().then(() => get().sincronizarSiHaceFalta())
   },
 
@@ -127,7 +143,7 @@ export const useStore = create((set, get) => ({
       })
       // Si mientras tanto cambiaron de mes, esta respuesta ya no sirve.
       if (get().mes === mes) set({ movimientos })
-      get().cargarConteoComprobantes(movimientos.map((m) => m.id))
+      if (FUNCIONES.comprobantes) get().cargarConteoComprobantes(movimientos.map((m) => m.id))
     } finally {
       set({ cargandoMovimientos: false })
     }
@@ -144,55 +160,200 @@ export const useStore = create((set, get) => ({
     return db.listar('movimientos', { orden: 'fecha', asc: false, ...filtros })
   },
 
+  /**
+   * Guarda un gasto o un ingreso. Uno nuevo puede terminar en varias filas:
+   * una por cuota si fue con tarjeta y una por área si se repartió. Devuelve
+   * la primera fila y, en `filas`, todas las que se cargaron.
+   *
+   * datos: tipo, area, categoria_id, monto (en pesos), fecha, nota y además
+   *   cuenta_id            con qué se pagó o dónde entró
+   *   moneda, monto_original, cotizacion   si fue en dólares
+   *   cuotas, cuotas_pagadas, primer_resumen   si fue con tarjeta
+   *   cheque: { numero, fecha_pago, contraparte, banco }
+   *   reparto: [{ area, categoria_id, pct }]   si se reparte entre áreas
+   */
   async guardarMovimiento(datos, id = null) {
-    const fila = {
+    const cuenta = get().cuentas.find((c) => c.id === datos.cuenta_id) ?? null
+    const tarjeta = esTarjeta(cuenta) ? cuenta : null
+    const enDolares = datos.moneda === 'USD'
+    const comun = {
       tipo: datos.tipo,
-      area: datos.area,
-      categoria_id: datos.categoria_id,
-      monto: datos.monto,
-      fecha: datos.fecha,
       nota: datos.nota?.trim() || null,
       persona_id: datos.persona_id ?? null,
-      patente: datos.patente?.trim() || null,
       concepto_deducible_id: datos.tipo === 'gasto' ? datos.concepto_deducible_id ?? null : null,
+      moneda: enDolares ? 'USD' : 'ARS',
+      cotizacion: enDolares ? datos.cotizacion : null,
     }
-    let guardado
+    const patente = datos.patente?.trim() || null
+
     if (id) {
-      guardado = await db.actualizar('movimientos', id, fila)
-    } else {
-      if (datos.repetir) {
-        // "Repetir todos los meses": queda como gasto fijo, con su vencimiento
-        // el mes que viene, para pagarlo con un toque desde Vencimientos.
-        const cat = get().categorias.find((c) => c.id === datos.categoria_id)
-        const fijo = await db.insertar('gastos_fijos', {
-          area: datos.area,
-          categoria_id: datos.categoria_id,
-          concepto: fila.nota || cat?.nombre || 'Gasto fijo',
-          persona_id: fila.persona_id,
-          patente: fila.patente,
-          monto: datos.monto,
-          frecuencia: 'mensual',
-          proximo_vencimiento: siguienteVencimiento(datos.fecha, 'mensual'),
-          automatico: Boolean(datos.automatico),
-        })
-        fila.gasto_fijo_id = fijo.id
-        fila.origen = 'fijo'
-        fila.periodo = datos.fecha
-        set({ gastosFijos: ordenarFijos([...get().gastosFijos, fijo]) })
+      const previo = datos.existente
+      const fila = {
+        ...comun,
+        area: datos.area,
+        categoria_id: datos.categoria_id,
+        monto: datos.monto,
+        monto_original: enDolares ? datos.monto_original : null,
+        patente: datos.area === 'camiones' ? patente : null,
+        fecha: datos.fecha,
       }
-      guardado = await db.insertar('movimientos', fila)
+      if (previo?.resumen) {
+        // Ya estaba en una tarjeta: se puede pasar a otro resumen, no a otro medio.
+        const propia = get().cuentas.find((c) => c.id === previo.cuenta_id)
+        fila.resumen = datos.primer_resumen ?? previo.resumen
+        fila.fecha = fila.resumen === previo.resumen ? previo.fecha : vencimientoDeResumen(fila.resumen, propia)
+      } else if (previo?.cheque_id) {
+        // La fecha y la cuenta las maneja el cheque.
+        fila.fecha = previo.fecha
+      } else if (tarjeta) {
+        fila.cuenta_id = tarjeta.id
+        fila.fecha_compra = datos.fecha
+        fila.resumen = datos.primer_resumen ?? resumenDe(datos.fecha, tarjeta)
+        fila.fecha = vencimientoDeResumen(fila.resumen, tarjeta)
+      } else {
+        fila.cuenta_id = cuenta?.id ?? null
+      }
+      const guardado = await db.actualizar('movimientos', id, fila)
+      if (previo?.cheque_id) await get().ajustarMontoCheque(previo.cheque_id)
+      await get().despuesDeCambiarMovimientos(guardado.fecha)
+      return { ...guardado, filas: [guardado] }
     }
-    await get().despuesDeCambiarMovimientos(guardado.fecha)
-    return guardado
+
+    // --- Uno nuevo ---
+    const partes = repartoValido(datos.reparto)
+      ? datos.reparto
+      : [{ area: datos.area, categoria_id: datos.categoria_id, pct: 100 }]
+    const montos = repartir(datos.monto, partes)
+    const originales = enDolares ? repartir(datos.monto_original, partes) : null
+    const grupo = partes.length > 1 ? nuevoUuid() : null
+    const cuotas = tarjeta && datos.tipo === 'gasto' ? Math.max(1, Number(datos.cuotas) || 1) : 1
+    const pagadas = cuotas > 1 ? Math.max(0, Number(datos.cuotas_pagadas) || 0) : 0
+    const primerResumen = tarjeta ? datos.primer_resumen ?? resumenDe(datos.fecha, tarjeta) : null
+    const compra = cuotas > 1 ? nuevoUuid() : null
+
+    // "Repetir todos los meses": queda como gasto fijo, con su vencimiento
+    // el mes que viene, para pagarlo con un toque desde Vencimientos.
+    let fijo = null
+    if (datos.repetir && datos.tipo === 'gasto' && cuotas === 1 && !datos.cheque) {
+      const cat = get().categorias.find((c) => c.id === partes[0].categoria_id)
+      fijo = await db.insertar('gastos_fijos', {
+        area: partes[0].area,
+        categoria_id: partes[0].categoria_id,
+        concepto: comun.nota || cat?.nombre || 'Gasto fijo',
+        persona_id: comun.persona_id,
+        patente,
+        monto: datos.monto,
+        frecuencia: 'mensual',
+        proximo_vencimiento: siguienteVencimiento(datos.fecha, 'mensual'),
+        automatico: Boolean(datos.automatico),
+        cuenta_id: cuenta?.id ?? null,
+        reparto: partes.length > 1 ? partes.map((p) => ({ area: p.area, categoria_id: p.categoria_id, pct: Number(p.pct) })) : null,
+      })
+      set({ gastosFijos: ordenarFijos([...get().gastosFijos, fijo]) })
+    }
+
+    // Con cheque: primero el cheque. El gasto (o el ingreso) cuenta para el
+    // mes en que se debita o se cobra.
+    let cheque = null
+    if (datos.cheque) {
+      cheque = await db.insertar('cheques', {
+        tipo: datos.tipo === 'gasto' ? 'emitido' : 'recibido',
+        cuenta_id: datos.tipo === 'gasto' ? cuenta?.id ?? null : null,
+        banco: datos.cheque.banco?.trim() || null,
+        numero: datos.cheque.numero?.trim() || null,
+        monto: datos.monto,
+        fecha_emision: datos.fecha,
+        fecha_pago: datos.cheque.fecha_pago,
+        contraparte: datos.cheque.contraparte?.trim() || null,
+        nota: comun.nota,
+      })
+    }
+
+    const filas = []
+    partes.forEach((p, i) => {
+      if (!(montos[i] > 0)) return
+      const base = {
+        ...comun,
+        area: p.area,
+        categoria_id: p.categoria_id,
+        patente: p.area === 'camiones' ? patente : null,
+        cuenta_id: cheque && datos.tipo === 'ingreso' ? null : cuenta?.id ?? null,
+        grupo_id: grupo,
+        cheque_id: cheque?.id ?? null,
+        ...(fijo ? { gasto_fijo_id: fijo.id, origen: 'fijo', periodo: datos.fecha } : {}),
+      }
+      if (tarjeta) {
+        const plan = datos.tipo === 'gasto'
+          ? planDeCuotas({ monto: montos[i], cuotas, pagadas, primerResumen, tarjeta })
+          : [{ numero: 1, total: 1, monto: montos[i], resumen: primerResumen, fecha: vencimientoDeResumen(primerResumen, tarjeta) }]
+        for (const c of plan) {
+          filas.push({
+            ...base,
+            monto: c.monto,
+            monto_original: enDolares ? Math.max(0.01, redondear(c.monto / datos.cotizacion)) : null,
+            fecha: c.fecha,
+            fecha_compra: datos.fecha,
+            resumen: c.resumen,
+            compra_id: compra,
+            cuota_numero: cuotas > 1 ? c.numero : null,
+            cuotas_total: cuotas > 1 ? c.total : null,
+          })
+        }
+      } else {
+        filas.push({
+          ...base,
+          monto: montos[i],
+          monto_original: originales ? originales[i] : null,
+          fecha: cheque ? cheque.fecha_pago : datos.fecha,
+          fecha_compra: cheque ? datos.fecha : null,
+        })
+      }
+    })
+
+    let guardadas
+    try {
+      guardadas = await db.insertarVarios('movimientos', filas)
+    } catch (e) {
+      // Que no quede un cheque ni un gasto fijo sin su movimiento.
+      if (cheque) await db.borrar('cheques', cheque.id).catch(() => {})
+      if (fijo) {
+        await db.borrar('gastos_fijos', fijo.id).catch(() => {})
+        set({ gastosFijos: get().gastosFijos.filter((g) => g.id !== fijo.id) })
+      }
+      throw e
+    }
+    if (cheque) set({ cheques: ordenarCheques([...get().cheques, cheque]) })
+    if (enDolares && datos.cotizacion && datos.cotizacion !== Number(get().configuracion?.cotizacion_usd)) {
+      // La última cotización usada queda de sugerencia para la próxima carga.
+      get().guardarConfiguracion({ cotizacion_usd: datos.cotizacion }).catch(() => {})
+    }
+    // Con tarjeta o cheque el movimiento cae en otro mes: la pantalla no
+    // salta a ese mes, se avisa dónde quedó.
+    await get().despuesDeCambiarMovimientos(tarjeta || cheque ? null : guardadas[0].fecha)
+    return { ...guardadas[0], filas: guardadas }
   },
 
-  async borrarMovimiento(id) {
+  /**
+   * Borra un movimiento. Con `todo`, borra la compra entera (todas las
+   * cuotas) o todas las partes de un gasto repartido. Si era de un cheque,
+   * se borra el cheque con todo lo suyo.
+   */
+  async borrarMovimiento(mov, { todo = false } = {}) {
     // Los archivos de Storage no se borran solos con la fila: primero ellos.
-    if (!db.demo) {
-      const comps = await db.listar('comprobantes', { eq: { movimiento_id: id } })
+    if (!db.demo && FUNCIONES.comprobantes) {
+      const comps = await db.listar('comprobantes', { eq: { movimiento_id: mov.id } })
       await db.borrarArchivos(comps.map((c) => c.ruta)).catch(() => {})
     }
-    await db.borrar('movimientos', id)
+    if (mov.cheque_id) {
+      await db.borrar('cheques', mov.cheque_id)
+      set({ cheques: get().cheques.filter((q) => q.id !== mov.cheque_id) })
+    } else if (todo && mov.compra_id) {
+      await db.borrarDonde('movimientos', { compra_id: mov.compra_id })
+    } else if (todo && mov.grupo_id) {
+      await db.borrarDonde('movimientos', { grupo_id: mov.grupo_id })
+    } else {
+      await db.borrar('movimientos', mov.id)
+    }
     await get().despuesDeCambiarMovimientos()
   },
 
@@ -201,8 +362,8 @@ export const useStore = create((set, get) => ({
     if (fecha && mesDe(fecha) !== get().mes && mesDe(fecha) !== sumarMeses(get().mes, -1)) {
       set({ mes: mesDe(fecha) })
     }
-    await get().cargarMovimientos()
-    get().cargarMonotributo()
+    await Promise.all([get().cargarMovimientos(), get().cargarSaldos()])
+    if (FUNCIONES.monotributo) get().cargarMonotributo()
   },
 
   // -------------------------------------------------------------------------
@@ -221,6 +382,10 @@ export const useStore = create((set, get) => ({
       es_impositivo: Boolean(datos.es_impositivo),
       automatico: Boolean(datos.automatico),
       activo: datos.activo ?? true,
+      cuenta_id: datos.cuenta_id ?? null,
+      reparto: repartoValido(datos.reparto)
+        ? datos.reparto.map((p) => ({ area: p.area, categoria_id: p.categoria_id, pct: Number(p.pct) }))
+        : null,
     }
     const guardado = id
       ? await db.actualizar('gastos_fijos', id, fila)
@@ -239,28 +404,45 @@ export const useStore = create((set, get) => ({
    * período. El próximo se cuenta desde el vencimiento, no desde el día en
    * que se pagó, para que pagar unos días tarde no corra el calendario.
    */
-  async pagarGastoFijo(fijo, { fecha, monto, nota }) {
-    const cat = get().categorias.find((c) => c.id === fijo.categoria_id)
-    await db.insertar('movimientos', {
-      tipo: 'gasto',
-      area: fijo.area,
-      categoria_id: fijo.categoria_id,
-      monto,
-      fecha,
-      nota: nota?.trim() || fijo.concepto,
-      origen: 'fijo',
-      gasto_fijo_id: fijo.id,
-      persona_id: fijo.persona_id,
-      patente: fijo.patente,
-      concepto_deducible_id: cat?.concepto_deducible_id ?? null,
-      // El vencimiento que cubre: la base no deja pagarlo dos veces.
-      periodo: fijo.proximo_vencimiento,
+  async pagarGastoFijo(fijo, { fecha, monto, nota, cuenta_id }) {
+    const cuenta = get().cuentas.find((c) => c.id === (cuenta_id === undefined ? fijo.cuenta_id : cuenta_id)) ?? null
+    const tarjeta = esTarjeta(cuenta) ? cuenta : null
+    const resumen = tarjeta ? resumenDe(fecha, tarjeta) : null
+    const partes = repartoValido(fijo.reparto)
+      ? fijo.reparto
+      : [{ area: fijo.area, categoria_id: fijo.categoria_id, pct: 100 }]
+    const montos = repartir(monto, partes)
+    const grupo = partes.length > 1 ? nuevoUuid() : null
+    const filas = []
+    partes.forEach((p, i) => {
+      if (!(montos[i] > 0)) return
+      const cat = get().categorias.find((c) => c.id === p.categoria_id)
+      filas.push({
+        tipo: 'gasto',
+        area: p.area,
+        categoria_id: p.categoria_id,
+        monto: montos[i],
+        fecha: tarjeta ? vencimientoDeResumen(resumen, tarjeta) : fecha,
+        fecha_compra: tarjeta ? fecha : null,
+        resumen,
+        cuenta_id: cuenta?.id ?? null,
+        nota: nota?.trim() || fijo.concepto,
+        origen: 'fijo',
+        gasto_fijo_id: fijo.id,
+        persona_id: partes.length > 1 ? null : fijo.persona_id,
+        patente: p.area === 'camiones' ? fijo.patente : null,
+        concepto_deducible_id: cat?.concepto_deducible_id ?? null,
+        grupo_id: grupo,
+        // El vencimiento que cubre: la base no deja pagarlo dos veces.
+        periodo: fijo.proximo_vencimiento,
+      })
     })
+    await db.insertarVarios('movimientos', filas)
     const actualizado = await db.actualizar('gastos_fijos', fijo.id, {
       proximo_vencimiento: siguienteVencimiento(fijo.proximo_vencimiento, fijo.frecuencia),
     })
     set({ gastosFijos: ordenarFijos(get().gastosFijos.map((g) => (g.id === fijo.id ? actualizado : g))) })
-    await get().despuesDeCambiarMovimientos(fecha)
+    await get().despuesDeCambiarMovimientos(tarjeta ? null : fecha)
   },
 
   // -------------------------------------------------------------------------
@@ -328,7 +510,7 @@ export const useStore = create((set, get) => ({
     const { configuracion } = get()
     const guardada = await db.actualizar('configuracion', configuracion.household_id, cambios, 'household_id')
     set({ configuracion: guardada })
-    get().cargarMonotributo()
+    if (FUNCIONES.monotributo) get().cargarMonotributo()
   },
 
   async guardarConcepto(datos, id = null) {
@@ -342,6 +524,245 @@ export const useStore = create((set, get) => ({
   async guardarCategoria(id, cambios) {
     const guardada = await db.actualizar('categorias', id, cambios)
     set({ categorias: get().categorias.map((c) => (c.id === id ? guardada : c)) })
+    return guardada
+  },
+
+  async crearCategoria({ area, tipo, nombre }) {
+    const delGrupo = get().categorias.filter((c) => c.area === area && c.tipo === tipo)
+    // Si existía pero estaba escondida, se vuelve a mostrar.
+    const escondida = delGrupo.find((c) => !c.activa && c.nombre.toLowerCase() === nombre.trim().toLowerCase())
+    if (escondida) return get().guardarCategoria(escondida.id, { activa: true })
+    // Antes de "Otros", que queda siempre al final.
+    const orden = Math.max(0, ...delGrupo.filter((c) => c.orden < 90).map((c) => c.orden)) + 1
+    const creada = await db.insertar('categorias', { area, tipo, nombre: nombre.trim(), orden })
+    set({ categorias: [...get().categorias, creada].sort((a, b) => a.orden - b.orden) })
+    return creada
+  },
+
+  /**
+   * Borra una categoría. Si ya tiene movimientos no se puede borrar sin
+   * perderlos, así que se esconde: deja de ofrecerse pero lo cargado queda.
+   * Devuelve 'borrada' o 'escondida'.
+   */
+  async borrarCategoria(id) {
+    try {
+      await db.borrar('categorias', id)
+      set({ categorias: get().categorias.filter((c) => c.id !== id) })
+      return 'borrada'
+    } catch (e) {
+      if (!e.enUso) throw e
+      await get().guardarCategoria(id, { activa: false })
+      return 'escondida'
+    }
+  },
+
+  // -------------------------------------------------------------------------
+  // Cuentas, tarjetas y pases entre cuentas
+  // -------------------------------------------------------------------------
+  async cargarSaldos() {
+    try {
+      const [filas, resumenes] = await Promise.all([
+        db.rpc('saldos_cuentas'),
+        db.rpc('resumenes_tarjetas', { p_desde: sumarMeses(mesActual(), -12) }),
+      ])
+      set({
+        saldos: Object.fromEntries((filas ?? []).map((f) => [
+          f.cuenta_id, { saldo: Number(f.saldo), cheques_pendientes: Number(f.cheques_pendientes) },
+        ])),
+        resumenes: (resumenes ?? []).map((r) => ({ ...r, total: Number(r.total) })),
+      })
+    } catch (e) {
+      get().avisar(`No se pudieron calcular los saldos: ${e.message}`, 'error')
+    }
+  },
+
+  async guardarCuenta(datos, id = null) {
+    const esTarjetaNueva = datos.tipo === 'tarjeta'
+    const fila = {
+      tipo: datos.tipo,
+      nombre: datos.nombre.trim(),
+      banco: datos.banco?.trim() || null,
+      clase: datos.tipo === 'banco' ? datos.clase || 'caja_ahorro' : null,
+      moneda: esTarjetaNueva ? 'ARS' : datos.moneda || 'ARS',
+      saldo_inicial: datos.saldo_inicial ?? 0,
+      fecha_inicial: datos.fecha_inicial || hoy(),
+      descubierto: datos.tipo === 'banco' ? datos.descubierto ?? null : null,
+      limite: esTarjetaNueva ? datos.limite ?? null : null,
+      dia_cierre: esTarjetaNueva ? datos.dia_cierre || null : null,
+      dia_vencimiento: esTarjetaNueva ? datos.dia_vencimiento || null : null,
+      cuenta_pago_id: esTarjetaNueva ? datos.cuenta_pago_id || null : null,
+      activa: datos.activa ?? true,
+    }
+    if (!id) fila.orden = get().cuentas.length
+    const guardada = id ? await db.actualizar('cuentas', id, fila) : await db.insertar('cuentas', fila)
+    set({ cuentas: [...get().cuentas.filter((c) => c.id !== guardada.id), guardada].sort((a, b) => a.orden - b.orden) })
+    if (guardada.moneda === 'USD' && !get().configuracion?.usa_dolares) {
+      await get().guardarConfiguracion({ usa_dolares: true }).catch(() => {})
+    }
+    await get().cargarSaldos()
+    return guardada
+  },
+
+  async borrarCuenta(id) {
+    await db.borrar('cuentas', id)
+    set({ cuentas: get().cuentas.filter((c) => c.id !== id) })
+    await Promise.all([get().cargarMovimientos(), get().cargarSaldos(), get().cargarCheques()])
+  },
+
+  /**
+   * "En el banco dice otra cosa": se corre el saldo inicial por la diferencia,
+   * sin inventar un gasto. Para una tarjeta el saldo es la deuda.
+   */
+  async corregirSaldo(cuenta, saldoReal) {
+    const actual = get().saldos[cuenta.id]?.saldo ?? 0
+    const diferencia = redondear(saldoReal - actual)
+    if (!diferencia) return
+    const guardada = await db.actualizar('cuentas', cuenta.id, {
+      saldo_inicial: redondear(Number(cuenta.saldo_inicial) + diferencia),
+    })
+    set({ cuentas: get().cuentas.map((c) => (c.id === guardada.id ? guardada : c)) })
+    await get().cargarSaldos()
+  },
+
+  /** Pases que tocan una cuenta (para su detalle). */
+  async consultarTransferencias(cuentaId) {
+    const [salen, entran] = await Promise.all([
+      db.listar('transferencias', { eq: { origen_id: cuentaId }, orden: 'fecha', asc: false }),
+      db.listar('transferencias', { eq: { destino_id: cuentaId }, orden: 'fecha', asc: false }),
+    ])
+    return [...salen, ...entran].sort((a, b) => (a.fecha < b.fecha ? 1 : -1))
+  },
+
+  async guardarTransferencia(datos) {
+    const fila = {
+      tipo: datos.tipo ?? 'transferencia',
+      fecha: datos.fecha,
+      origen_id: datos.origen_id,
+      destino_id: datos.destino_id,
+      monto: datos.monto,
+      monto_destino: datos.monto_destino ?? datos.monto,
+      resumen: datos.resumen ?? null,
+      nota: datos.nota?.trim() || null,
+    }
+    const guardada = await db.insertar('transferencias', fila)
+    await get().cargarSaldos()
+    return guardada
+  },
+
+  async borrarTransferencia(id) {
+    await db.borrar('transferencias', id)
+    await get().cargarSaldos()
+  },
+
+  /**
+   * Pagar el resumen de una tarjeta. El pago no es un gasto (los gastos ya
+   * se cargaron compra por compra): es plata que pasa de una cuenta a la
+   * tarjeta. Si pagan menos que el total, el resto queda como deuda para el
+   * resumen siguiente. Los intereses, impuestos y cargos que trajo el
+   * resumen sí son un gasto nuevo, y se cargan acá.
+   */
+  async pagarTarjeta(tarjeta, { resumen, fecha, monto, origen_id, cargos }) {
+    if (cargos?.monto > 0) {
+      await db.insertar('movimientos', {
+        tipo: 'gasto',
+        area: cargos.area,
+        categoria_id: cargos.categoria_id,
+        monto: cargos.monto,
+        fecha: vencimientoDeResumen(resumen, tarjeta),
+        fecha_compra: fecha,
+        nota: `Intereses y cargos · ${tarjeta.nombre}`,
+        cuenta_id: tarjeta.id,
+        resumen,
+      })
+    }
+    if (monto > 0) {
+      await db.insertar('transferencias', {
+        tipo: 'pago_tarjeta', fecha, origen_id, destino_id: tarjeta.id, monto, monto_destino: monto, resumen,
+      })
+    }
+    await Promise.all([get().cargarMovimientos(), get().cargarSaldos()])
+  },
+
+  // -------------------------------------------------------------------------
+  // Cheques
+  // -------------------------------------------------------------------------
+  async cargarCheques() {
+    set({ cheques: await db.listar('cheques', { orden: 'fecha_pago' }) })
+  },
+
+  /** El monto del cheque es la suma de sus movimientos (por si se corrigió uno). */
+  async ajustarMontoCheque(chequeId) {
+    const movs = await db.listar('movimientos', { eq: { cheque_id: chequeId } })
+    const total = redondear(movs.reduce((t, m) => t + Number(m.monto), 0))
+    if (!(total > 0)) return
+    const guardado = await db.actualizar('cheques', chequeId, { monto: total })
+    set({ cheques: get().cheques.map((q) => (q.id === chequeId ? guardado : q)) })
+  },
+
+  async guardarCheque(cheque, cambios) {
+    const fila = {
+      numero: cambios.numero?.trim() || null,
+      banco: cambios.banco?.trim() || null,
+      contraparte: cambios.contraparte?.trim() || null,
+      fecha_pago: cambios.fecha_pago,
+    }
+    const guardado = await db.actualizar('cheques', cheque.id, fila)
+    // Mientras no se cobró, el gasto o el ingreso sigue a la fecha del cheque.
+    if (guardado.estado === 'pendiente' && guardado.fecha_pago !== cheque.fecha_pago) {
+      await db.actualizarDonde('movimientos', { cheque_id: cheque.id }, { fecha: guardado.fecha_pago })
+    }
+    set({ cheques: ordenarCheques(get().cheques.map((q) => (q.id === guardado.id ? guardado : q))) })
+    await get().despuesDeCambiarMovimientos()
+  },
+
+  /**
+   * Emitido: se debitó de la cuenta. Recibido: se depositó en una cuenta o
+   * se cobró en efectivo (`cuenta_id` dice dónde entró). El movimiento pasa
+   * al día en que de verdad se movió la plata.
+   */
+  async cobrarCheque(cheque, { fecha, cuenta_id }) {
+    const cambios = { estado: 'cobrado', fecha_estado: fecha }
+    const enMovs = { fecha }
+    if (cheque.tipo === 'recibido') {
+      cambios.cuenta_id = cuenta_id ?? null
+      enMovs.cuenta_id = cuenta_id ?? null
+    }
+    const guardado = await db.actualizar('cheques', cheque.id, cambios)
+    await db.actualizarDonde('movimientos', { cheque_id: cheque.id }, enMovs)
+    set({ cheques: get().cheques.map((q) => (q.id === guardado.id ? guardado : q)) })
+    await get().despuesDeCambiarMovimientos()
+  },
+
+  /** Deshacer un "cobrado" marcado por error. */
+  async reabrirCheque(cheque) {
+    const cambios = { estado: 'pendiente', fecha_estado: null }
+    const enMovs = { fecha: cheque.fecha_pago }
+    if (cheque.tipo === 'recibido') {
+      cambios.cuenta_id = null
+      enMovs.cuenta_id = null
+    }
+    const guardado = await db.actualizar('cheques', cheque.id, cambios)
+    await db.actualizarDonde('movimientos', { cheque_id: cheque.id }, enMovs)
+    set({ cheques: get().cheques.map((q) => (q.id === guardado.id ? guardado : q)) })
+    await get().despuesDeCambiarMovimientos()
+  },
+
+  /**
+   * 'anulado' o 'rechazado': el gasto o el ingreso no ocurrió, así que se
+   * borra y queda solo el cheque como constancia.
+   * 'endosado' (recibido que se entregó a un tercero): el ingreso queda.
+   */
+  async cerrarCheque(cheque, estado, fecha = hoy()) {
+    if (estado !== 'endosado') await db.borrarDonde('movimientos', { cheque_id: cheque.id })
+    const guardado = await db.actualizar('cheques', cheque.id, { estado, fecha_estado: fecha })
+    set({ cheques: get().cheques.map((q) => (q.id === guardado.id ? guardado : q)) })
+    await get().despuesDeCambiarMovimientos()
+  },
+
+  async borrarCheque(id) {
+    await db.borrar('cheques', id)
+    set({ cheques: get().cheques.filter((q) => q.id !== id) })
+    await get().despuesDeCambiarMovimientos()
   },
 
   async cargarMonotributo() {
@@ -385,7 +806,7 @@ export const useStore = create((set, get) => ({
       const hasta = mesActual()
       const desde = sumarMeses(hasta, -(meses - 1))
       const r = await db.funcion('sincronizar-mis-cargas', { desde, hasta })
-      await Promise.all([get().cargarMovimientos(), get().cargarPorCobrar()])
+      await Promise.all([get().cargarMovimientos(), get().cargarSaldos(), FUNCIONES.porCobrar ? get().cargarPorCobrar() : null])
       if (!silencioso) get().avisar(`Listo: se actualizó lo de Mis Cargas (${r?.detalle ?? 'sin cambios'}).`)
     } catch (e) {
       if (!silencioso) get().avisar(e.message, 'error')
@@ -519,6 +940,10 @@ export const useStore = create((set, get) => ({
     avisoTimer = setTimeout(() => set({ aviso: null }), tipo === 'error' ? 6000 : 3000)
   },
 }))
+
+function ordenarCheques(lista) {
+  return [...lista].sort((a, b) => (a.fecha_pago < b.fecha_pago ? -1 : a.fecha_pago > b.fecha_pago ? 1 : 0))
+}
 
 function ordenarFijos(lista) {
   return [...lista].sort((a, b) => (a.proximo_vencimiento < b.proximo_vencimiento ? -1 : 1))

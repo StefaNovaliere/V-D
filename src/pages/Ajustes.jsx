@@ -5,7 +5,10 @@ import { useStore } from '../store/useStore.js'
 import { db } from '../lib/db/index.js'
 import Encabezado from '../components/Encabezado.jsx'
 import { Interruptor, Rotulo, Tarjeta } from '../components/ui.jsx'
-import { BotonCarpetaContador } from './Movimientos.jsx'
+import { BotonCarpetaContador } from '../components/CarpetaContador.jsx'
+import { CampoMonto } from '../components/Pagos.jsx'
+import { FUNCIONES } from '../lib/funciones.js'
+import { leerMonto, montoAEntrada } from '../lib/formato.js'
 import { activarAvisos, avisoDePrueba, desactivarAvisos, estadoSoporte, suscripcionActual } from '../lib/avisos.js'
 
 function Seccion({ id, titulo, children }) {
@@ -56,8 +59,8 @@ function MisCargas() {
   return (
     <Seccion id="mis-cargas" titulo="Mis Cargas">
       <p className="text-[15px] text-suave">
-        Trae solo el ingreso limpio de cada camión por mes. En Mis Cargas, entrá a Configuración → "Token para la app
-        familiar", generá uno y pegalo acá.
+        Trae solo el ingreso limpio de cada camión por mes, así no hay que cargarlo a mano. En Mis Cargas, entrá a
+        Configuración → "Token para la app familiar", generá uno y pegalo acá.
       </p>
       {misCargas?.conectado && !editando ? (
         <div className="mt-4 space-y-3">
@@ -120,7 +123,7 @@ function Avisos() {
   return (
     <Seccion id="avisos" titulo="Avisos al celular">
       <p className="text-[15px] text-suave">
-        A la mañana avisa lo que vence en los próximos días y lo que se cargó solo. Se activa en cada celular o computadora.
+        A la mañana avisa lo que vence en los próximos días (gastos fijos, resúmenes de tarjeta y cheques) y lo que se cargó solo. Se activa en cada celular o computadora.
       </p>
       {soporte.ok ? (
         <div className="mt-4 space-y-3">
@@ -207,6 +210,48 @@ function Conceptos() {
   )
 }
 
+function Dolares() {
+  const configuracion = useStore((s) => s.configuracion)
+  const guardarConfiguracion = useStore((s) => s.guardarConfiguracion)
+  const avisar = useStore((s) => s.avisar)
+  const [cotizacion, setCotizacion] = useState(configuracion?.cotizacion_usd ? montoAEntrada(configuracion.cotizacion_usd) : '')
+  const guardar = (cambios, aviso) => guardarConfiguracion(cambios).then(() => aviso && avisar(aviso)).catch((e) => avisar(e.message, 'error'))
+  return (
+    <Seccion id="dolares" titulo="Pesos y dólares">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-[15px]">Cargamos cosas en dólares</span>
+        <Interruptor activo={Boolean(configuracion?.usa_dolares)} onCambio={(v) => guardar({ usa_dolares: v })} etiqueta="Cargamos cosas en dólares" />
+      </div>
+      {configuracion?.usa_dolares && (
+        <form
+          className="mt-3 flex items-end gap-2"
+          onSubmit={(e) => { e.preventDefault(); const n = leerMonto(cotizacion); if (n) guardar({ cotizacion_usd: n }, 'Cotización guardada') }}
+        >
+          <div className="flex-1"><CampoMonto valor={cotizacion} onCambio={setCotizacion} etiqueta="Cotización que aparece escrita" /></div>
+          <button type="submit" className="boton-secundario py-3">Guardar</button>
+        </form>
+      )}
+      <p className="mt-3 text-[13px] text-suave">
+        Cada gasto o ingreso en dólares se convierte a pesos con la cotización que pongan en ese momento, y el saldo de
+        las cuentas en dólares se lleva aparte, en dólares.
+      </p>
+    </Seccion>
+  )
+}
+
+const ENLACES = [
+  ['/primeros-pasos', 'Primeros pasos'],
+  ['/cuentas', 'Cuentas y tarjetas'],
+  ['/cheques', 'Cheques'],
+  ['/categorias', 'Categorías'],
+  ['/sueldos', 'Sueldos'],
+  FUNCIONES.porCobrar && ['/por-cobrar', 'Plata por cobrar'],
+  FUNCIONES.resumenAnual && ['/anual', 'Resumen anual'],
+  FUNCIONES.deducibles && ['/deducibles', 'Deducibles de Ganancias'],
+  FUNCIONES.monotributo && ['/monotributo', 'Control del monotributo'],
+].filter(Boolean)
+const ENLACES_AREAS = [['/area/casa', 'Casa'], ['/area/estudio', 'Estudio'], ['/area/camiones', 'Camiones']]
+
 export default function Ajustes() {
   const miembros = useStore((s) => s.miembros)
   const usuario = useStore((s) => s.usuario)
@@ -219,34 +264,38 @@ export default function Ajustes() {
     if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth' })
   }, [hash])
 
+  const fila = ([to, nombre]) => (
+    <li key={to}>
+      <Link to={to} className="flex items-center justify-between py-3.5 text-[16px]">
+        {nombre} <ChevronRight size={18} className="text-suave" />
+      </Link>
+    </li>
+  )
+
   return (
     <>
       <Encabezado titulo="Ajustes" conMes={false} />
       <div className="grid grid-cols-1 gap-4 px-4 py-4 md:grid-cols-2 md:gap-6 md:px-10 md:py-0">
         <div className="space-y-4 md:space-y-6">
-          <Tarjeta className="px-5 md:hidden">
+          <Tarjeta className="px-5">
             <ul className="divide-y divide-borde">
-              {[['/por-cobrar', 'Plata por cobrar'], ['/anual', 'Resumen anual'], ['/sueldos', 'Sueldos'], ['/deducibles', 'Deducibles de Ganancias'], ['/monotributo', 'Control del monotributo'], ['/area/casa', 'Casa'], ['/area/estudio', 'Estudio'], ['/area/camiones', 'Camiones']].map(([to, nombre]) => (
-                <li key={to}>
-                  <Link to={to} className="flex items-center justify-between py-3.5 text-[16px]">
-                    {nombre} <ChevronRight size={18} className="text-suave" />
-                  </Link>
-                </li>
-              ))}
+              {ENLACES.map(fila)}
+              <span className="contents md:hidden">{ENLACES_AREAS.map(fila)}</span>
             </ul>
           </Tarjeta>
-
-          <Seccion titulo="Carpeta para el contador">
-            <p className="mb-3 text-[15px] text-suave">
-              Un Excel del mes elegido con una hoja por área y un resumen, listo para mandarle.
-            </p>
-            <BotonCarpetaContador />
-          </Seccion>
-
+          {FUNCIONES.carpetaContador && (
+            <Seccion titulo="Carpeta para el contador">
+              <p className="mb-3 text-[15px] text-suave">
+                Un Excel del mes elegido con una hoja por área y un resumen, listo para mandarle.
+              </p>
+              <BotonCarpetaContador />
+            </Seccion>
+          )}
+          <Dolares />
           <MisCargas />
-          <Avisos />
         </div>
         <div className="space-y-4 md:space-y-6">
+          <Avisos />
           <Seccion titulo={hogar?.nombre ?? 'Hogar'}>
             <Rotulo className="mb-1">Ven y cargan los mismos datos</Rotulo>
             <ul className="divide-y divide-borde">
@@ -260,20 +309,18 @@ export default function Ajustes() {
             {demo ? (
               <div className="mt-4 rounded-xl bg-fondo px-4 py-3 text-[14px] text-suave">
                 Modo demostración: los datos son de ejemplo y quedan solo en este navegador.
-                <button
-                  type="button"
-                  className="mt-2 block font-semibold text-acento"
-                  onClick={() => { db.reiniciar(); location.reload() }}
-                >
+                <button type="button" className="mt-2 block font-semibold text-acento" onClick={() => { db.reiniciar(); location.assign('/') }}>
                   Volver a los datos de ejemplo
+                </button>
+                <button type="button" className="mt-2 block font-semibold text-acento" onClick={() => { db.reiniciar({ vacia: true }); location.assign('/') }}>
+                  Empezar de cero, como el primer día
                 </button>
               </div>
             ) : (
               <button type="button" className="boton-secundario mt-4" onClick={salir}><LogOut size={18} /> Cerrar sesión</button>
             )}
           </Seccion>
-
-          <Conceptos />
+          {FUNCIONES.deducibles && <Conceptos />}
         </div>
       </div>
     </>

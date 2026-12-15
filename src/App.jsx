@@ -15,6 +15,12 @@ import Ajustes from './pages/Ajustes.jsx'
 import Anual from './pages/Anual.jsx'
 import PorCobrar from './pages/PorCobrar.jsx'
 import Entrar from './pages/Entrar.jsx'
+import Cuentas from './pages/Cuentas.jsx'
+import Cuenta from './pages/Cuenta.jsx'
+import Cheques from './pages/Cheques.jsx'
+import Categorias from './pages/Categorias.jsx'
+import PrimerosPasos from './pages/PrimerosPasos.jsx'
+import { FUNCIONES } from './lib/funciones.js'
 import { db } from './lib/db/index.js'
 
 function Pantalla({ titulo, children }) {
@@ -74,11 +80,17 @@ export default function App() {
         <Route path="movimiento/:id" element={<NuevoMovimiento />} />
         <Route path="sueldos" element={<Sueldos />} />
         <Route path="vencimientos" element={<Vencimientos />} />
-        <Route path="deducibles" element={<Deducibles />} />
-        <Route path="monotributo" element={<Monotributo />} />
+        <Route path="cuentas" element={<Cuentas />} />
+        <Route path="cuenta/:id" element={<Cuenta />} />
+        <Route path="cheques" element={<Cheques />} />
+        <Route path="categorias" element={<Categorias />} />
+        <Route path="primeros-pasos" element={<PrimerosPasos />} />
         <Route path="ajustes" element={<Ajustes />} />
-        <Route path="anual" element={<Anual />} />
-        <Route path="por-cobrar" element={<PorCobrar />} />
+        {/* Lo que no pidieron queda apagado en src/lib/funciones.js */}
+        {FUNCIONES.deducibles && <Route path="deducibles" element={<Deducibles />} />}
+        {FUNCIONES.monotributo && <Route path="monotributo" element={<Monotributo />} />}
+        {FUNCIONES.resumenAnual && <Route path="anual" element={<Anual />} />}
+        {FUNCIONES.porCobrar && <Route path="por-cobrar" element={<PorCobrar />} />}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

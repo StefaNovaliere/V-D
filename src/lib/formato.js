@@ -10,21 +10,21 @@ export const MENOS = '−'
  * plata(-650000)            → '− $ 650.000'
  * plata(255000, {signo})    → '+ $ 255.000'
  */
-export function plata(valor, { signo = false } = {}) {
+export function plata(valor, { signo = false, moneda = 'ARS' } = {}) {
   const n = Math.round(Number(valor) || 0)
-  const texto = `$ ${miles(Math.abs(n))}`
+  const texto = `${moneda === 'USD' ? 'US$' : '$'} ${miles(Math.abs(n))}`
   if (n < 0) return `${MENOS} ${texto}`
   if (signo && n > 0) return `+ ${texto}`
   return texto
 }
 
 /** Con centavos, para cuando importan (el detalle de un movimiento). */
-export function plataExacta(valor) {
+export function plataExacta(valor, { moneda = 'ARS' } = {}) {
   const n = Number(valor) || 0
   const centavos = Math.round(Math.abs(n) * 100)
   const enteros = Math.floor(centavos / 100)
   const resto = centavos % 100
-  const texto = `$ ${miles(enteros)}${resto ? `,${String(resto).padStart(2, '0')}` : ''}`
+  const texto = `${moneda === 'USD' ? 'US$' : '$'} ${miles(enteros)}${resto ? `,${String(resto).padStart(2, '0')}` : ''}`
   return n < 0 ? `${MENOS} ${texto}` : texto
 }
 

@@ -32,7 +32,29 @@ npm run dev
 **Modo demostración**: si faltan las dos variables, la app arranca sin login
 y con los datos del boceto aprobado, guardados solo en el navegador. Sirve
 para probarla o mostrársela a la clienta. Ajustes → "Volver a los datos de
-ejemplo" la deja como al principio.
+ejemplo" la deja como al principio y "Empezar de cero" la muestra vacía,
+con la guía de primeros pasos.
+
+## Cómo se lleva la plata
+
+- **Cuentas**: efectivo y bancos con saldo (saldo inicial + lo que entra − lo
+  que sale + pases). "Corregir saldo" acomoda la cuenta sin inventar un gasto.
+- **Tarjetas**: cada compra se guarda como una fila por cuota, y cada cuota
+  cuenta como gasto **en el mes en que vence su resumen**, que es cuando sale
+  la plata. Pagar el resumen no es un gasto: es un pase del banco a la
+  tarjeta; se puede pagar todo, otro monto (lo que falta pasa al siguiente) o
+  cargar solo los intereses y cargos.
+- **Cheques**: propios y recibidos. El gasto o el ingreso cuenta en el mes de
+  la fecha de pago y recién toca el saldo del banco cuando se marca debitado
+  o cobrado.
+- **Reparto**: un gasto se puede dividir en porcentajes entre casa, estudio y
+  camiones; queda un movimiento por área.
+- **Dólares**: el movimiento guarda el monto en dólares y la cotización; los
+  totales del mes son siempre en pesos y las cuentas en dólares llevan su
+  saldo en dólares.
+- Las cuentas de todo esto están en `src/lib/cuentas.js` (con tests) y, para
+  Supabase, repetidas en `supabase/08_cuentas.sql`: tienen que dar lo mismo.
+- Lo que no pidieron los clientes está apagado en `src/lib/funciones.js`.
 
 ## Base de datos
 
@@ -60,8 +82,12 @@ se pueden volver a correr sin romper nada.
 7. `07_cron.sql`: las dos tareas diarias (cargar los gastos fijos automáticos
    y mandar los avisos). Antes hay que reemplazar los `CAMBIAR`.
 
-Para comprobar las políticas: `supabase/tests/rls_test.sql` y
-`supabase/tests/mejoras_test.sql` (este muestra `MEJORAS OK`). Arma dos
+8. `08_cuentas.sql`: cuentas de banco y efectivo, tarjetas, cuotas y
+   resúmenes, cheques, pases entre cuentas, reparto entre áreas y dólares.
+
+Para comprobar las políticas: `supabase/tests/rls_test.sql`,
+`supabase/tests/mejoras_test.sql` (muestra `MEJORAS OK`) y
+`supabase/tests/cuentas_test.sql` (muestra `CUENTAS OK`). Arma dos
 hogares de prueba, verifica que ninguno ve ni toca lo del otro y termina en
 `ROLLBACK`, así que no deja nada guardado. Si sale bien, muestra `RLS OK`.
 (`tests/stub_local.sql` es solo para probar en un Postgres fuera de Supabase.)
