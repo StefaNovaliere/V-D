@@ -131,6 +131,27 @@ Authorization: Bearer {LLAVE}
 7. Si un viaje o un gasto se edita o se borra, el próximo pedido ya lo refleja.
 8. `por_cobrar`, si ya se devuelve, puede seguir: hoy la app no lo usa.
 
+### Acordado con Mis Cargas
+
+Lo que quedó definido después de su respuesta (el detalle está en
+`RESPUESTA_APP_FAMILIAR.md`):
+
+- **Por viaje**: `viaje:<id>:flete` (con IVA incluido), `viaje:<id>:comision_chofer`,
+  `viaje:<id>:comision_transporte`, `gasto:<id>` por cada gasto del viaje y,
+  si el saldo guardado no coincide con el detalle, `viaje:<id>:ajuste` con el
+  concepto `Ajuste de saldo`.
+- **Gastos del camión** (los que no son de un viaje): `gasto_camion:<id>`, con
+  su fecha propia y `"afecta_saldo": false`. `saldo_dueno` sigue siendo el
+  resultado de los viajes.
+- **Conceptos de viaje**: `Flete`, `Comisión del chofer`,
+  `Comisión del transporte`, `Gasoil`, `Peaje`, `TelePase`, `Playa`, `Comida`,
+  `Gomería`, `Reparación`, `Varios`, `Ajuste de saldo`. Los de gastos del
+  camión son texto libre.
+- **Afuera**: `Kilos descontados`, adelantos y reintegros al chofer.
+- Llave `mc_` + 64 hexadecimales. Llave inválida: siempre 401.
+- Más de 24 meses por pedido: 400.
+- Un mes sin viajes solo viene si tiene gastos del camión.
+
 ## 4. Errores
 
 | HTTP | Cuándo | Qué hace la app familiar |
