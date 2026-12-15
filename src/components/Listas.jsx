@@ -5,10 +5,17 @@ import { agruparParaLista, textoDias } from '../lib/calculos.js'
 import { AREA } from '../lib/areas.js'
 import { abrevMes, diaMes, fechaLarga, partes } from '../lib/fechas.js'
 import { tituloMovimiento } from '../lib/textos.js'
+import { textoMedio } from '../lib/cuentas.js'
+import { plata } from '../lib/formato.js'
+import { FUNCIONES } from '../lib/funciones.js'
 import { EtiquetaArea, Monto, PuntoArea, Vacio } from './ui.jsx'
 
-function subtituloMovimiento(mov, miembros, personas) {
+function subtituloMovimiento(mov, miembros, personas, cuentas) {
   const partesTexto = [diaMes(mov.fecha)]
+  const medio = textoMedio(mov, cuentas)
+  if (medio) partesTexto.push(medio)
+  if (mov.moneda === 'USD') partesTexto.push(plata(mov.monto_original, { moneda: 'USD' }))
+  if (mov.grupo_id) partesTexto.push('repartido')
   const persona = personas.find((p) => p.id === mov.persona_id)
   if (persona) partesTexto.push(persona.nombre)
   if (mov.patente) partesTexto.push(mov.patente)
@@ -22,11 +29,12 @@ function subtituloMovimiento(mov, miembros, personas) {
  * Lista de movimientos. `compacta` es la del resumen (sin agrupar por día);
  * la otra agrupa por fecha, para la pantalla Movimientos.
  */
-export function ListaMovimientos({ movimientos, limite, porDia = false, vacio = 'Todavía no hay movimientos en este mes.' }) {
+export function ListaMovimientos({ movimientos, limite, porDia = false, vacio = 'Todavía no hay movimientos en este mes.', volver }) {
   const categorias = useStore((s) => s.categorias)
   const miembros = useStore((s) => s.miembros)
   const personas = useStore((s) => s.personas)
   const comprobantes = useStore((s) => s.comprobantes)
+  const cuentas = useStore((s) => s.cuentas)
   const filas = agruparParaLista(movimientos).slice(0, limite)
   if (!filas.length) return <Vacio>{vacio}</Vacio>
 
@@ -50,15 +58,16 @@ export function ListaMovimientos({ movimientos, limite, porDia = false, vacio = 
           : (
             <Link
               to={`/movimiento/${f.mov.id}`}
+              state={volver ? { volver } : undefined}
               className="flex items-center gap-3 py-3 hover:bg-fondo/60 md:-mx-2 md:px-2 md:rounded-lg"
             >
               <PuntoArea area={f.mov.area} className="md:hidden" />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5 text-[16px]">
                   <span className="truncate">{tituloMovimiento(f.mov, categorias)}</span>
-                  {comprobantes[f.mov.id] > 0 && <Paperclip size={14} className="shrink-0 text-suave" aria-label="Tiene comprobante" />}
+                  {FUNCIONES.comprobantes && comprobantes[f.mov.id] > 0 && <Paperclip size={14} className="shrink-0 text-suave" aria-label="Tiene comprobante" />}
                 </div>
-                <div className="truncate text-[14px] text-suave">{subtituloMovimiento(f.mov, miembros, personas)}</div>
+                <div className="truncate text-[14px] text-suave">{subtituloMovimiento(f.mov, miembros, personas, cuentas)}</div>
               </div>
               <span className="hidden md:block"><EtiquetaArea area={f.mov.area} /></span>
               <Monto valor={f.mov.monto} tipo={f.mov.tipo} className="w-32 text-right text-[16px]" />
@@ -104,7 +113,7 @@ export function ListaVencimientos({ vencimientos, onElegir, mostrarDias = 7 }) {
                 {v.automatico && <span className="ml-2 rounded-full bg-fondo px-2 py-0.5 text-[12px] text-suave">se carga solo</span>}
               </div>
               <div className="truncate text-[14px] text-suave">
-                {AREA[v.area].nombre} · <span className="num">{v.monto ? <Monto valor={v.monto} /> : 'sin monto'}</span>
+                {v.subtitulo ?? AREA[v.area].nombre} · <span className="num">{v.monto ? <Monto valor={v.monto} tipo={v.entra ? 'ingreso' : undefined} /> : 'sin monto'}</span>
                 {v.detalle && !v.patente ? ` · ${v.detalle}` : ''}
               </div>
             </div>

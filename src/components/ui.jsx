@@ -20,10 +20,10 @@ export function EtiquetaArea({ area }) {
  * Un monto. Con `tipo="gasto"` se muestra con signo menos; con `saldo` se
  * pinta de verde o rojo según dé positivo o negativo.
  */
-export function Monto({ valor, tipo, saldo = false, signo = false, className = '' }) {
+export function Monto({ valor, tipo, saldo = false, signo = false, moneda = 'ARS', className = '' }) {
   const n = Number(valor) || 0
-  let texto = plata(n, { signo })
-  if (tipo === 'gasto' && n > 0) texto = `${MENOS} ${plata(n)}`
+  let texto = plata(n, { signo, moneda })
+  if (tipo === 'gasto' && n > 0) texto = `${MENOS} ${plata(n, { moneda })}`
   let color = ''
   if (saldo) color = n < 0 ? 'text-negativo' : 'text-positivo'
   else if (tipo === 'ingreso') color = 'text-positivo'

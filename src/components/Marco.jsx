@@ -1,5 +1,6 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
-import { AlignLeft, CalendarDays, ChartNoAxesColumn, Settings } from 'lucide-react'
+import { AlignLeft, CalendarDays, ChartNoAxesColumn, Settings, Wallet } from 'lucide-react'
+import { FUNCIONES } from '../lib/funciones.js'
 import { useStore } from '../store/useStore.js'
 import { AREA } from '../lib/areas.js'
 import { PuntoArea } from './ui.jsx'
@@ -12,6 +13,7 @@ const enlaceLateral = ({ isActive }) =>
 function BarraLateral() {
   const miembros = useStore((s) => s.miembros)
   const demo = useStore((s) => s.demo)
+  const { pathname } = useLocation()
   return (
     <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r border-borde bg-white px-4 py-6 md:flex">
       <div className="mb-7 flex items-center gap-3 px-2">
@@ -28,12 +30,14 @@ function BarraLateral() {
         ))}
         <div className="my-3 border-t border-borde" />
         <NavLink to="/movimientos" className={enlaceLateral}>Movimientos</NavLink>
-        <NavLink to="/anual" className={enlaceLateral}>Resumen anual</NavLink>
-        <NavLink to="/por-cobrar" className={enlaceLateral}>Por cobrar</NavLink>
-        <NavLink to="/sueldos" className={enlaceLateral}>Sueldos</NavLink>
+        <NavLink to="/cuentas" className={(p) => enlaceLateral({ isActive: p.isActive || pathname.startsWith('/cuenta/') })}>Cuentas y tarjetas</NavLink>
+        <NavLink to="/cheques" className={enlaceLateral}>Cheques</NavLink>
         <NavLink to="/vencimientos" className={enlaceLateral}>Vencimientos</NavLink>
-        <NavLink to="/deducibles" className={enlaceLateral}>Deducibles</NavLink>
-        <NavLink to="/monotributo" className={enlaceLateral}>Monotributo</NavLink>
+        <NavLink to="/sueldos" className={enlaceLateral}>Sueldos</NavLink>
+        {FUNCIONES.resumenAnual && <NavLink to="/anual" className={enlaceLateral}>Resumen anual</NavLink>}
+        {FUNCIONES.porCobrar && <NavLink to="/por-cobrar" className={enlaceLateral}>Por cobrar</NavLink>}
+        {FUNCIONES.deducibles && <NavLink to="/deducibles" className={enlaceLateral}>Deducibles</NavLink>}
+        {FUNCIONES.monotributo && <NavLink to="/monotributo" className={enlaceLateral}>Monotributo</NavLink>}
         <NavLink to="/ajustes" className={enlaceLateral}>Ajustes</NavLink>
       </nav>
       <div className="border-t border-borde px-2 pt-4 text-[14px] leading-relaxed text-suave">
@@ -57,10 +61,13 @@ function BarraInferior() {
         <ChartNoAxesColumn size={22} strokeWidth={1.8} /> Resumen
       </NavLink>
       <NavLink to="/movimientos" className={enlaceInferior}>
-        <AlignLeft size={22} strokeWidth={1.8} /> Movimientos
+        <AlignLeft size={22} strokeWidth={1.8} /> Movim.
+      </NavLink>
+      <NavLink to="/cuentas" className={enlaceInferior}>
+        <Wallet size={22} strokeWidth={1.8} /> Cuentas
       </NavLink>
       <NavLink to="/vencimientos" className={enlaceInferior}>
-        <CalendarDays size={22} strokeWidth={1.8} /> Vencimientos
+        <CalendarDays size={22} strokeWidth={1.8} /> Vence
       </NavLink>
       <NavLink to="/ajustes" className={enlaceInferior}>
         <Settings size={22} strokeWidth={1.8} /> Ajustes

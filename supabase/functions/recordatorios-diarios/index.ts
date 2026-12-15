@@ -4,7 +4,8 @@
 //   1. carga los gastos fijos automáticos que vencieron (por si el cron de
 //      las 6 no corrió);
 //   2. manda un aviso al celular por lo que vence hoy o dentro de los días de
-//      anticipación elegidos, y por lo que se cargó solo desde ayer.
+//      anticipación elegidos (gastos fijos, resúmenes de tarjeta y cheques),
+//      y por lo que se cargó solo desde ayer.
 //
 // No usa la sesión de nadie: la protege un secreto compartido con el cron.
 // Deploy:
@@ -86,6 +87,55 @@ Deno.serve(async (req) => {
         tag: `vence-${v.concepto}-${v.proximo_vencimiento}`,
       });
     }
+    // Resúmenes de tarjeta que vencen en esos días. El resumen se nombra por
+    // el mes en que vence; se avisa lo que falta pagar de ese resumen.
+    const { data: tarjetas } = await admin
+      .from("cuentas").select("id, nombre, dia_vencimiento")
+      .eq("household_id", hogar).eq("tipo", "tarjeta").eq("activa", true).not("dia_vencimiento", "is", null);
+    for (const t of tarjetas ?? []) {
+      for (const mes of new Set([hoy.slice(0, 7), limite.slice(0, 7)])) {
+        const [a, m] = mes.split("-").map(Number);
+        const dia = Math.min(t.dia_vencimiento, new Date(Date.UTC(a, m, 0)).getUTCDate());
+        const vence = `${mes}-${String(dia).padStart(2, "0")}`;
+        if (vence < hoy || vence > limite) continue;
+        const [{ data: consumos }, { data: pagos }] = await Promise.all([
+          admin.from("movimientos").select("tipo, monto").eq("cuenta_id", t.id).eq("resumen", mes),
+          admin.from("transferencias").select("monto_destino").eq("destino_id", t.id).eq("resumen", mes),
+        ]);
+        const total = (consumos ?? []).reduce((x, c) => x + (c.tipo === "gasto" ? 1 : -1) * Number(c.monto), 0);
+        const falta = total - (pagos ?? []).reduce((x, c) => x + Number(c.monto_destino), 0);
+        if (falta < 1) continue;
+        avisos.push({
+          title: `Vence ${vence === hoy ? "hoy" : `el ${diaMes(vence)}`}: resumen ${t.nombre}`,
+          body: `${plata(falta)}. Tocá para anotar el pago.`,
+          url: `/cuenta/${t.id}`,
+          tag: `resumen-${t.id}-${mes}`,
+        });
+      }
+    }
+
+    // Cheques: los propios que se debitan y los recibidos que ya se pueden cobrar.
+    const { data: cheques } = await admin
+      .from("cheques").select("id, tipo, monto, fecha_pago, contraparte, numero")
+      .eq("household_id", hogar).eq("estado", "pendiente")
+      .gte("fecha_pago", hoy).lte("fecha_pago", limite).order("fecha_pago");
+    for (const q of cheques ?? []) {
+      const cuando = q.fecha_pago === hoy ? "hoy" : `el ${diaMes(q.fecha_pago)}`;
+      avisos.push(q.tipo === "emitido"
+        ? {
+          title: `Se debita ${cuando}: cheque${q.contraparte ? ` a ${q.contraparte}` : q.numero ? ` ${q.numero}` : ""}`,
+          body: `${plata(Number(q.monto))}. Revisá que haya saldo en la cuenta.`,
+          url: "/cheques",
+          tag: `cheque-${q.id}`,
+        }
+        : {
+          title: `Ya se puede cobrar ${cuando}: cheque${q.contraparte ? ` de ${q.contraparte}` : ""}`,
+          body: `${plata(Number(q.monto))}. Cuando lo depositen, márquenlo en Cheques.`,
+          url: "/cheques",
+          tag: `cheque-${q.id}`,
+        });
+    }
+
     if (solos?.length) {
       avisos.push({
         title: solos.length === 1 ? `Se cargó solo: ${solos[0].nota}` : `Se cargaron solos ${solos.length} gastos fijos`,

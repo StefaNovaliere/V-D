@@ -5,7 +5,8 @@
 //
 // Las categorías y conceptos repiten los de supabase/03_datos_iniciales.sql.
 
-import { armarFecha, hoy, mesActual, partes, sumarMeses, ultimoDia } from '../fechas.js'
+import { armarFecha, hoy, mesActual, partes, sumarMeses, sumarMesesAFecha, ultimoDia } from '../fechas.js'
+import { planDeCuotas, resumenDe } from '../cuentas.js'
 
 export const HOGAR = 'demo-hogar'
 export const LAURA = 'demo-laura'
@@ -32,6 +33,16 @@ const CATEGORIAS = [
   ['casa', 'gasto', 'Servicios', 'servicios', 6],
   ['casa', 'gasto', 'Prepaga', 'prepaga', 7, false, 0],
   ['casa', 'gasto', 'Alquiler', 'alquiler', 8, false, 2],
+  ['casa', 'gasto', 'Luz', 'luz', 9],
+  ['casa', 'gasto', 'Agua y gas', 'agua_gas', 10],
+  ['casa', 'gasto', 'Internet y cable', 'internet', 11],
+  ['casa', 'gasto', 'Combustible', 'combustible', 12],
+  ['casa', 'gasto', 'Obra social', 'obra_social', 13],
+  ['casa', 'gasto', 'Seguros', 'seguro', 14],
+  ['casa', 'gasto', 'Ropa', 'ropa', 15],
+  ['casa', 'gasto', 'Salidas y viajes', 'salidas', 16],
+  ['casa', 'gasto', 'Gastos hormiga', 'hormiga', 17],
+  ['casa', 'gasto', 'Intereses y cargos de tarjeta', 'cargos_tarjeta', 90],
   ['casa', 'gasto', 'Otros', 'otros', 99],
   ['estudio', 'ingreso', 'Honorarios', 'honorarios', 1, true],
   ['estudio', 'ingreso', 'Otros ingresos', 'otros', 2],
@@ -40,7 +51,13 @@ const CATEGORIAS = [
   ['estudio', 'gasto', 'Alquiler oficina', 'alquiler', 3],
   ['estudio', 'gasto', 'Servicios', 'servicios', 4],
   ['estudio', 'gasto', 'Matrícula', 'matricula', 5],
-  ['estudio', 'gasto', 'Insumos', 'insumos', 6],
+  ['estudio', 'gasto', 'Papelería e insumos', 'insumos', 6],
+  ['estudio', 'gasto', 'Limpieza', 'limpieza', 8],
+  ['estudio', 'gasto', 'Luz', 'luz', 9],
+  ['estudio', 'gasto', 'Internet', 'internet', 10],
+  ['estudio', 'gasto', 'Combustible y viajes', 'combustible', 11],
+  ['estudio', 'gasto', 'Seguros', 'seguro', 12],
+  ['estudio', 'gasto', 'Intereses y cargos de tarjeta', 'cargos_tarjeta', 90],
   ['estudio', 'gasto', 'Monotributo', 'monotributo', 7],
   ['estudio', 'gasto', 'Otros', 'otros', 99],
   ['camiones', 'ingreso', 'Ingreso limpio (Mis Cargas)', 'mis_cargas', 1],
@@ -50,6 +67,9 @@ const CATEGORIAS = [
   ['camiones', 'gasto', 'Ingresos Brutos', 'iibb', 2],
   ['camiones', 'gasto', 'Contador', 'contador', 3],
   ['camiones', 'gasto', 'Técnica (RTO)', 'rto', 4],
+  ['camiones', 'gasto', 'Combustible', 'combustible', 5],
+  ['camiones', 'gasto', 'Repuestos y taller', 'repuestos', 6],
+  ['camiones', 'gasto', 'Intereses y cargos de tarjeta', 'cargos_tarjeta', 91],
   ['camiones', 'gasto', 'Otros', 'otros', 99],
 ]
 
@@ -100,7 +120,14 @@ export function crearSemilla() {
     por_cobrar: [],
     comprobantes: [],
     push_suscripciones: [],
+    cuentas: [],
+    cheques: [],
+    transferencias: [],
     configuracion: [{
+      usa_dolares: true,
+      cotizacion_usd: 1500,
+      pasos_omitidos: [],
+      guia_cerrada: false,
       household_id: HOGAR,
       monotributo_activo: true,
       monotributo_categoria: 'H',
@@ -150,7 +177,8 @@ export function crearSemilla() {
   // Gastos fijos con vencimiento
   const gf = (o) => ({
     id: nuevoId(), household_id: HOGAR, tipo: 'gasto', detalle: null, patente: null, persona_id: null,
-    frecuencia: 'mensual', es_impositivo: false, activo: true, automatico: false, ...o,
+    frecuencia: 'mensual', es_impositivo: false, activo: true, automatico: false,
+    cuenta_id: null, reparto: null, ...o,
   })
   const fijoSecretaria = gf({
     area: 'estudio', categoria_id: cat('estudio', 'gasto', 'sueldo').id, concepto: 'Sueldo secretaria',
@@ -193,6 +221,8 @@ export function crearSemilla() {
   const m = (o) => movs.push({
     id: nuevoId(), household_id: HOGAR, nota: null, origen: 'manual', creado_por: LAURA,
     persona_id: null, gasto_fijo_id: null, patente: null, concepto_deducible_id: null, ref_externa: null,
+    cuenta_id: null, moneda: 'ARS', monto_original: null, cotizacion: null, fecha_compra: null,
+    resumen: null, compra_id: null, cuota_numero: null, cuotas_total: null, grupo_id: null, cheque_id: null,
     created_at: ahora, updated_at: ahora, ...o,
     // Los pagos de gastos fijos registran qué vencimiento cubren.
     periodo: o.periodo ?? (o.gasto_fijo_id ? o.fecha : null),
@@ -226,7 +256,76 @@ export function crearSemilla() {
     concepto_deducible_id: conceptos[1].id })
   m({ categoria: cat('casa', 'gasto', 'colegio'), monto: 380000, fecha: f(mes, 10), concepto_deducible_id: conceptos[5].id })
   m({ categoria: cat('casa', 'gasto', 'servicios'), monto: 210000, fecha: f(mes, 12), nota: 'Luz, gas y agua' })
-  m({ categoria: cat('casa', 'gasto', 'otros'), monto: 390000, fecha: f(mes, 16), nota: 'Arreglo del auto', creado_por: MARTIN })
+
+  // ---- Cuentas, tarjeta, cheques y dólares ----
+  // Todo arranca hace un mes y medio, así los saldos ya tienen movimiento.
+  const inicio = `${anterior}-01`
+  const cta = (o) => ({
+    id: nuevoId(), household_id: HOGAR, banco: null, clase: null, moneda: 'ARS', saldo_inicial: 0,
+    fecha_inicial: inicio, descubierto: null, limite: null, dia_cierre: null, dia_vencimiento: null,
+    cuenta_pago_id: null, activa: true, created_at: ahora, ...o,
+  })
+  const galicia = cta({ tipo: 'banco', nombre: 'Galicia', banco: 'Banco Galicia', clase: 'cuenta_corriente', saldo_inicial: 2400000, descubierto: 500000, orden: 1 })
+  const nacion = cta({ tipo: 'banco', nombre: 'Nación', banco: 'Banco Nación', clase: 'caja_ahorro', saldo_inicial: 850000, orden: 2 })
+  const efectivo = cta({ tipo: 'efectivo', nombre: 'Efectivo', saldo_inicial: 2100000, orden: 0 })
+  const dolares = cta({ tipo: 'efectivo', nombre: 'Dólares', moneda: 'USD', saldo_inicial: 3200, orden: 3 })
+  const visa = cta({ tipo: 'tarjeta', nombre: 'Visa Galicia', banco: 'Banco Galicia', limite: 4500000, dia_cierre: 25, dia_vencimiento: 8, cuenta_pago_id: galicia.id, orden: 4 })
+  tablas.cuentas = [efectivo, galicia, nacion, dolares, visa]
+
+  // El arreglo del auto fue con la tarjeta, en 3 cuotas: la primera cae en
+  // el resumen de este mes y las otras dos en los que vienen.
+  const compraAuto = nuevoId()
+  for (const c of planDeCuotas({ monto: 1170000, cuotas: 3, primerResumen: mes, tarjeta: visa })) {
+    m({ categoria: cat('casa', 'gasto', 'otros'), monto: c.monto, fecha: c.fecha, fecha_compra: f(anterior, 20),
+      nota: 'Arreglo del auto', creado_por: MARTIN, cuenta_id: visa.id, resumen: c.resumen,
+      compra_id: compraAuto, cuota_numero: c.numero, cuotas_total: c.total })
+  }
+  // Una compra en un pago que entra en el resumen que viene.
+  const hoyIso = hoy()
+  m({ categoria: cat('casa', 'gasto', 'ropa'), monto: 145000, fecha: armarFecha(...resumenDe(hoyIso, visa).split('-').map(Number), 8),
+    fecha_compra: hoyIso, nota: 'Zapatillas', cuenta_id: visa.id, resumen: resumenDe(hoyIso, visa) })
+
+  // Cheques: uno entregado que se debita el mes que viene y uno recibido en cartera.
+  const cheque = (o) => ({
+    id: nuevoId(), household_id: HOGAR, cuenta_id: null, banco: null, numero: null, fecha_emision: hoyIso,
+    contraparte: null, estado: 'pendiente', fecha_estado: null, nota: null, creado_por: LAURA, created_at: ahora, ...o,
+  })
+  const chRepuestos = cheque({ tipo: 'emitido', cuenta_id: galicia.id, numero: '00412', monto: 280000,
+    fecha_pago: `${siguiente}-12`, contraparte: 'Repuestos Ruta 9', creado_por: MARTIN })
+  const chHonorarios = cheque({ tipo: 'recibido', banco: 'Banco Macro', numero: '88107', monto: 600000,
+    fecha_pago: `${siguiente}-05`, contraparte: 'Sucesión Ramírez' })
+  tablas.cheques = [chRepuestos, chHonorarios]
+  m({ categoria: cat('camiones', 'gasto', 'repuestos'), monto: 280000, fecha: chRepuestos.fecha_pago, fecha_compra: hoyIso,
+    nota: 'Cubiertas', patente: 'AC 930 LM', creado_por: MARTIN, cuenta_id: galicia.id, cheque_id: chRepuestos.id })
+  m({ categoria: hon, monto: 600000, fecha: chHonorarios.fecha_pago, fecha_compra: hoyIso,
+    nota: 'Sucesión Ramírez (saldo)', cheque_id: chHonorarios.id })
+
+  // Pases entre cuentas: una extracción y el pago del resumen de la tarjeta.
+  const pase = (o) => ({
+    id: nuevoId(), household_id: HOGAR, tipo: 'transferencia', resumen: null, nota: null,
+    creado_por: LAURA, created_at: ahora, ...o,
+  })
+  tablas.transferencias = [
+    pase({ fecha: f(mes, 3), origen_id: galicia.id, destino_id: efectivo.id, monto: 300000, monto_destino: 300000, nota: 'Extracción' }),
+  ]
+  if (diaHoy >= 8) {
+    tablas.transferencias.push(pase({
+      tipo: 'pago_tarjeta', fecha: `${mes}-08`, origen_id: galicia.id, destino_id: visa.id,
+      monto: 390000, monto_destino: 390000, resumen: mes,
+    }))
+  }
+
+  // Internet se reparte mitad y mitad entre la casa y el estudio, y se paga
+  // solo por débito automático.
+  tablas.gastos_fijos.push(gf({
+    area: 'casa', categoria_id: cat('casa', 'gasto', 'internet').id, concepto: 'Internet (Starlink)',
+    monto: 65000, proximo_vencimiento: sumarMesesAFecha(f(mes, 10), diaHoy >= 10 ? 1 : 0), automatico: true,
+    cuenta_id: galicia.id,
+    reparto: [
+      { area: 'casa', categoria_id: cat('casa', 'gasto', 'internet').id, pct: 50 },
+      { area: 'estudio', categoria_id: cat('estudio', 'gasto', 'internet').id, pct: 50 },
+    ],
+  }))
 
   // Mes anterior: les quedó $ 1.410.000
   m({ categoria: hon, monto: 1600000, fecha: f(anterior, 9), nota: 'Sucesión Ramírez (anticipo)' })
@@ -275,6 +374,17 @@ export function crearSemilla() {
         ref_externa: `mis_cargas:${mm}:${p.patente.replace(/\s/g, '')}`,
       })
     })
+  }
+
+  // Con qué se pagó lo demás: los honorarios y lo de Mis Cargas entran al
+  // Galicia, el súper sale en efectivo y el resto por el banco.
+  for (const mov of movs) {
+    if (mov.cuenta_id || mov.cheque_id) continue
+    const c = tablas.categorias.find((x) => x.id === mov.categoria_id)
+    if (c.clave === 'supermercado') mov.cuenta_id = efectivo.id
+    else if (c.clave === 'sueldo' && mov.area === 'casa') mov.cuenta_id = efectivo.id
+    else if (mov.area === 'camiones') mov.cuenta_id = nacion.id
+    else mov.cuenta_id = galicia.id
   }
 
   tablas.movimientos = movs

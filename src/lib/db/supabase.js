@@ -21,6 +21,17 @@ function traducirError(error) {
   if (/Email not confirmed/i.test(msg)) {
     return new Error('Falta confirmar el email de esta cuenta.')
   }
+  if (/cuentas_household_id_nombre_key/i.test(msg)) {
+    return new Error('Ya hay una cuenta o tarjeta con ese nombre.')
+  }
+  if (/categorias_household_id_area_tipo_nombre_key/i.test(msg)) {
+    return new Error('Ya hay una categoría con ese nombre en esa área.')
+  }
+  if (/update or delete on table .* violates foreign key constraint/i.test(msg)) {
+    const e = new Error('No se puede borrar porque está en uso.')
+    e.enUso = true
+    return e
+  }
   if (/movimientos_un_pago_por_periodo/i.test(msg)) {
     return new Error('Ese vencimiento ya figura pagado. Fijate en los movimientos del mes.')
   }
@@ -93,6 +104,29 @@ export function crearSupabase(url, clave) {
       const { data, error } = await cliente.from(tabla).insert(fila).select().single()
       if (error) throw traducirError(error)
       return data
+    },
+
+    /** Varias filas en una sola operación: entran todas o ninguna. */
+    async insertarVarios(tabla, filas) {
+      if (!filas.length) return []
+      const { data, error } = await cliente.from(tabla).insert(filas).select()
+      if (error) throw traducirError(error)
+      return data
+    },
+
+    async actualizarDonde(tabla, eq, cambios) {
+      let q = cliente.from(tabla).update(cambios)
+      for (const [k, v] of Object.entries(eq)) q = q.eq(k, v)
+      const { data, error } = await q.select()
+      if (error) throw traducirError(error)
+      return data
+    },
+
+    async borrarDonde(tabla, eq) {
+      let q = cliente.from(tabla).delete()
+      for (const [k, v] of Object.entries(eq)) q = q.eq(k, v)
+      const { error } = await q
+      if (error) throw traducirError(error)
     },
 
     async actualizar(tabla, id, cambios, campoId = 'id') {
