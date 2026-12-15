@@ -8,7 +8,7 @@
     -webkit-tap-highlight-color: transparent;
   }
   body {
-    @apply bg-papel text-tinta font-sans text-base antialiased;
+    @apply bg-pagina text-tinta font-sans text-base antialiased;
   }
   /* Los montos: la misma letra, con cifras del mismo ancho para que las
      columnas queden alineadas. Nunca se parten en dos renglones. */
@@ -26,11 +26,9 @@
 
 @layer components {
   /* Una sección: título, filete y filas. Sin caja. */
-  /* Lo que antes era una caja ahora es un bloque con un filete arriba. */
-  .tarjeta {
-    @apply border-t border-control;
-    padding-left: 0 !important;
-    padding-right: 0 !important;
+  /* Un panel: el bloque donde vive cada grupo de datos. */
+  .panel, .tarjeta {
+    @apply rounded-lg border border-control bg-papel;
   }
   .rotulo {
     @apply text-chico text-suave;

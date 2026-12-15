@@ -38,15 +38,15 @@ export function Tarjeta({ children, className = '', ...resto }) {
   )
 }
 
-/** Una sección de la pantalla: título, filete y lo que va debajo. Sin caja. */
+/** Una sección de la pantalla: un panel con el título en una banda arriba. */
 export function Seccion({ titulo, accion, children, className = '' }) {
   return (
-    <section className={className}>
-      <div className="flex min-h-[2.25rem] items-center justify-between gap-3 border-b border-control">
+    <section className={`panel overflow-hidden ${className}`}>
+      <div className="flex min-h-[2.75rem] items-center justify-between gap-3 border-b border-borde bg-banda px-4">
         <h2 className="font-semibold">{titulo}</h2>
         {accion}
       </div>
-      {children}
+      <div className="px-4 py-1">{children}</div>
     </section>
   )
 }

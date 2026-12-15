@@ -73,8 +73,8 @@ export default function Vencimientos() {
   return (
     <>
       <Encabezado titulo="Vencimientos" conMes={false} acciones={nuevo} accionesCelular={<button type="button" className="boton-fantasma px-2" onClick={() => setEditando({})}>Nuevo</button>} />
-      <div className="space-y-6 px-4 py-4 md:max-w-3xl md:px-10 md:py-0">
-        <div className="max-w-sm divide-y divide-borde">
+      <div className="space-y-4 px-3 py-3 md:max-w-3xl md:px-10 md:py-0">
+        <div className="panel divide-y divide-borde px-4 py-1">
           <Renglon nombre="A pagar en 30 días" fuerte><Monto valor={totalProximos30} /></Renglon>
           {totalACobrar > 0 && <Renglon nombre="A cobrar"><Monto valor={totalACobrar} tipo="ingreso" /></Renglon>}
         </div>

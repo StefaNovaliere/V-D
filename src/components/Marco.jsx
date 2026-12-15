@@ -109,7 +109,8 @@ export default function Marco() {
     <div className="min-h-screen">
       <BarraLateral />
       <main className={`md:pl-60 ${pantallaCompleta ? '' : 'pb-barra'} md:pb-10`}>
-        <Outlet />
+        {/* En pantallas anchas el contenido no se estira: un renglón largo separa el dato de su monto. */}
+        <div className="max-w-[1180px]"><Outlet /></div>
       </main>
       {!pantallaCompleta && <BarraInferior />}
       <Aviso />

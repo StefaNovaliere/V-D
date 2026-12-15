@@ -145,8 +145,8 @@ export default function Cuenta() {
   return (
     <>
       <Encabezado titulo={cuenta.nombre} volver="/cuentas" conMes={false} nuevoHref={`/nuevo?cuenta=${cuenta.id}`} />
-      <div className="space-y-6 px-4 py-4 md:max-w-4xl md:px-10 md:py-0">
-        <section className="space-y-3">
+      <div className="space-y-4 px-3 py-3 md:max-w-4xl md:px-10 md:py-0">
+        <section className="panel space-y-3 p-4">
           <p className="text-chico text-suave">{detalleCuenta(cuenta)}</p>
           {tarjeta ? (
             <div className="max-w-md divide-y divide-borde border-y border-borde">

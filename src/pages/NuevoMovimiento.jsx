@@ -380,7 +380,7 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
           <span />
         </header>
 
-        <div className="space-y-6 px-4 py-4 md:px-0">
+        <div className="space-y-6 px-4 py-4 md:panel md:p-6">
           {editando && (existente.compra_id || existente.grupo_id) && (
             <p className="border-l border-control pl-3 text-chico text-suave">
               {existente.compra_id && `Es la cuota ${existente.cuota_numero} de ${existente.cuotas_total} de una compra. `}
