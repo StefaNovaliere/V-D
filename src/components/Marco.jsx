@@ -1,13 +1,13 @@
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
-import { AlignLeft, CalendarDays, ChartNoAxesColumn, Settings, Wallet } from 'lucide-react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { AlignLeft, CalendarDays, ChartNoAxesColumn, Plus, Wallet } from 'lucide-react'
 import { FUNCIONES } from '../lib/funciones.js'
 import { useStore } from '../store/useStore.js'
 import { AREA } from '../lib/areas.js'
 import { PuntoArea } from './ui.jsx'
 
 const enlaceLateral = ({ isActive }) =>
-  `flex items-center gap-3 rounded-xl px-3 py-2.5 text-[16px] transition-colors ${
-    isActive ? 'bg-tinta font-semibold text-white' : 'text-tinta/85 hover:bg-relleno/60'
+  `flex items-center rounded-lg px-3 py-2 text-base ${
+    isActive ? 'bg-acento-claro font-semibold text-tinta' : 'text-tinta hover:bg-borde/60'
   }`
 
 function BarraLateral() {
@@ -15,10 +15,9 @@ function BarraLateral() {
   const demo = useStore((s) => s.demo)
   const { pathname } = useLocation()
   return (
-    <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r border-tinta/70 bg-white px-4 py-6 md:flex">
+    <aside className="fixed inset-y-0 left-0 hidden w-60 flex-col border-r border-control bg-banda px-3 py-5 md:flex">
       <div className="mb-7 flex items-center gap-3 px-2">
-        <img src="/icons/icon-192.png" alt="" className="h-9 w-9 rounded-lg" />
-        <span className="font-titulo text-[18px] font-semibold leading-tight">Cuentas de la familia</span>
+        <span className="font-semibold">Cuentas de la familia</span>
       </div>
       <nav className="flex flex-1 flex-col gap-0.5" aria-label="Secciones">
         <NavLink to="/" end className={enlaceLateral}>Resumen</NavLink>
@@ -40,7 +39,7 @@ function BarraLateral() {
         {FUNCIONES.monotributo && <NavLink to="/monotributo" className={enlaceLateral}>Monotributo</NavLink>}
         <NavLink to="/ajustes" className={enlaceLateral}>Ajustes</NavLink>
       </nav>
-      <div className="border-t border-borde px-2 pt-4 text-[14px] leading-relaxed text-suave">
+      <div className="border-t border-borde px-2 pt-4 text-chico leading-relaxed text-suave">
         Cuenta familiar · {miembros.length} {miembros.length === 1 ? 'usuario' : 'usuarios'}
         {demo && <div>Datos de ejemplo</div>}
       </div>
@@ -49,28 +48,37 @@ function BarraLateral() {
 }
 
 const enlaceInferior = ({ isActive }) =>
-  `flex flex-1 flex-col items-center gap-1 pt-2.5 pb-2 text-[13px] ${isActive ? 'font-semibold text-tinta' : 'text-suave'}`
+  `flex min-w-0 flex-col items-center gap-1 pt-2.5 pb-2 text-[12px] leading-4 ${isActive ? 'font-semibold text-acento' : 'text-suave'}`
 
+/**
+ * En el celular: cuatro secciones y, en el medio, el botón de cargar, que es
+ * lo que más se usa y tiene que estar siempre en el mismo lugar.
+ */
 function BarraInferior() {
+  const { pathname } = useLocation()
+  // Si están mirando un área o una cuenta, la carga arranca con eso elegido.
+  const area = pathname.match(/^\/area\/(casa|estudio|camiones)/)?.[1]
+  const cuenta = pathname.match(/^\/cuenta\/([^/]+)/)?.[1]
+  const destino = area ? `/nuevo?area=${area}` : cuenta ? `/nuevo?cuenta=${cuenta}` : '/nuevo'
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-40 flex border-t-2 border-tinta bg-white safe-bottom md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-[1fr_1fr_auto_1fr_1fr] items-start border-t border-borde bg-papel safe-bottom md:hidden"
       aria-label="Secciones"
     >
-      <NavLink to="/" end className={enlaceInferior}>
-        <ChartNoAxesColumn size={22} strokeWidth={1.8} /> Resumen
+      <NavLink to="/" end className={(p) => enlaceInferior({ isActive: p.isActive || pathname.startsWith('/area/') })}>
+        <ChartNoAxesColumn size={20} strokeWidth={1.8} /> Inicio
       </NavLink>
       <NavLink to="/movimientos" className={enlaceInferior}>
-        <AlignLeft size={22} strokeWidth={1.8} /> Movim.
+        <AlignLeft size={20} strokeWidth={1.8} /> <span className="min-[360px]:hidden">Movim.</span><span className="hidden min-[360px]:inline">Movimientos</span>
       </NavLink>
-      <NavLink to="/cuentas" className={enlaceInferior}>
-        <Wallet size={22} strokeWidth={1.8} /> Cuentas
+      <Link to={destino} className="mx-1 mt-1.5 flex h-12 w-12 items-center justify-center rounded-lg bg-acento text-white" aria-label="Cargar un gasto o un ingreso">
+        <Plus size={28} />
+      </Link>
+      <NavLink to="/cuentas" className={(p) => enlaceInferior({ isActive: p.isActive || pathname.startsWith('/cuenta/') || pathname === '/cheques' })}>
+        <Wallet size={20} strokeWidth={1.8} /> Cuentas
       </NavLink>
       <NavLink to="/vencimientos" className={enlaceInferior}>
-        <CalendarDays size={22} strokeWidth={1.8} /> Vence
-      </NavLink>
-      <NavLink to="/ajustes" className={enlaceInferior}>
-        <Settings size={22} strokeWidth={1.8} /> Ajustes
+        <CalendarDays size={20} strokeWidth={1.8} /> <span className="min-[360px]:hidden">Vence</span><span className="hidden min-[360px]:inline">Vencimientos</span>
       </NavLink>
     </nav>
   )
@@ -83,7 +91,7 @@ function Aviso() {
     <div className="pointer-events-none fixed inset-x-0 bottom-24 z-[60] flex justify-center px-4 md:bottom-8">
       <div
         role="status"
-        className={`rounded-xl px-4 py-3 text-[15px] font-medium text-white ${
+        className={`rounded-xl px-4 py-3 text-base font-normal text-white ${
           aviso.tipo === 'error' ? 'bg-negativo' : 'bg-tinta'
         }`}
       >

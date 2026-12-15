@@ -17,11 +17,11 @@ function Etiqueta({ cheque }) {
   const texto = ESTADOS_CHEQUE[cheque.tipo][cheque.estado]
   if (cheque.estado !== 'pendiente') {
     const mal = cheque.estado === 'rechazado' || cheque.estado === 'anulado'
-    return <span className={`whitespace-nowrap rounded-lg px-2.5 py-0.5 text-[13px] font-semibold ${mal ? 'bg-red-50 text-negativo' : 'bg-fondo text-suave'}`}>{texto}</span>
+    return <span className={`text-chico ${mal ? 'text-negativo' : 'text-suave'}`}>{texto}</span>
   }
   const dias = diasEntre(hoy(), cheque.fecha_pago)
-  const clase = dias < 0 ? 'bg-red-50 text-negativo' : dias <= 7 ? 'bg-camiones-claro text-camiones' : 'bg-fondo text-suave'
-  return <span className={`whitespace-nowrap rounded-lg px-2.5 py-0.5 text-[13px] font-semibold ${clase}`}>{textoDias(dias)}</span>
+  const clase = dias < 0 ? 'text-negativo' : dias <= 7 ? 'text-aviso' : 'text-suave'
+  return <span className={`text-chico ${clase}`}>{textoDias(dias)}</span>
 }
 
 function FilaCheque({ cheque, cuentas, onElegir }) {
@@ -34,11 +34,11 @@ function FilaCheque({ cheque, cuentas, onElegir }) {
   return (
     <button type="button" onClick={() => onElegir(cheque)} className="flex w-full items-center gap-3 py-3 text-left hover:bg-fondo/60 md:-mx-2 md:rounded-lg md:px-2">
       <div className="min-w-0 flex-1">
-        <div className="truncate text-[16px]">{cheque.contraparte || (cheque.tipo === 'emitido' ? 'Cheque propio' : 'Cheque recibido')}</div>
-        <div className="truncate text-[14px] text-suave">{fechaLarga(cheque.fecha_pago)}{detalle ? ` · ${detalle}` : ''}</div>
+        <div className="break-words text-base">{cheque.contraparte || (cheque.tipo === 'emitido' ? 'Cheque propio' : 'Cheque recibido')}</div>
+        <div className="break-words text-chico text-suave">{fechaLarga(cheque.fecha_pago)}{detalle ? ` · ${detalle}` : ''}</div>
       </div>
       <div className="flex flex-col items-end gap-1">
-        <Monto valor={cheque.monto} className="text-[16px] font-semibold" />
+        <Monto valor={cheque.monto} className="text-base font-semibold" />
         <Etiqueta cheque={cheque} />
       </div>
     </button>
@@ -46,7 +46,7 @@ function FilaCheque({ cheque, cuentas, onElegir }) {
 }
 
 function ErrorForm({ children }) {
-  return children ? <p role="alert" className="text-[15px] text-negativo">{children}</p> : null
+  return children ? <p role="alert" className="text-base text-negativo">{children}</p> : null
 }
 
 function AccionesCheque({ cheque, onCerrar }) {
@@ -84,7 +84,7 @@ function AccionesCheque({ cheque, onCerrar }) {
   }
 
   const cabecera = (
-    <div className="rounded-xl bg-fondo px-4 py-3 text-[15px]">
+    <div className="border-l border-control pl-3 text-base text-suave">
       <div className="flex items-baseline justify-between gap-3">
         <span className="font-semibold">{cheque.contraparte || (emitido ? 'Cheque propio' : 'Cheque recibido')}</span>
         <Monto valor={cheque.monto} className="font-semibold" />
@@ -151,7 +151,7 @@ function AccionesCheque({ cheque, onCerrar }) {
             <input className="campo" value={banco} onChange={(e) => setBanco(e.target.value)} maxLength={60} />
           </Campo>
         )}
-        <p className="text-[13px] text-suave">El monto se cambia desde el gasto o el ingreso del cheque, en Movimientos.</p>
+        <p className="text-chico text-suave">El monto se cambia desde el gasto o el ingreso del cheque, en Movimientos.</p>
         <ErrorForm>{error}</ErrorForm>
         <button type="submit" className="boton-primario w-full py-3.5" disabled={ocupado}>Guardar</button>
         <button type="button" className="boton-fantasma w-full" onClick={() => setPaso('menu')}>Volver</button>
@@ -171,8 +171,8 @@ function AccionesCheque({ cheque, onCerrar }) {
       <div className="space-y-4">
         {cabecera}
         <div>
-          <div className="text-[16px] font-semibold">{textos[0]}</div>
-          <p className="mt-1 text-[15px] text-suave">{textos[1]}</p>
+          <div className="text-base font-semibold">{textos[0]}</div>
+          <p className="mt-1 text-base text-suave">{textos[1]}</p>
         </div>
         <ErrorForm>{error}</ErrorForm>
         <div className="flex gap-3">
@@ -242,13 +242,13 @@ export default function Cheques() {
         </div>
         <Tarjeta className="p-5">
           <div className="rotulo">{tipo === 'emitido' ? 'Falta que se debiten' : 'Falta cobrar'}</div>
-          <Monto valor={total} className="mt-1 block text-[26px] font-semibold" />
-          <div className="text-[14px] text-suave">
+          <Monto valor={total} className="mt-1 block text-cifra font-semibold" />
+          <div className="text-chico text-suave">
             {pendientes.length === 0 ? 'Ninguno pendiente' : pendientes.length === 1 ? '1 cheque' : `${pendientes.length} cheques`}
             {tipo === 'emitido' ? ' · el gasto cuenta en el mes en que se debita' : ' · el ingreso cuenta en el mes en que se cobra'}
           </div>
           {sinCuentaBanco ? (
-            <p className="mt-3 text-[14px] text-suave">
+            <p className="mt-3 text-chico text-suave">
               Para cargar un cheque propio primero hace falta la cuenta de banco de la chequera. <Link to="/cuentas" className="text-acento">Agregarla</Link>
             </p>
           ) : (
@@ -268,7 +268,7 @@ export default function Cheques() {
 
         {cerrados.length > 0 && (
           <Tarjeta className="px-5 py-4 md:px-6">
-            <h2 className="text-[17px] font-semibold">Los que ya pasaron</h2>
+            <h2 className="text-base font-semibold">Los que ya pasaron</h2>
             <ul className="mt-1 divide-y divide-borde">
               {(verTodos ? cerrados : cerrados.slice(0, 8)).map((q) => <li key={q.id}><FilaCheque cheque={q} cuentas={cuentas} onElegir={setElegido} /></li>)}
             </ul>

@@ -52,8 +52,8 @@ function FormDeuda({ item, onCerrar }) {
           <input type="date" className="campo" value={fecha} onChange={(e) => setFecha(e.target.value)} />
         </Campo>
       </div>
-      <p className="text-[13px] text-suave">Con fecha, entra en la proyección del mes. Sin fecha, queda en la lista igual.</p>
-      {error && <p role="alert" className="text-[15px] text-negativo">{error}</p>}
+      <p className="text-chico text-suave">Con fecha, entra en la proyección del mes. Sin fecha, queda en la lista igual.</p>
+      {error && <p role="alert" className="text-base text-negativo">{error}</p>}
       <button type="submit" className="boton-primario w-full py-3.5">Guardar</button>
       {item && (confirmar ? (
         <div className="flex gap-3">
@@ -102,7 +102,7 @@ function FormCobrar({ item, onCerrar }) {
 
   return (
     <form onSubmit={enviar} className="space-y-4">
-      <p className="text-[15px] text-suave">Se carga como ingreso de {AREA[item.area].nombre} y sale de la lista.</p>
+      <p className="text-base text-suave">Se carga como ingreso de {AREA[item.area].nombre} y sale de la lista.</p>
       <div className="grid grid-cols-2 gap-3">
         <CampoMonto valor={monto} onCambio={setMonto} etiqueta="Cobraron" />
         <Campo etiqueta="Fecha">
@@ -114,7 +114,7 @@ function FormCobrar({ item, onCerrar }) {
           {opciones.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
         </select>
       </Campo>
-      {error && <p role="alert" className="text-[15px] text-negativo">{error}</p>}
+      {error && <p role="alert" className="text-base text-negativo">{error}</p>}
       <button type="submit" className="boton-primario w-full py-3.5" disabled={guardando}>Ya lo cobramos</button>
     </form>
   )
@@ -125,12 +125,12 @@ function Fila({ item, onElegir, conArea = false }) {
     <>
       {conArea && <PuntoArea area={item.area} />}
       <div className="min-w-0 flex-1">
-        <div className="truncate text-[16px]">{item.quien}</div>
-        <div className="truncate text-[14px] text-suave">
+        <div className="break-words text-base">{item.quien}</div>
+        <div className="break-words text-chico text-suave">
           {[item.fecha_estimada ? `Para el ${fechaCorta(item.fecha_estimada)}` : null, item.detalle].filter(Boolean).join(' · ') || 'Sin fecha'}
         </div>
       </div>
-      <Monto valor={item.monto} className="text-[16px]" />
+      <Monto valor={item.monto} className="text-base" />
     </>
   )
   return (
@@ -172,14 +172,14 @@ export default function PorCobrar() {
       <div className="space-y-4 px-4 py-4 md:max-w-3xl md:px-10 md:py-0">
         <Tarjeta className="px-5 py-5 md:px-6">
           <Rotulo>Les deben</Rotulo>
-          <Monto valor={total(porCobrar)} className="mt-2 block text-[32px] font-semibold" />
-          <p className="mt-1 text-[14px] text-suave">Es plata trabajada que todavía no entró: no suma en el resumen hasta que la cobren.</p>
+          <Monto valor={total(porCobrar)} className="mt-2 block text-cifra font-semibold" />
+          <p className="mt-1 text-chico text-suave">Es plata trabajada que todavía no entró: no suma en el resumen hasta que la cobren.</p>
         </Tarjeta>
 
         <Tarjeta className="px-5 pt-4 md:px-6">
           <div className="flex items-center justify-between">
             <Rotulo>Honorarios y otros cobros</Rotulo>
-            <button type="button" className="boton-fantasma px-2 py-1 text-[14px]" onClick={() => setHoja('nuevo')}><Plus size={15} /> Agregar</button>
+            <button type="button" className="boton-fantasma px-2 py-1 text-chico" onClick={() => setHoja('nuevo')}><Plus size={15} /> Agregar</button>
           </div>
           {manuales.length ? (
             <ul className="divide-y divide-borde">
@@ -193,14 +193,14 @@ export default function PorCobrar() {
         <Tarjeta className="px-5 pt-4 md:px-6">
           <div className="flex items-center justify-between">
             <Rotulo>Dadores de carga · desde Mis Cargas</Rotulo>
-            <Monto valor={total(dadores)} className="text-[15px] font-semibold" />
+            <Monto valor={total(dadores)} className="text-base font-semibold" />
           </div>
           {dadores.length ? (
             <ul className="divide-y divide-borde">{dadores.map((p) => <Fila key={p.id} item={p} />)}</ul>
           ) : (
             <Vacio>{misCargas?.conectado ? 'Los dadores no deben nada.' : 'Conectá Mis Cargas en Ajustes para ver lo que deben los dadores.'}</Vacio>
           )}
-          <p className="pb-4 text-[13px] text-suave">
+          <p className="pb-4 text-chico text-suave">
             Son los viajes sin liquidar. Cuando los liquidan en Mis Cargas, desaparecen de acá. Esa plata ya está contada en el
             ingreso limpio de los camiones, por eso no se "cobra" desde esta app.
           </p>

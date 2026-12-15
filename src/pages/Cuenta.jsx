@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeftRight, Pencil, Plus, Scale, Trash2 } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
 import { useStore } from '../store/useStore.js'
 import Encabezado from '../components/Encabezado.jsx'
 import { HojaCorregirSaldo, HojaCuenta, HojaPagarTarjeta, HojaPase } from '../components/Cuentas.jsx'
-import { Hoja, Monto, Rotulo, Tarjeta, Vacio } from '../components/ui.jsx'
+import { Hoja, Monto, Renglon, Rotulo, Tarjeta, Vacio } from '../components/ui.jsx'
 import { detalleCuenta, esTarjeta, estadoTarjeta, vencimientoDeResumen } from '../lib/cuentas.js'
 import { textoDias } from '../lib/calculos.js'
 import { diaMes, fechaLarga, hoy, sumarMeses, tituloMes, primerDia } from '../lib/fechas.js'
@@ -38,14 +38,14 @@ function FilaMov({ mov, cuenta, categorias, comoCompra = false }) {
   return (
     <Link to={`/movimiento/${mov.id}`} className="flex items-center gap-3 py-3 hover:bg-fondo/60 md:-mx-2 md:rounded-lg md:px-2">
       <div className="min-w-0 flex-1">
-        <div className="truncate text-[16px]">{tituloMovimiento(mov, categorias)}</div>
-        <div className="truncate text-[14px] text-suave">
+        <div className="break-words text-base">{tituloMovimiento(mov, categorias)}</div>
+        <div className="break-words text-chico text-suave">
           {diaMes(mov.fecha_compra ?? mov.fecha)} · {AREA[mov.area].nombre}
-          {mov.cuotas_total > 1 && (comoCompra ? ` · ${mov.cuotas_total} cuotas de` : ` · cuota ${mov.cuota_numero}/${mov.cuotas_total}`)}
-          {mov.cheque_id && ' · cheque'}
+          {mov.cuotas_total > 1 && (comoCompra ? `, en ${mov.cuotas_total} cuotas (cada una)` : `, cuota ${mov.cuota_numero} de ${mov.cuotas_total}`)}
+          {mov.cheque_id && ', con cheque'}
         </div>
       </div>
-      <Monto valor={valor} tipo={entra ? 'ingreso' : 'gasto'} moneda={cuenta.moneda} className="text-[16px]" />
+      <Monto valor={valor} tipo={entra ? 'ingreso' : 'gasto'} moneda={cuenta.moneda} className="text-base" />
     </Link>
   )
 }
@@ -60,8 +60,8 @@ function FilaPase({ pase, cuenta, cuentas, onBorrar }) {
   return (
     <div className="flex items-center gap-3 py-3">
       <div className="min-w-0 flex-1">
-        <div className="truncate text-[16px]">{titulo}</div>
-        <div className="truncate text-[14px] text-suave">
+        <div className="break-words text-base">{titulo}</div>
+        <div className="break-words text-chico text-suave">
           {diaMes(pase.fecha)}{pase.resumen ? ` · resumen de ${tituloMes(pase.resumen).toLowerCase()}` : ''}{pase.nota ? ` · ${pase.nota}` : ''}
         </div>
       </div>
@@ -69,7 +69,7 @@ function FilaPase({ pase, cuenta, cuentas, onBorrar }) {
         valor={sale ? pase.monto : pase.monto_destino}
         tipo={tarjeta ? 'ingreso' : sale ? 'gasto' : 'ingreso'}
         moneda={cuenta.moneda}
-        className="text-[16px]"
+        className="text-base"
       />
       <button type="button" className="rounded-lg p-1.5 text-suave hover:bg-fondo" aria-label={`Borrar: ${titulo}`} onClick={() => onBorrar(pase)}>
         <Trash2 size={17} />
@@ -145,53 +145,42 @@ export default function Cuenta() {
   return (
     <>
       <Encabezado titulo={cuenta.nombre} volver="/cuentas" conMes={false} nuevoHref={`/nuevo?cuenta=${cuenta.id}`} />
-      <div className="space-y-4 px-4 py-4 md:px-10 md:py-0">
-        <Tarjeta className="p-5">
-          <div className="text-[14px] text-suave">{detalleCuenta(cuenta)}</div>
+      <div className="space-y-6 px-4 py-4 md:max-w-4xl md:px-10 md:py-0">
+        <section className="space-y-3">
+          <p className="text-chico text-suave">{detalleCuenta(cuenta)}</p>
           {tarjeta ? (
-            <div className="mt-3 grid grid-cols-2 gap-4">
-              <div>
-                <Rotulo>Disponible</Rotulo>
-                {e.limite === null
-                  ? <button type="button" className="mt-1 text-[15px] text-acento" onClick={() => setEditar(true)}>Cargar el límite</button>
-                  : <Monto valor={e.disponible} saldo={e.disponible < 0} className="mt-1 block text-[24px] font-semibold" />}
-                {e.limite !== null && <div className="text-[13px] text-suave">de <Monto valor={e.limite} /> de límite</div>}
-              </div>
-              <div>
-                <Rotulo>Deben en total</Rotulo>
-                <Monto valor={e.deuda} className="mt-1 block text-[24px] font-semibold" />
-                <div className="text-[13px] text-suave">con las cuotas que faltan</div>
-              </div>
+            <div className="max-w-md divide-y divide-borde border-y border-borde">
+              {e.limite === null
+                ? <Renglon nombre="Disponible" detalle="Falta cargar el límite"><button type="button" className="text-acento" onClick={() => setEditar(true)}>Cargarlo</button></Renglon>
+                : <Renglon nombre="Disponible" detalle={<>de <Monto valor={e.limite} /> de límite</>} fuerte><Monto valor={e.disponible} className={e.disponible < 0 ? 'text-negativo' : ''} /></Renglon>}
+              <Renglon nombre="Deben en total" detalle="Con las cuotas que faltan"><Monto valor={e.deuda} /></Renglon>
             </div>
           ) : (
-            <>
-              <Rotulo className="mt-3">Saldo de hoy</Rotulo>
-              <Monto valor={saldo} moneda={cuenta.moneda} saldo={saldo < 0} className="mt-1 block text-[28px] font-semibold" />
+            <div>
+              <div className="text-chico text-suave">Saldo de hoy</div>
+              <Monto valor={saldo} moneda={cuenta.moneda} className={`block text-cifra font-semibold ${saldo < 0 ? 'text-negativo' : ''}`} />
               {totalPendiente > 0 && (
-                <div className="mt-1 text-[14px] text-suave">
-                  Con los cheques que faltan debitarse quedarían <Monto valor={saldo - totalPendiente} saldo={saldo - totalPendiente < 0} className="font-semibold" />
-                </div>
+                <p className="text-chico text-suave">
+                  Con los cheques que faltan debitarse quedarían <Monto valor={saldo - totalPendiente} className={saldo - totalPendiente < 0 ? 'text-negativo' : 'text-tinta'} />.
+                </p>
               )}
-            </>
+            </div>
           )}
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Link to={`/nuevo?cuenta=${cuenta.id}`} className="boton-secundario px-3 py-2 text-[15px] md:hidden"><Plus size={16} /> Cargar</Link>
+          <div className="flex flex-wrap gap-x-5">
             {!tarjeta && cuentas.filter((c) => !esTarjeta(c)).length > 1 && (
-              <button type="button" className="boton-secundario px-3 py-2 text-[15px]" onClick={() => setPase(true)}><ArrowLeftRight size={16} /> Pasar plata</button>
+              <button type="button" className="boton-fantasma" onClick={() => setPase(true)}>Pasar plata</button>
             )}
-            {tarjeta && (
-              <Link to={`/nuevo?cuenta=${cuenta.id}&anterior=1`} className="boton-secundario px-3 py-2 text-[15px]"><Plus size={16} /> Cuotas que ya venían</Link>
-            )}
-            <button type="button" className="boton-secundario px-3 py-2 text-[15px]" onClick={() => setCorregir(cuenta)}><Scale size={16} /> Corregir saldo</button>
-            <button type="button" className="boton-secundario px-3 py-2 text-[15px]" onClick={() => setEditar(true)}><Pencil size={16} /> Editar</button>
+            {tarjeta && <Link to={`/nuevo?cuenta=${cuenta.id}&anterior=1`} className="boton-fantasma">Cargar cuotas que ya venían</Link>}
+            <button type="button" className="boton-fantasma" onClick={() => setCorregir(cuenta)}>Corregir saldo</button>
+            <button type="button" className="boton-fantasma" onClick={() => setEditar(true)}>Editar</button>
           </div>
-        </Tarjeta>
+        </section>
 
         {tarjeta && (
           <Tarjeta className="px-5 py-4 md:px-6">
-            <h2 className="text-[17px] font-semibold">Resúmenes</h2>
+            <h2 className="text-base font-semibold">Resúmenes</h2>
             {!cuenta.dia_cierre && (
-              <p className="mt-1 text-[14px] text-suave">
+              <p className="mt-1 text-chico text-suave">
                 Sin los días de cierre y vencimiento, cada compra se anota para el mes siguiente.{' '}
                 <button type="button" className="text-acento" onClick={() => setEditar(true)}>Cargarlos</button>
               </p>
@@ -204,25 +193,25 @@ export default function Cuenta() {
                 return (
                   <li key={r.resumen} className="flex items-center gap-3 py-3">
                     <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setVerResumen(r.resumen)}>
-                      <div className="text-[16px]">{tituloMes(r.resumen)}{vigente && <span className="ml-2 rounded-lg bg-acento-claro px-2 py-0.5 text-[12px] font-semibold text-acento">el próximo</span>}</div>
-                      <div className="text-[14px] text-suave">
+                      <div className="text-base">{tituloMes(r.resumen)}{vigente && ' (el próximo)'}</div>
+                      <div className="text-chico text-suave">
                         Vence el {diaMes(vence)}{vigente ? ` · ${textoDias(e.dias)}` : ''}
                         {vigente && Math.abs(e.arrastre) >= 1 && (e.arrastre > 0 ? ' · más lo que quedó sin pagar' : ' · ya pagaron una parte')}
                       </div>
                     </button>
-                    <Monto valor={vigente ? e.aPagar : r.total} className="text-[16px] font-semibold" />
-                    {vigente && e.aPagar > 0 && <button type="button" className="boton-primario px-3 py-2 text-[15px]" onClick={() => setPagar(r.resumen)}>Pagar</button>}
+                    <Monto valor={vigente ? e.aPagar : r.total} className="text-base font-semibold" />
+                    {vigente && e.aPagar > 0 && <button type="button" className="boton-primario px-3 py-2 text-base" onClick={() => setPagar(r.resumen)}>Pagar</button>}
                   </li>
                 )
               })}
               {proximos.every((r) => r.resumen !== e.resumen) && e.aPagar > 0 && (
                 <li className="flex items-center gap-3 py-3">
                   <div className="min-w-0 flex-1">
-                    <div className="text-[16px]">Quedó sin pagar</div>
-                    <div className="text-[14px] text-suave">De resúmenes anteriores</div>
+                    <div className="text-base">Quedó sin pagar</div>
+                    <div className="text-chico text-suave">De resúmenes anteriores</div>
                   </div>
-                  <Monto valor={e.aPagar} className="text-[16px] font-semibold" />
-                  <button type="button" className="boton-primario px-3 py-2 text-[15px]" onClick={() => setPagar(e.resumen)}>Pagar</button>
+                  <Monto valor={e.aPagar} className="text-base font-semibold" />
+                  <button type="button" className="boton-primario px-3 py-2 text-base" onClick={() => setPagar(e.resumen)}>Pagar</button>
                 </li>
               )}
             </ul>
@@ -232,7 +221,7 @@ export default function Cuenta() {
                 <ul className="divide-y divide-borde">
                   {anteriores.map((r) => (
                     <li key={r.resumen}>
-                      <button type="button" className="flex w-full items-center justify-between gap-3 py-2.5 text-left text-[15px]" onClick={() => setVerResumen(r.resumen)}>
+                      <button type="button" className="flex w-full items-center justify-between gap-3 py-2.5 text-left text-base" onClick={() => setVerResumen(r.resumen)}>
                         <span>{tituloMes(r.resumen)}</span>
                         <Monto valor={r.total} className="text-suave" />
                       </button>
@@ -247,13 +236,13 @@ export default function Cuenta() {
         {!tarjeta && pendientes.length > 0 && (
           <Tarjeta className="px-5 py-4 md:px-6">
             <div className="flex items-center justify-between gap-3">
-              <h2 className="text-[17px] font-semibold">Cheques por debitarse</h2>
-              <Link to="/cheques" className="text-[15px] text-acento">Ver todos</Link>
+              <h2 className="text-base font-semibold">Cheques por debitarse</h2>
+              <Link to="/cheques" className="text-base text-acento">Ver todos</Link>
             </div>
             <ul className="mt-1 divide-y divide-borde">
               {pendientes.map((q) => (
-                <li key={q.id} className="flex items-center justify-between gap-3 py-2.5 text-[15px]">
-                  <span className="min-w-0 truncate">{fechaLarga(q.fecha_pago)}{q.contraparte ? ` · ${q.contraparte}` : ''}{q.numero ? ` · N.º ${q.numero}` : ''}</span>
+                <li key={q.id} className="flex items-center justify-between gap-3 py-2.5 text-base">
+                  <span className="min-w-0 break-words">{fechaLarga(q.fecha_pago)}{q.contraparte ? ` · ${q.contraparte}` : ''}{q.numero ? ` · N.º ${q.numero}` : ''}</span>
                   <Monto valor={q.monto} />
                 </li>
               ))}
@@ -262,8 +251,8 @@ export default function Cuenta() {
         )}
 
         <Tarjeta className="px-5 py-4 md:px-6">
-          <h2 className="text-[17px] font-semibold">{tarjeta ? 'Compras y pagos' : 'Movimientos'}</h2>
-          <p className="text-[13px] text-suave">{tarjeta ? 'Los últimos meses y lo que viene.' : 'Los últimos seis meses.'}</p>
+          <h2 className="text-base font-semibold">{tarjeta ? 'Compras y pagos' : 'Movimientos'}</h2>
+          <p className="text-chico text-suave">{tarjeta ? 'Los últimos meses y lo que viene.' : 'Los últimos seis meses.'}</p>
           {!historia ? <Vacio>Cargando…</Vacio> : filasUnicas.length === 0 ? <Vacio>Todavía no hay nada cargado con esta cuenta.</Vacio> : (
             <ul className="mt-1 divide-y divide-borde">
               {filasUnicas.map((f) => (
@@ -290,7 +279,7 @@ export default function Cuenta() {
               <ul className="divide-y divide-borde">
                 {movsDelResumen.map((m) => <li key={m.id}><FilaMov mov={m} cuenta={cuenta} categorias={categorias} /></li>)}
               </ul>
-              <div className="mt-3 flex justify-between border-t border-borde pt-3 text-[16px] font-semibold">
+              <div className="mt-3 flex justify-between border-t border-borde pt-3 text-base font-semibold">
                 <span>Total</span>
                 <Monto valor={misResumenes.find((r) => r.resumen === verResumen)?.total ?? 0} />
               </div>
@@ -300,7 +289,7 @@ export default function Cuenta() {
       </Hoja>
 
       <Hoja abierta={Boolean(aBorrar)} onCerrar={() => setABorrar(null)} titulo="¿Borrar este pase?">
-        <p className="text-[15px] text-suave">Los saldos de las dos cuentas vuelven a como estaban antes.</p>
+        <p className="text-base text-suave">Los saldos de las dos cuentas vuelven a como estaban antes.</p>
         <div className="mt-4 flex gap-3">
           <button type="button" className="boton-secundario flex-1" onClick={() => setABorrar(null)}>No</button>
           <button type="button" className="boton-peligro flex-1" onClick={borrarPase}>Sí, borrar</button>

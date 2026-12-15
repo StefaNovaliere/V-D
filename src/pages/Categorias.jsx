@@ -46,19 +46,19 @@ function FormCategoria({ categoria, area, tipo, onCerrar }) {
   return (
     <form onSubmit={guardar} className="space-y-4">
       {!categoria && (
-        <p className="text-[14px] text-suave">
+        <p className="text-chico text-suave">
           Va a aparecer al cargar un {tipo} de {AREA[area].nombre.toLowerCase()}.
         </p>
       )}
       <Campo etiqueta="Nombre">
         <input className="campo" value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={40} placeholder="Ej.: Veterinario" autoFocus />
       </Campo>
-      {error && <p role="alert" className="text-[15px] text-negativo">{error}</p>}
+      {error && <p role="alert" className="text-base text-negativo">{error}</p>}
       <button type="submit" className="boton-primario w-full py-3.5" disabled={ocupado}>Guardar</button>
       {categoria && !categoria.clave && (
         confirmar ? (
           <div className="space-y-2">
-            <p className="text-[14px] text-suave">Si ya tiene movimientos cargados no se borra: se esconde, y lo cargado queda como está.</p>
+            <p className="text-chico text-suave">Si ya tiene movimientos cargados no se borra: se esconde, y lo cargado queda como está.</p>
             <div className="flex gap-3">
               <button type="button" className="boton-secundario flex-1" onClick={() => setConfirmar(false)}>No</button>
               <button
@@ -100,7 +100,7 @@ export default function Categorias() {
   const fila = (c) => (
     <li key={c.id} className="flex items-center gap-2 py-2.5">
       <PuntoArea area={c.area} />
-      <span className={`min-w-0 flex-1 truncate text-[16px] ${c.activa ? '' : 'text-suave'}`}>{c.nombre}</span>
+      <span className={`min-w-0 flex-1 break-words text-base ${c.activa ? '' : 'text-suave'}`}>{c.nombre}</span>
       <button type="button" className="rounded-lg p-2 text-suave hover:bg-fondo" aria-label={`Cambiar el nombre de ${c.nombre}`} onClick={() => setHoja({ categoria: c })}>
         <Pencil size={17} />
       </button>
@@ -119,7 +119,7 @@ export default function Categorias() {
     <>
       <Encabezado titulo="Categorías" volver="/ajustes" conMes={false} />
       <div className="space-y-4 px-4 py-4 md:max-w-2xl md:px-10 md:py-0">
-        <p className="text-[15px] text-suave">
+        <p className="text-base text-suave">
           Son los rubros en los que se ordenan los gastos y los ingresos. Agreguen los que usen y escondan (con el ojo) los que no.
         </p>
         <Segmentado opciones={OPCIONES_AREA} valor={area} onCambio={setArea} etiqueta="Área" />

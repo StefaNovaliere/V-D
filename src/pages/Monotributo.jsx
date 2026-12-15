@@ -10,8 +10,8 @@ import { leerMonto, montoAEntrada, porcentaje } from '../lib/formato.js'
 
 const ESTADO = {
   bien: { texto: 'Lejos del tope', clase: 'bg-green-50 text-positivo', barra: 'bg-positivo' },
-  cerca: { texto: 'Cerca del tope', clase: 'bg-camiones-claro text-camiones', barra: 'bg-camiones' },
-  superado: { texto: 'Pasó el tope', clase: 'bg-red-50 text-negativo', barra: 'bg-negativo' },
+  cerca: { texto: 'Cerca del tope', clase: 'text-aviso', barra: 'bg-aviso' },
+  superado: { texto: 'Pasó el tope', clase: 'text-negativo', barra: 'bg-negativo' },
 }
 
 function Configuracion({ onCerrar }) {
@@ -50,8 +50,8 @@ function Configuracion({ onCerrar }) {
 
   return (
     <form onSubmit={guardar} className="space-y-4">
-      <div className="flex items-center justify-between gap-3 rounded-xl border border-borde px-3.5 py-3">
-        <span className="text-[15px]">Es monotributista y quiere el control</span>
+      <div className="flex min-h-[2.75rem] items-center justify-between gap-3">
+        <span className="text-base">Es monotributista y quiere el control</span>
         <Interruptor activo={activo} onCambio={setActivo} etiqueta="Activar control del monotributo" />
       </div>
       {activo && (
@@ -68,12 +68,12 @@ function Configuracion({ onCerrar }) {
             </Campo>
           </div>
           <CampoMonto valor={tope} onCambio={setTope} etiqueta="Tope anual de facturación de la categoría" />
-          <p className="text-[13px] text-suave">El tope lo publica ARCA y cambia varias veces por año: actualizalo acá cuando cambie.</p>
+          <p className="text-chico text-suave">El tope lo publica ARCA y cambia varias veces por año: actualizalo acá cuando cambie.</p>
           <div>
             <Rotulo className="mb-2">Qué ingresos cuentan como facturación</Rotulo>
             <ul className="divide-y divide-borde rounded-xl border border-borde px-3.5">
               {ingresos.map((c) => (
-                <li key={c.id} className="flex items-center justify-between gap-3 py-2.5 text-[15px]">
+                <li key={c.id} className="flex items-center justify-between gap-3 py-2.5 text-base">
                   <span>{c.nombre} <span className="text-suave">· {AREA[c.area].nombre}</span></span>
                   <Interruptor
                     activo={c.cuenta_monotributo}
@@ -86,7 +86,7 @@ function Configuracion({ onCerrar }) {
           </div>
         </>
       )}
-      {error && <p role="alert" className="text-[15px] text-negativo">{error}</p>}
+      {error && <p role="alert" className="text-base text-negativo">{error}</p>}
       <button type="submit" className="boton-primario w-full py-3.5">Guardar</button>
     </form>
   )
@@ -109,23 +109,23 @@ export default function Monotributo() {
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <Rotulo>Facturado en los últimos 12 meses</Rotulo>
-                  <div className="mt-1 text-[14px] text-suave">Del {fechaCorta(mono.desde)} al {fechaCorta(mono.hasta)}</div>
+                  <div className="mt-1 text-chico text-suave">Del {fechaCorta(mono.desde)} al {fechaCorta(mono.hasta)}</div>
                 </div>
                 {ESTADO[mono.estado] && (
-                  <span className={`rounded-lg px-3 py-1 text-[13px] font-semibold ${ESTADO[mono.estado].clase}`}>{ESTADO[mono.estado].texto}</span>
+                  <span className={`rounded-lg px-3 py-1 text-chico font-semibold ${ESTADO[mono.estado].clase}`}>{ESTADO[mono.estado].texto}</span>
                 )}
               </div>
-              <Monto valor={mono.facturado} className="mt-3 block text-[36px] font-semibold" />
+              <Monto valor={mono.facturado} className="mt-3 block text-cifra font-semibold" />
               {mono.tope ? (
                 <>
                   <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-fondo">
                     <div className={`h-full ${ESTADO[mono.estado].barra}`} style={{ width: `${Math.min(100, mono.pct)}%` }} />
                   </div>
-                  <div className="mt-2 flex justify-between text-[15px] text-suave">
+                  <div className="mt-2 flex justify-between text-base text-suave">
                     <span>{porcentaje(mono.pct)} del tope{configuracion.monotributo_categoria ? ` de la categoría ${configuracion.monotributo_categoria}` : ''}</span>
                     <Monto valor={mono.tope} />
                   </div>
-                  <p className="mt-3 border-t border-borde pt-3 text-[15px]">
+                  <p className="mt-3 border-t border-borde pt-3 text-base">
                     {mono.margen >= 0
                       ? <>Les queda margen por <Monto valor={mono.margen} className="font-semibold" /> antes del tope.</>
                       : <>Se pasaron por <Monto valor={-mono.margen} className="font-semibold text-negativo" />. Consultá con el contador por la recategorización.</>}
@@ -138,7 +138,7 @@ export default function Monotributo() {
               <Rotulo>Mes por mes</Rotulo>
               <ul className="mt-2 divide-y divide-borde">
                 {[...mono.meses].reverse().map((m) => (
-                  <li key={m.mes} className="flex justify-between py-2 text-[15px]">
+                  <li key={m.mes} className="flex justify-between py-2 text-base">
                     <span>{nombreMesCorto(m.mes)} {m.mes.slice(0, 4)}</span>
                     <Monto valor={m.monto} className={m.monto ? '' : 'text-suave/60'} />
                   </li>
@@ -146,7 +146,7 @@ export default function Monotributo() {
               </ul>
             </Tarjeta>
 
-            <div className="flex gap-3 rounded-2xl bg-white px-4 py-3.5 text-[14px] text-suave">
+            <div className="flex gap-3 rounded-2xl bg-white px-4 py-3.5 text-chico text-suave">
               <Info size={18} className="mt-0.5 shrink-0" />
               <p>Suma los ingresos cargados en las categorías marcadas como facturación (de entrada, Honorarios). Es un control para anticiparse; la recategorización la confirma el contador.</p>
             </div>
@@ -155,7 +155,7 @@ export default function Monotributo() {
         ) : (
           <Tarjeta className="px-5 py-5 md:px-7">
             {!activo && (
-              <p className="mb-4 text-[15px] text-suave">
+              <p className="mb-4 text-base text-suave">
                 Si ella factura como monotributista, la app suma lo facturado en los últimos 12 meses y avisa cuando se acerca
                 al tope de su categoría. Cargá la categoría y el tope.
               </p>

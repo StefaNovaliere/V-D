@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Plus } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 import { useStore, nombreMiembro } from '../store/useStore.js'
 import { AREA } from '../lib/areas.js'
 import { fechaCorta, hoy, nombreMes, sumarMeses, tituloMes } from '../lib/fechas.js'
@@ -11,6 +11,7 @@ import { Reparto, SelectorMedio } from '../components/Medios.jsx'
 import { recientesParaRepetir, usoDeCategorias } from '../lib/calculos.js'
 import { esTarjeta, partesDeReparto, planDeCuotas, repartoValido, resumenDe, resumenVigente } from '../lib/cuentas.js'
 import { FUNCIONES } from '../lib/funciones.js'
+import { guardarUltimos, leerUltimos } from '../lib/ultimos.js'
 
 const OPCIONES_AREA = ['casa', 'estudio', 'camiones'].map((a) => ({ valor: a, nombre: AREA[a].nombre, area: a }))
 const OPCIONES_TIPO = [
@@ -65,7 +66,7 @@ export default function NuevoMovimiento() {
       key={existente?.id ?? 'nuevo'}
       existente={existente}
       tipoInicial={params.get('tipo') === 'ingreso' ? 'ingreso' : 'gasto'}
-      areaInicial={AREA[params.get('area')] ? params.get('area') : 'casa'}
+      areaInicial={AREA[params.get('area')] ? params.get('area') : null}
       cuentaInicial={params.get('cuenta')}
       conChequeInicial={params.get('cheque') === '1'}
       compraAnterior={params.get('anterior') === '1'}
@@ -89,13 +90,20 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
   const crearCategoria = useStore((s) => s.crearCategoria)
   const subirComprobantes = useStore((s) => s.subirComprobantes)
   const avisar = useStore((s) => s.avisar)
+  const usuarioId = useStore((s) => s.usuario?.id)
 
   const editando = Boolean(existente)
+  // Arranca con el área y el medio de pago de la última vez.
+  const [ultimos] = useState(() => leerUltimos(usuarioId))
   const cuentaDeEntrada = cuentas.find((c) => c.id === (existente?.cuenta_id ?? cuentaInicial))
   const usaDolares = Boolean(configuracion?.usa_dolares) || cuentas.some((c) => c.moneda === 'USD')
 
   const [tipo, setTipo] = useState(existente?.tipo ?? (esTarjeta(cuentaDeEntrada) ? 'gasto' : tipoInicial))
-  const [area, setArea] = useState(existente?.area ?? areaInicial)
+  const [area, setArea] = useState(existente?.area ?? areaInicial ?? (AREA[ultimos.area] ? ultimos.area : 'casa'))
+  const cuentaDeSiempre = (queTipo) => {
+    const c = cuentas.find((x) => x.id === ultimos[queTipo] && x.activa && x.moneda === 'ARS')
+    return c && !(queTipo === 'ingreso' && esTarjeta(c)) ? c.id : null
+  }
   const [moneda, setMoneda] = useState(existente?.moneda ?? (cuentaDeEntrada?.moneda === 'USD' ? 'USD' : 'ARS'))
   const [montoTexto, setMontoTexto] = useState(existente
     ? montoAEntrada(existente.moneda === 'USD' ? existente.monto_original : existente.monto) : '')
@@ -110,7 +118,7 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
   const [nota, setNota] = useState(existente?.nota ?? '')
   const [conceptoId, setConceptoId] = useState(existente?.concepto_deducible_id ?? null)
   const [medio, setMedio] = useState({
-    cuentaId: cuentaDeEntrada?.id ?? null,
+    cuentaId: cuentaDeEntrada?.id ?? (editando || conChequeInicial || cuentaInicial ? null : cuentaDeSiempre(tipoInicial)),
     cheque: Boolean(existente?.cheque_id) || (!editando && conChequeInicial),
   })
   const [cuotasTexto, setCuotasTexto] = useState('1')
@@ -126,6 +134,8 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState(null)
   const [confirmarBorrado, setConfirmarBorrado] = useState(false)
+  const [masOpciones, setMasOpciones] = useState(editando)
+  const [todasCategorias, setTodasCategorias] = useState(false)
   const montoRef = useRef(null)
 
   const soloLectura = existente?.origen === 'mis_cargas'
@@ -147,6 +157,12 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
     .filter((c) => c.clave !== 'mis_cargas' || c.id === categoriaId)
     .sort((a, b) => (uso.get(b.id)?.veces ?? 0) - (uso.get(a.id)?.veces ?? 0) || a.orden - b.orden)
     .map((c) => ({ valor: c.id, nombre: c.nombre })), [categorias, area, tipo, categoriaId, uso])
+
+  // De entrada, solo las seis que más usan; la elegida no se esconde nunca.
+  const hayMasCategorias = opcionesCategoria.length > 7
+  const categoriasVisibles = !hayMasCategorias || todasCategorias
+    ? opcionesCategoria
+    : opcionesCategoria.filter((c, i) => i < 6 || c.valor === categoriaId)
 
   const recientes = useMemo(() => (editando ? [] : recientesParaRepetir(movimientos, 4)), [movimientos, editando])
   const montoSugerido = !enDolares && categoriaId && uso.get(categoriaId) ? montoAEntrada(uso.get(categoriaId).ultimoMonto) : '0'
@@ -204,7 +220,7 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
       setRepetir(false)
       setReparto({ activo: false, areas: {} })
       // Con una tarjeta no entra plata.
-      if (esTarjeta(cuenta)) setMedio({ cuentaId: null, cheque: false })
+      if (esTarjeta(cuenta)) setMedio({ cuentaId: cuentaDeSiempre('ingreso'), cheque: false })
     }
   }
 
@@ -257,9 +273,10 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
     if (!original || original <= 0) return setError('Escribí el monto.')
     if (enDolares && !(cotizacion > 0)) return setError('Escribí a cuánto estaba el dólar ese día.')
     if (!categoriaId) return setError('Elegí una categoría.')
-    if (!fecha) return setError('Elegí la fecha.')
+    if (!fecha) { setMasOpciones(true); return setError('Elegí la fecha.') }
     const partes = !editando && tipo === 'gasto' ? partesDeReparto({ area, categoriaId, reparto }) : null
     if (reparto.activo && tipo === 'gasto' && !editando) {
+      setMasOpciones(true)
       if (!partes) return setError('Para repartir, poné qué porcentaje va a otra área (o apagá "Repartir").')
       if (!repartoValido(partes)) return setError('Revisá el reparto: cada área necesita su categoría y los porcentajes no pueden pasar de 100.')
     }
@@ -294,6 +311,7 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
           return
         }
       }
+      if (!editando && !medio.cheque) guardarUltimos(usuarioId, { area, tipo, cuentaId: medio.cuentaId })
       if (editando) avisar('Cambios guardados')
       else if (tarjeta) {
         const meses = [...new Set(guardado.filas.map((f) => f.resumen))].sort()
@@ -329,68 +347,53 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
   if (soloLectura) return <DetalleMisCargas mov={existente} categoria={categoria} alVolver={alTerminar} />
 
   const simbolo = enDolares ? 'US$' : '$'
+  const resumenOpciones = [
+    fecha === hoy() ? 'Hoy' : fechaCorta(fecha),
+    nota.trim() ? 'con nota' : 'sin nota',
+    tipo === 'gasto' && !editando ? (reparto.activo ? 'repartido entre áreas' : 'no se reparte') : null,
+    repetir ? 'todos los meses' : null,
+  ].filter(Boolean).join(' · ')
 
   return (
-    <div className="min-h-screen bg-fondo md:min-h-0 md:bg-transparent md:px-10 md:py-8">
+    <div className="min-h-screen bg-papel md:min-h-0 md:px-10 md:py-8">
       <form onSubmit={guardar} className="mx-auto md:max-w-xl">
-        <header className="sticky top-0 z-30 grid grid-cols-[1fr_auto_1fr] items-center border-b border-borde bg-white px-5 pb-3.5 pt-[max(0.875rem,env(safe-area-inset-top))] md:static md:mb-6 md:border-0 md:bg-transparent md:p-0">
-          <button type="button" onClick={alTerminar} className="justify-self-start text-[16px] text-suave">Cancelar</button>
-          <h1 className="text-[20px] font-semibold md:text-[26px]">{titulo}</h1>
-          <span />
-        </header>
-
-        <div className="space-y-6 px-5 py-5 md:tarjeta md:p-7">
-          {recientes.length > 0 && (
-            <div>
-              <Rotulo className="mb-2">Repetir uno reciente</Rotulo>
-              <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 md:mx-0 md:flex-wrap md:px-0">
-                {recientes.map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => repetirMovimiento(m)}
-                    className="chip shrink-0 border-borde bg-white text-[14px] hover:bg-fondo"
-                  >
-                    <span className={`h-2 w-2 rounded-full ${AREA[m.area].punto}`} />
-                    <span className="max-w-[11rem] truncate">{m.nota || categorias.find((c) => c.id === m.categoria_id)?.nombre}</span>
-                    <span className="num text-suave">{plata(m.monto)}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {editando && (existente.compra_id || existente.grupo_id) && (
-            <p className="rounded-xl bg-fondo px-4 py-3 text-[14px] text-suave">
-              {existente.compra_id && `Es la cuota ${existente.cuota_numero} de ${existente.cuotas_total} de una compra. `}
-              {existente.grupo_id && 'Es una parte de un gasto repartido entre áreas. '}
-              Lo que cambies acá vale solo para esta fila.
-            </p>
-          )}
-
-          <div className="space-y-3">
-            <Segmentado opciones={OPCIONES_AREA} valor={area} onCambio={cambiarArea} etiqueta="Área" />
-            <div className="flex justify-center">
-              <div className="inline-flex rounded-xl border border-[#b3a992] bg-white p-0.5 text-[14px]">
+        <header className="sticky top-0 z-30 grid grid-cols-[1fr_auto_1fr] items-center border-b border-control bg-papel px-4 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] md:static md:mb-6 md:border-0 md:p-0">
+          <button type="button" onClick={alTerminar} className="justify-self-start text-base text-suave">Cancelar</button>
+          {editando ? <h1 className="text-titulo font-semibold md:text-cifra">{titulo}</h1> : (
+            <>
+              <h1 className="sr-only">{titulo}</h1>
+              <div className="inline-flex gap-1.5">
                 {OPCIONES_TIPO.map((o) => (
                   <button
                     key={o.valor}
                     type="button"
                     aria-pressed={tipo === o.valor}
                     onClick={() => cambiarTipo(o.valor)}
-                    className={`rounded-lg px-4 py-1 ${tipo === o.valor ? 'bg-tinta font-semibold text-white' : 'text-suave'}`}
+                    className={`chip px-4 ${tipo === o.valor ? 'elegido' : 'sin-elegir'}`}
                   >
                     {o.nombre}
                   </button>
                 ))}
               </div>
-            </div>
-          </div>
+            </>
+          )}
+          <span />
+        </header>
+
+        <div className="space-y-6 px-4 py-4 md:px-0">
+          {editando && (existente.compra_id || existente.grupo_id) && (
+            <p className="border-l border-control pl-3 text-chico text-suave">
+              {existente.compra_id && `Es la cuota ${existente.cuota_numero} de ${existente.cuotas_total} de una compra. `}
+              {existente.grupo_id && 'Es una parte de un gasto repartido entre áreas. '}
+              Lo que cambies acá vale solo para esta fila.
+            </p>
+          )}
 
           <div>
-            <label className="flex items-center justify-center gap-2 py-2">
-              <span className="sr-only">Monto</span>
-              <span className="text-[40px] font-semibold text-tinta">{simbolo}</span>
+            <label className="block">
+              <span className="rotulo mb-1 block">{tipo === 'gasto' ? '¿Cuánto fue?' : '¿Cuánto entró?'}</span>
+              <span className="flex items-baseline gap-2 border-b border-control pb-1">
+              <span className="text-cifra font-semibold text-suave">{simbolo}</span>
               <input
                 ref={montoRef}
                 inputMode="decimal"
@@ -398,13 +401,13 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
                 placeholder={montoSugerido}
                 value={montoTexto}
                 onChange={(e) => setMontoTexto(formatearEntrada(e.target.value))}
-                className="num w-full max-w-[16rem] bg-transparent text-center text-[44px] font-semibold text-tinta placeholder:text-[#c5cad1] focus:outline-none"
-                style={{ width: `${Math.max(1, montoTexto.length) + 1}ch` }}
+                className="num min-w-0 flex-1 bg-transparent text-cifra font-semibold text-tinta placeholder:text-control focus:outline-none"
               />
+              </span>
             </label>
             {usaDolares && (
-              <div className="mt-1 flex flex-col items-center gap-2">
-                <div className="inline-flex rounded-xl border border-[#b3a992] bg-white p-0.5 text-[14px]" role="radiogroup" aria-label="Moneda">
+              <div className="mt-2 flex flex-col items-start gap-2">
+                <div className="inline-flex gap-1.5" role="radiogroup" aria-label="Moneda">
                   {[['ARS', 'Pesos'], ['USD', 'Dólares']].map(([valor, nombre]) => (
                     <button
                       key={valor}
@@ -413,14 +416,14 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
                       aria-checked={moneda === valor}
                       disabled={medioFijo}
                       onClick={() => cambiarMoneda(valor)}
-                      className={`rounded-lg px-4 py-1 ${moneda === valor ? 'bg-tinta font-semibold text-white' : 'text-suave'}`}
+                      className={`chip px-4 ${moneda === valor ? 'elegido' : 'sin-elegir'}`}
                     >
                       {nombre}
                     </button>
                   ))}
                 </div>
                 {enDolares && (
-                  <label className="flex items-center gap-2 text-[15px] text-suave">
+                  <label className="flex items-center gap-2 text-base text-suave">
                     Dólar a $
                     <input
                       className="campo num w-28 py-1.5 text-right"
@@ -438,11 +441,20 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
           </div>
 
           <div>
-            <Rotulo className="mb-2.5">Categoría</Rotulo>
-            <Chips opciones={opcionesCategoria} valor={categoriaId} onCambio={elegirCategoria} color={area} />
+            <Rotulo className="mb-2">{tipo === 'gasto' ? '¿De qué es el gasto?' : '¿De dónde entra?'}</Rotulo>
+            <Segmentado opciones={OPCIONES_AREA} valor={area} onCambio={cambiarArea} etiqueta="Área" />
+          </div>
+          <div>
+            <Rotulo className="mb-2.5">Categoría{hayMasCategorias && !todasCategorias ? ' · las que más usan' : ''}</Rotulo>
+            <Chips opciones={categoriasVisibles} valor={categoriaId} onCambio={elegirCategoria} color={area} />
+            {hayMasCategorias && (
+              <button type="button" className="boton-fantasma mr-5 mt-1" onClick={() => setTodasCategorias(!todasCategorias)}>
+                {todasCategorias ? 'Ver menos' : `Ver las ${opcionesCategoria.length} categorías`}
+              </button>
+            )}
             {nuevaCategoria === null ? (
-              <button type="button" className="mt-2 inline-flex items-center gap-1 text-[14px] font-semibold text-acento" onClick={() => setNuevaCategoria('')}>
-                <Plus size={15} /> Nueva categoría
+              <button type="button" className="boton-fantasma mt-1" onClick={() => setNuevaCategoria('')}>
+                Nueva categoría
               </button>
             ) : (
               <div className="mt-2 flex gap-2">
@@ -476,7 +488,7 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
           <SelectorMedio tipo={tipo} moneda={moneda} valor={medio} onCambio={cambiarMedio} fijarCuenta={medioFijo} sinCheque={editando} />
 
           {medioFijo && (
-            <p className="-mt-3 text-[13px] text-suave">
+            <p className="-mt-3 text-chico text-suave">
               {existente.cheque_id
                 ? 'Se pagó con cheque: la fecha en que cuenta la maneja el cheque (en Cheques).'
                 : 'Para pasarlo a otro medio de pago, borralo y cargalo de nuevo.'}
@@ -484,7 +496,7 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
           )}
 
           {tarjeta && tipo === 'gasto' && !editando && (
-            <div className="space-y-3 rounded-xl border border-borde p-3.5">
+            <div className="space-y-3 border-l border-control pl-3">
               <div>
                 <Rotulo className="mb-2">Cuotas</Rotulo>
                 <div className="flex flex-wrap items-center gap-2">
@@ -494,7 +506,7 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
                       type="button"
                       aria-pressed={cuotas === n}
                       onClick={() => setCuotasTexto(String(n))}
-                      className={`chip px-3 py-1.5 ${cuotas === n ? 'border-acento bg-acento-claro font-semibold text-acento' : 'border-borde bg-white'}`}
+                      className={`chip min-w-[3rem] ${cuotas === n ? 'elegido' : 'sin-elegir'}`}
                     >
                       {n === 1 ? '1 pago' : n}
                     </button>
@@ -510,12 +522,12 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
               </div>
               {cuotas > 1 && (
                 <div>
-                  <div className="flex items-center justify-between gap-3 text-[15px]">
+                  <div className="flex items-center justify-between gap-3 text-base">
                     <span>Es una compra de antes, ya pagué cuotas</span>
                     <Interruptor activo={anterior} onCambio={(v) => { setAnterior(v); setResumenElegido(null) }} etiqueta="Es una compra de antes" />
                   </div>
                   {anterior && (
-                    <label className="mt-2 flex items-center justify-between gap-3 text-[15px]">
+                    <label className="mt-2 flex items-center justify-between gap-3 text-base">
                       <span className="text-suave">Cuotas que ya pagué</span>
                       <input
                         className="campo num w-20 py-1.5 text-center"
@@ -528,21 +540,21 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
                   )}
                 </div>
               )}
-              <label className="flex items-center justify-between gap-3 text-[15px]">
+              <label className="flex items-center justify-between gap-3 text-base">
                 <span>{cuotas > 1 ? (pagadas ? 'La próxima cuota entra en el resumen de' : 'La primera entra en el resumen de') : 'Entra en el resumen de'}</span>
                 <select className="campo w-auto py-1.5" value={primerResumen ?? ''} onChange={(e) => setResumenElegido(e.target.value)}>
                   {opcionesResumen.map((r) => <option key={r} value={r}>{tituloMes(r)}</option>)}
                 </select>
               </label>
               {plan && (
-                <p className="text-[14px] text-suave">
+                <p className="text-chico text-suave">
                   {plan.length > 1
                     ? <>Quedan cargadas {plan.length} cuotas de <span className="num font-semibold text-tinta">{plata(plan.at(-1).monto)}</span>: {listaDeMeses(plan.map((c) => c.resumen))}.</>
                     : <>Cuenta como gasto de {nombreMes(plan[0].resumen)}, que es cuando se paga{cuotas > 1 ? ` (cuota ${plan[0].numero} de ${cuotas})` : ''}.</>}
                 </p>
               )}
               {!tarjeta.dia_cierre && (
-                <p className="text-[13px] text-suave">
+                <p className="text-chico text-suave">
                   Esta tarjeta no tiene cargado el día de cierre: revisá que el mes del resumen sea el correcto.
                 </p>
               )}
@@ -550,7 +562,7 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
           )}
 
           {medio.cheque && !editando && (
-            <div className="space-y-3 rounded-xl border border-borde p-3.5">
+            <div className="space-y-3 border-l border-control pl-3">
               {tipo === 'gasto' ? (
                 <label className="block">
                   <Rotulo className="mb-2">Cuenta del cheque</Rotulo>
@@ -579,16 +591,12 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
                 <Rotulo className="mb-2">{tipo === 'gasto' ? 'A quién se lo dieron' : 'Quién lo entregó'}</Rotulo>
                 <input className="campo" value={cheque.contraparte} onChange={(e) => setCheque({ ...cheque, contraparte: e.target.value })} placeholder="Opcional" maxLength={80} />
               </label>
-              <p className="text-[13px] text-suave">
+              <p className="text-chico text-suave">
                 {tipo === 'gasto'
                   ? 'Queda anotado desde hoy. El gasto cuenta para el mes de la fecha de pago y el saldo del banco baja cuando lo marquen como debitado.'
                   : 'Queda en cartera. El ingreso cuenta para el mes en que se cobra; cuando lo depositen o lo cobren, lo marcan en Cheques.'}
               </p>
             </div>
-          )}
-
-          {tipo === 'gasto' && !editando && (
-            <Reparto area={area} categoriaId={categoriaId} monto={monto} valor={reparto} onCambio={setReparto} />
           )}
 
           {(area === 'camiones' || (reparto.activo && Number(reparto.areas.camiones?.pct) > 0)) && (
@@ -601,6 +609,21 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
             </label>
           )}
 
+          <div className="border-y border-control">
+            <button
+              type="button"
+              aria-expanded={masOpciones}
+              onClick={() => setMasOpciones(!masOpciones)}
+              className="flex min-h-[3.5rem] w-full items-center justify-between gap-3 py-2 text-left"
+            >
+              <span className="min-w-0">
+                <span className="block text-base font-semibold">Más opciones</span>
+                <span className="block text-chico text-suave">{resumenOpciones}</span>
+              </span>
+              <ChevronDown size={20} className={`shrink-0 text-suave transition-transform ${masOpciones ? 'rotate-180' : ''}`} />
+            </button>
+            {masOpciones && (
+              <div className="space-y-5 border-t border-borde py-4">
           {!(editando && existente.cheque_id) && !(editando && existente.resumen) && (
             <label className="block">
               <Rotulo className="mb-2">{tarjeta ? 'Fecha de la compra' : medio.cheque ? (tipo === 'ingreso' ? 'Fecha en que lo recibieron' : 'Fecha en que lo entregaron') : 'Fecha'}</Rotulo>
@@ -614,7 +637,7 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
               <select className="campo" value={resumenElegido ?? existente.resumen} onChange={(e) => setResumenElegido(e.target.value)}>
                 {[...new Set([-2, -1, 0, 1, 2].map((n) => sumarMeses(existente.resumen, n)))].map((r) => <option key={r} value={r}>{tituloMes(r)}</option>)}
               </select>
-              <span className="mt-1.5 block text-[13px] text-suave">Comprado el {fechaCorta(existente.fecha_compra ?? existente.fecha)}.</span>
+              <span className="mt-1.5 block text-chico text-suave">Comprado el {fechaCorta(existente.fecha_compra ?? existente.fecha)}.</span>
             </label>
           )}
 
@@ -622,6 +645,10 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
             <Rotulo className="mb-2">Nota</Rotulo>
             <input className="campo" value={nota} onChange={(e) => setNota(e.target.value)} placeholder={tipo === 'ingreso' ? 'Ej.: Sucesión Ramírez' : 'Ej.: compra del mes'} maxLength={140} />
           </label>
+
+          {tipo === 'gasto' && !editando && (
+            <Reparto area={area} categoriaId={categoriaId} monto={monto} valor={reparto} onCambio={setReparto} />
+          )}
 
           {FUNCIONES.deducibles && tipo === 'gasto' && (
             <label className="block">
@@ -633,7 +660,7 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
                 ))}
               </select>
               {conceptoId && (
-                <span className="mt-1.5 block text-[13px] text-suave">Si se puede deducir o no, lo confirma el contador.</span>
+                <span className="mt-1.5 block text-chico text-suave">Si se puede deducir o no, lo confirma el contador.</span>
               )}
             </label>
           )}
@@ -641,17 +668,17 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
           {tipo === 'gasto' && !editando && cuotas === 1 && !medio.cheque && (
             <div>
               <Rotulo className="mb-2">Repetir</Rotulo>
-              <div className="campo flex items-center justify-between">
+              <div className="flex min-h-[2.75rem] items-center justify-between gap-3">
                 <span>Todos los meses</span>
                 <Interruptor activo={repetir} onCambio={setRepetir} etiqueta="Repetir todos los meses" />
               </div>
               {repetir && (
                 <>
-                  <div className="campo mt-2 flex items-center justify-between">
+                  <div className="flex min-h-[2.75rem] items-center justify-between gap-3">
                     <span>Que se cargue solo</span>
                     <Interruptor activo={automatico} onCambio={setAutomatico} etiqueta="Que se cargue solo" />
                   </div>
-                  <p className="mt-1.5 text-[13px] text-suave">
+                  <p className="mt-1.5 text-chico text-suave">
                     {automatico
                       ? 'Cada mes se carga solo el día que vence, por este monto. Si cambia, lo corrigen en Movimientos.'
                       : 'Queda en Vencimientos para el mes que viene; lo pagan con un toque.'}
@@ -663,17 +690,43 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
 
           {FUNCIONES.comprobantes && <Comprobantes movimientoId={existente?.id} nuevos={archivos} onNuevos={setArchivos} />}
 
+          {recientes.length > 0 && (
+            <div>
+              <Rotulo className="mb-2">Repetir uno reciente</Rotulo>
+              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                {recientes.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => repetirMovimiento(m)}
+                    className="chip sin-elegir justify-between text-left"
+                  >
+                    <span className="min-w-0 break-words">{m.nota || categorias.find((c) => c.id === m.categoria_id)?.nombre}</span>
+                    <span className="num text-suave">{plata(m.monto)}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+              </div>
+            )}
+          </div>
+
           {editando && (
-            <p className="text-[14px] text-suave">
+            <p className="text-chico text-suave">
               {existente.creado_por ? `Lo cargó ${nombreMiembro(miembros, existente.creado_por) ?? 'alguien del hogar'}` : 'Se cargó solo'} el {fechaCorta(hoy(new Date(existente.created_at)))}.
             </p>
           )}
 
-          {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-[15px] text-negativo">{error}</p>}
+          <div className="sticky bottom-0 z-20 -mx-4 space-y-2 border-t border-control bg-papel px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 md:static md:mx-0 md:border-0 md:bg-transparent md:p-0">
+          {error && <p role="alert" className="rounded-xl px-4 py-3 text-base text-negativo">{error}</p>}
 
-          <button type="submit" disabled={guardando} className="boton-primario w-full py-4 text-[17px]">
-            {guardando ? 'Guardando…' : editando ? 'Guardar cambios' : tipo === 'gasto' ? 'Guardar gasto' : 'Guardar ingreso'}
+          <button type="submit" disabled={guardando} className="boton-primario w-full py-4 text-base">
+            {guardando ? 'Guardando…' : editando ? 'Guardar cambios' : `Guardar ${tipo}${original > 0 ? ` de ${plata(original, { moneda })}` : ''}`}
           </button>
+
+          </div>
 
           {editando && (
             confirmarBorrado ? (
@@ -710,10 +763,10 @@ function DetalleMisCargas({ mov, categoria, alVolver }) {
       <button type="button" onClick={alVolver} className="text-suave">Volver</button>
       <Tarjeta className="mt-4 p-6">
         <Rotulo>Desde Mis Cargas</Rotulo>
-        <h1 className="mt-2 text-[22px] font-semibold">{mov.patente ?? 'Camión'}</h1>
-        <Monto valor={mov.monto} tipo={mov.tipo} className="mt-2 block text-[32px] font-semibold" />
+        <h1 className="mt-2 text-titulo font-semibold">{mov.patente ?? 'Camión'}</h1>
+        <Monto valor={mov.monto} tipo={mov.tipo} className="mt-2 block text-cifra font-semibold" />
         <p className="mt-3 text-suave">{categoria?.nombre} · {mov.nota} · cierre del {fechaCorta(mov.fecha)}</p>
-        <p className="mt-4 text-[15px] text-suave">
+        <p className="mt-4 text-base text-suave">
           Este número viene de Mis Cargas y se actualiza solo. Para cambiarlo, corregí los viajes allá.
         </p>
       </Tarjeta>

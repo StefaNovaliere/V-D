@@ -57,7 +57,7 @@ export function HojaPagar({ fijo, onCerrar }) {
     <Hoja abierta={Boolean(fijo)} onCerrar={onCerrar} titulo={`Pagar ${fijo?.concepto ?? ''}`}>
       {fijo && (
         <form onSubmit={pagar} className="space-y-4">
-          <p className="text-[15px] text-suave">
+          <p className="text-base text-suave">
             Vence el {fechaLarga(fijo.proximo_vencimiento)}. Al pagarlo se carga el gasto en {AREA[fijo.area].nombre} y
             el próximo vencimiento pasa al {fechaLarga(siguienteVencimiento(fijo.proximo_vencimiento, fijo.frecuencia), true)}.
             {repartoValido(fijo.reparto) && ` Se reparte: ${fijo.reparto.map((p) => `${AREA[p.area].nombre} ${p.pct} %`).join(', ')}.`}
@@ -70,7 +70,7 @@ export function HojaPagar({ fijo, onCerrar }) {
             <div className="rotulo mb-2">Con qué lo pagaron</div>
             <SelectorMedio tipo="gasto" valor={medio} onCambio={setMedio} sinCheque />
           </div>
-          {error && <p role="alert" className="text-[15px] text-negativo">{error}</p>}
+          {error && <p role="alert" className="text-base text-negativo">{error}</p>}
           <button type="submit" className="boton-primario w-full py-3.5" disabled={guardando}>
             {guardando ? 'Guardando…' : 'Cargar el pago'}
           </button>
@@ -157,7 +157,7 @@ function FormGastoFijo({ fijo, inicial, onCerrar }) {
   return (
     <form onSubmit={guardar} className="space-y-4">
       {esSueldo ? (
-        <p className="rounded-xl bg-fondo px-4 py-3 text-[15px] text-suave">
+        <p className="border-l border-control pl-3 text-base text-suave">
           Es el sueldo de {fijo.detalle}. El monto se cambia desde Sueldos; acá podés mover la fecha del próximo pago.
         </p>
       ) : (
@@ -205,29 +205,29 @@ function FormGastoFijo({ fijo, inicial, onCerrar }) {
         <SelectorMedio tipo="gasto" valor={medio} onCambio={setMedio} sinCheque />
       </div>
       {!esSueldo && (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-borde px-3.5 py-3">
-          <span className="text-[15px]">Es un vencimiento impositivo</span>
+        <div className="flex min-h-[2.75rem] items-center justify-between gap-3">
+          <span className="text-base">Es un vencimiento impositivo</span>
           <Interruptor activo={impositivo} onCambio={setImpositivo} etiqueta="Es un vencimiento impositivo" />
         </div>
       )}
-      <div className="rounded-xl border border-borde px-3.5 py-3">
+      <div className="py-1">
         <div className="flex items-center justify-between gap-3">
-          <span className="text-[15px]">Que se cargue solo cuando vence</span>
+          <span className="text-base">Que se cargue solo cuando vence</span>
           <Interruptor activo={automatico} onCambio={setAutomatico} etiqueta="Que se cargue solo cuando vence" />
         </div>
         {automatico && (
-          <p className="mt-1.5 text-[13px] text-suave">
+          <p className="mt-1.5 text-chico text-suave">
             El día del vencimiento se carga el gasto por el monto de arriba. Si ese mes cambió, lo corrigen en Movimientos.
           </p>
         )}
       </div>
       {fijo && !esSueldo && (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-borde px-3.5 py-3">
-          <span className="text-[15px]">Activo</span>
+        <div className="flex min-h-[2.75rem] items-center justify-between gap-3">
+          <span className="text-base">Activo</span>
           <Interruptor activo={activo} onCambio={setActivo} etiqueta="Activo" />
         </div>
       )}
-      {error && <p role="alert" className="text-[15px] text-negativo">{error}</p>}
+      {error && <p role="alert" className="text-base text-negativo">{error}</p>}
       <button type="submit" className="boton-primario w-full py-3.5" disabled={guardando}>Guardar</button>
       {fijo && !esSueldo && (
         confirmar ? (

@@ -11,17 +11,17 @@ function Marco({ children, pie }) {
       <div className="w-full max-w-sm">
         <div className="mb-8 flex items-center gap-3">
           <img src="/icons/icon-192.png" alt="" className="h-11 w-11 rounded-xl" />
-          <h1 className="text-[22px] font-semibold leading-tight">Cuentas de la familia</h1>
+          <h1 className="text-titulo font-semibold leading-tight">Cuentas de la familia</h1>
         </div>
         {children}
-        <p className="mt-4 text-center text-[14px] text-suave">{pie}</p>
+        <p className="mt-4 text-center text-chico text-suave">{pie}</p>
       </div>
     </div>
   )
 }
 
 function ErrorEntrada({ children }) {
-  return children ? <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-[15px] text-negativo">{children}</p> : null
+  return children ? <p role="alert" className="rounded-xl px-4 py-3 text-base text-negativo">{children}</p> : null
 }
 
 /** Una contraseña y después elegir quién sos. */
@@ -67,7 +67,7 @@ function EntrarPorPerfil() {
             <button type="button" className="-ml-1.5 rounded-lg p-1.5 text-suave hover:bg-fondo" aria-label="Volver" onClick={() => { setPaso('contrasena'); setError(null) }}>
               <ArrowLeft size={20} />
             </button>
-            <h2 className="text-[18px] font-semibold">¿Quién sos?</h2>
+            <h2 className="text-titulo font-semibold">¿Quién sos?</h2>
           </div>
           <div className="space-y-2.5">
             {PERFILES.map((p) => (
@@ -80,10 +80,10 @@ function EntrarPorPerfil() {
                   p.email === ultimo ? 'border-acento bg-acento-claro' : 'border-borde hover:bg-fondo'
                 }`}
               >
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-acento text-[18px] font-semibold text-white">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-acento text-titulo font-semibold text-white">
                   {p.nombre.charAt(0).toUpperCase()}
                 </span>
-                <span className="text-[18px] font-medium">{entrando === p.email ? 'Entrando…' : p.nombre}</span>
+                <span className="text-titulo font-normal">{entrando === p.email ? 'Entrando…' : p.nombre}</span>
               </button>
             ))}
           </div>
@@ -108,7 +108,7 @@ function EntrarPorPerfil() {
           />
         </label>
         <ErrorEntrada>{error}</ErrorEntrada>
-        <button type="submit" className="boton-primario w-full py-3.5 text-[17px]">Entrar</button>
+        <button type="submit" className="boton-primario w-full py-3.5 text-base">Entrar</button>
       </form>
     </Marco>
   )
@@ -147,7 +147,7 @@ function EntrarConEmail() {
           <input className="campo" type="password" autoComplete="current-password" value={contrasena} onChange={(e) => setContrasena(e.target.value)} />
         </label>
         <ErrorEntrada>{error}</ErrorEntrada>
-        <button type="submit" className="boton-primario w-full py-3.5 text-[17px]" disabled={entrando}>
+        <button type="submit" className="boton-primario w-full py-3.5 text-base" disabled={entrando}>
           {entrando ? 'Entrando…' : 'Entrar'}
         </button>
       </form>

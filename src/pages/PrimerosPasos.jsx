@@ -40,10 +40,10 @@ function ListaCuentas({ cuentas }) {
   return (
     <ul className="mb-3 divide-y divide-borde rounded-xl border border-borde px-3.5">
       {cuentas.map((c) => (
-        <li key={c.id} className="flex items-center justify-between gap-3 py-2.5 text-[15px]">
+        <li key={c.id} className="flex items-center justify-between gap-3 py-2.5 text-base">
           <span className="min-w-0">
-            <span className="block truncate font-medium">{c.nombre}</span>
-            <span className="block truncate text-[13px] text-suave">{detalleCuenta(c)}</span>
+            <span className="block break-words font-normal">{c.nombre}</span>
+            <span className="block break-words text-chico text-suave">{detalleCuenta(c)}</span>
           </span>
           {esTarjeta(c)
             ? (c.limite ? <span className="text-suave">Límite <Monto valor={c.limite} /></span> : <span className="text-suave">Sin límite cargado</span>)
@@ -149,7 +149,7 @@ export default function PrimerosPasos() {
       <Encabezado titulo="Primeros pasos" volver="/" conMes={false} />
       <div className="space-y-4 px-4 py-4 md:max-w-3xl md:px-10 md:py-0">
         <Tarjeta className="p-5">
-          <p className="text-[15px] text-suave">
+          <p className="text-base text-suave">
             Para arrancar, la app necesita saber con qué cuentas y tarjetas se manejan. Lo cargan ustedes, a su ritmo:
             nada es obligatorio y todo se puede cambiar después. Pueden usar la app aunque falten pasos.
           </p>
@@ -157,7 +157,7 @@ export default function PrimerosPasos() {
             <div className="h-2 flex-1 overflow-hidden rounded-full bg-relleno">
               <div className="h-full rounded-full bg-acento transition-all" style={{ width: `${(avance.hechos / avance.total) * 100}%` }} />
             </div>
-            <span className="text-[14px] font-semibold">{avance.hechos} de {avance.total}</span>
+            <span className="text-chico font-semibold">{avance.hechos} de {avance.total}</span>
           </div>
         </Tarjeta>
 
@@ -173,23 +173,23 @@ export default function PrimerosPasos() {
                     aria-expanded={desplegado}
                     onClick={() => setAbierto(desplegado ? null : p.clave)}
                   >
-                    <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[14px] font-semibold ${p.hecho ? 'bg-positivo text-white' : 'border border-borde text-suave'}`}>
+                    <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-chico font-semibold ${p.hecho ? 'bg-positivo text-white' : 'border border-borde text-suave'}`}>
                       {p.hecho ? <Check size={16} strokeWidth={2.5} /> : i + 1}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[16px] font-medium">{p.titulo}</span>
-                      {p.marcado && !p.listo && <span className="block text-[13px] text-suave">Marcado como resuelto</span>}
+                      <span className="block text-base font-normal">{p.titulo}</span>
+                      {p.marcado && !p.listo && <span className="block text-chico text-suave">Marcado como resuelto</span>}
                     </span>
                     <ChevronDown size={18} className={`shrink-0 text-suave transition-transform ${desplegado ? 'rotate-180' : ''}`} />
                   </button>
                   {desplegado && (
                     <div className="border-t border-borde px-5 py-4">
-                      <p className="mb-3 text-[15px] text-suave">{p.texto}</p>
+                      <p className="mb-3 text-base text-suave">{p.texto}</p>
                       {cuerpo(p)}
                       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
-                        {!p.hecho && p.manual && <button type="button" className="text-[15px] font-semibold text-acento" onClick={() => marcar(p.clave, true)}>{p.manual}</button>}
-                        {!p.hecho && p.omitir && <button type="button" className="text-[15px] text-suave underline" onClick={() => marcar(p.clave, true)}>{p.omitir}</button>}
-                        {p.marcado && !p.listo && <button type="button" className="text-[15px] text-suave underline" onClick={() => marcar(p.clave, false)}>Volver a dejarlo pendiente</button>}
+                        {!p.hecho && p.manual && <button type="button" className="text-base font-semibold text-acento" onClick={() => marcar(p.clave, true)}>{p.manual}</button>}
+                        {!p.hecho && p.omitir && <button type="button" className="text-base text-suave underline" onClick={() => marcar(p.clave, true)}>{p.omitir}</button>}
+                        {p.marcado && !p.listo && <button type="button" className="text-base text-suave underline" onClick={() => marcar(p.clave, false)}>Volver a dejarlo pendiente</button>}
                       </div>
                     </div>
                   )}
@@ -203,7 +203,7 @@ export default function PrimerosPasos() {
           <button type="button" className={avance.completa ? 'boton-primario' : 'boton-fantasma'} onClick={cerrar}>
             {avance.completa ? 'Listo, a usar la app' : 'No mostrar más esta guía'}
           </button>
-          <p className="mt-1 text-[13px] text-suave">Siempre queda en Ajustes → Primeros pasos.</p>
+          <p className="mt-1 text-chico text-suave">Siempre queda en Ajustes → Primeros pasos.</p>
         </div>
       </div>
       <HojaCuenta abierta={Boolean(alta)} tipoInicial={alta ?? 'banco'} onCerrar={() => setAlta(null)} />
