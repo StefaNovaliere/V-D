@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ChevronDown } from 'lucide-react'
 import { useStore, quienCargo } from '../store/useStore.js'
-import { AREA, AREAS_DE_CARGA } from '../lib/areas.js'
+import { AREA, AREAS_CON_INGRESOS, AREAS_DE_CARGA } from '../lib/areas.js'
 import { fechaCorta, hoy, nombreMes, sumarMeses, tituloMes } from '../lib/fechas.js'
 import { formatearEntrada, leerMonto, montoAEntrada, plata } from '../lib/formato.js'
 import { Chips, Interruptor, Monto, Rotulo, Segmentado, Tarjeta } from '../components/ui.jsx'
@@ -101,7 +101,12 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
   const usaDolares = Boolean(configuracion?.usa_dolares) || cuentas.some((c) => c.moneda === 'USD')
 
   const [tipo, setTipo] = useState(existente?.tipo ?? (esTarjeta(cuentaDeEntrada) ? 'gasto' : tipoInicial))
-  const [area, setArea] = useState(existente?.area ?? areaInicial ?? (AREAS_DE_CARGA.includes(ultimos.area) ? ultimos.area : 'casa'))
+  const [area, setArea] = useState(() => {
+    if (existente) return existente.area
+    const elegida = areaInicial ?? (AREAS_DE_CARGA.includes(ultimos.area) ? ultimos.area : 'casa')
+    // Un ingreso nuevo siempre es del estudio.
+    return tipoInicial === 'ingreso' && !esTarjeta(cuentaDeEntrada) && !AREAS_CON_INGRESOS.includes(elegida) ? AREAS_CON_INGRESOS[0] : elegida
+  })
   const cuentaDeSiempre = (queTipo) => {
     const c = cuentas.find((x) => x.id === ultimos[queTipo] && x.activa && x.moneda === 'ARS')
     return c && !(queTipo === 'ingreso' && esTarjeta(c)) ? c.id : null
@@ -216,6 +221,11 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
 
   function cambiarTipo(nuevo) {
     setTipo(nuevo)
+    // Los ingresos son del estudio: la casa solo tiene gastos.
+    if (nuevo === 'ingreso' && !AREAS_CON_INGRESOS.includes(area)) {
+      setArea(AREAS_CON_INGRESOS[0])
+      setReparto({ activo: false, areas: {} })
+    }
     setCategoriaId(null)
     setPersonaId(null)
     if (nuevo === 'ingreso') {
@@ -357,7 +367,11 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
   const disponibleTarjeta = tarjeta && tarjeta.limite !== null && tarjeta.limite !== undefined
     ? Number(tarjeta.limite) - (saldos[tarjeta.id]?.saldo ?? 0) : null
   // Camiones aparece solo si se está corrigiendo algo que ya estaba cargado ahí.
-  const opcionesArea = [...AREAS_DE_CARGA, ...(existente?.area === 'camiones' ? ['camiones'] : [])].map(opcionDeArea)
+  // En un ingreso, solo el estudio (más el área que ya tenía, si se está corrigiendo uno viejo).
+  const opcionesArea = [...new Set([
+    ...(tipo === 'ingreso' ? AREAS_CON_INGRESOS : AREAS_DE_CARGA),
+    ...(existente && (existente.area === 'camiones' || tipo === 'ingreso') ? [existente.area] : []),
+  ])].map(opcionDeArea)
   const resumenOpciones = [
     fecha === hoy() ? 'Hoy' : fechaCorta(fecha),
     nota.trim() ? 'con nota' : 'sin nota',
@@ -451,10 +465,16 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
             )}
           </div>
 
-          <div>
-            <Rotulo className="mb-2">{tipo === 'gasto' ? '¿De qué es el gasto?' : '¿De dónde entra?'}</Rotulo>
-            <Segmentado opciones={opcionesArea} valor={area} onCambio={cambiarArea} etiqueta="Área" />
-          </div>
+          {opcionesArea.length > 1 ? (
+            <div>
+              <Rotulo className="mb-2">{tipo === 'gasto' ? '¿De qué es el gasto?' : '¿De dónde entra?'}</Rotulo>
+              <Segmentado opciones={opcionesArea} valor={area} onCambio={cambiarArea} etiqueta="Área" />
+            </div>
+          ) : (
+            <p className="text-chico text-suave">
+              Es un ingreso del estudio. La casa no tiene ingresos y lo de los camiones llega solo desde Mis Cargas.
+            </p>
+          )}
           <div>
             <Rotulo className="mb-2.5">Categoría{hayMasCategorias && !todasCategorias ? ' · las que más usan' : ''}</Rotulo>
             <Chips opciones={categoriasVisibles} valor={categoriaId} onCambio={elegirCategoria} color={area} />
