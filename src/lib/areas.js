@@ -5,6 +5,10 @@ export const AREAS = ['estudio', 'camiones', 'casa']
 // llega todo desde Mis Cargas, para no anotar lo mismo en dos lugares.
 export const AREAS_DE_CARGA = ['casa', 'estudio']
 
+// Dónde se puede cargar un ingreso a mano: solo en el estudio. La casa no
+// tiene ingresos, solo gastos, y lo que dejan los camiones llega de Mis Cargas.
+export const AREAS_CON_INGRESOS = ['estudio']
+
 // Clases completas (Tailwind no ve clases armadas con template strings).
 export const AREA = {
   casa: {
