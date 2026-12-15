@@ -4,10 +4,12 @@
 
 import { hoy, sumarMeses, ultimoDia } from '../fechas.js'
 import { siguienteVencimiento } from '../calculos.js'
+import { calcularResumenes, calcularSaldos, repartir, resumenDe } from '../cuentas.js'
 import { crearSemilla, DADORES_DEMO, HOGAR, LAURA, nuevoId, PATENTES_DEMO, saldoDemoMisCargas } from './semilla.js'
 
-// v2: suma por cobrar, comprobantes y gastos fijos automáticos.
-const CLAVE = 'cuentas-familia-demo-v2'
+// v3: suma cuentas, tarjetas, cheques y pases entre cuentas.
+const CLAVE = 'cuentas-familia-demo-v5'
+const CLAVE_VACIA = 'cuentas-familia-demo-vacia'
 const CLAVE_ARCHIVOS = 'cuentas-familia-demo-archivos'
 
 function leer() {
@@ -43,11 +45,25 @@ function cumple(fila, { eq = {}, gte = {}, lte = {}, no = {}, en = {} }) {
 export function crearDemo() {
   let datos = leer()
   if (!datos) {
-    datos = { tablas: crearSemilla(), misCargas: { conectado: true, url: 'https://demo.mis-cargas.app', syncs: [] } }
+    const vacia = localStorage.getItem(CLAVE_VACIA) === '1'
+    const tablas = crearSemilla()
+    if (vacia) {
+      // "Empezar de cero": queda el hogar con sus categorías y nada más,
+      // como la van a encontrar el primer día.
+      const quedan = new Set(['households', 'household_members', 'categorias', 'conceptos_deducibles', 'configuracion'])
+      for (const t of Object.keys(tablas)) if (!quedan.has(t)) tablas[t] = []
+      tablas.configuracion = tablas.configuracion.map((c) => ({
+        ...c, usa_dolares: false, cotizacion_usd: null, pasos_omitidos: [], guia_cerrada: false,
+      }))
+    }
+    datos = {
+      tablas,
+      misCargas: vacia ? { conectado: false, url: null, syncs: [] } : { conectado: true, url: 'https://demo.mis-cargas.app', syncs: [] },
+    }
     guardar(datos)
   }
   const t = datos.tablas
-  for (const tabla of ['por_cobrar', 'comprobantes', 'push_suscripciones']) t[tabla] ??= []
+  for (const tabla of ['por_cobrar', 'comprobantes', 'push_suscripciones', 'cuentas', 'cheques', 'transferencias']) t[tabla] ??= []
   const persistir = () => guardar(datos)
 
   // Los archivos de la demo van al navegador como data URL; si no entran
@@ -71,14 +87,35 @@ export function crearDemo() {
       return {
         nota: null, persona_id: null, gasto_fijo_id: null, patente: null,
         concepto_deducible_id: null, ref_externa: null, origen: 'manual', periodo: null,
-        creado_por: LAURA, updated_at: ahora, ...base,
+        cuenta_id: null, moneda: 'ARS', monto_original: null, cotizacion: null, fecha_compra: null,
+        resumen: null, compra_id: null, cuota_numero: null, cuotas_total: null, grupo_id: null,
+        cheque_id: null, creado_por: LAURA, updated_at: ahora, ...base,
       }
     }
     if (tabla === 'gastos_fijos') {
       return {
         tipo: 'gasto', detalle: null, patente: null, persona_id: null,
-        frecuencia: 'mensual', es_impositivo: false, activo: true, automatico: false, ...base,
+        frecuencia: 'mensual', es_impositivo: false, activo: true, automatico: false,
+        cuenta_id: null, reparto: null, ...base,
       }
+    }
+    if (tabla === 'cuentas') {
+      return {
+        banco: null, clase: null, moneda: 'ARS', saldo_inicial: 0, descubierto: null, limite: null,
+        dia_cierre: null, dia_vencimiento: null, cuenta_pago_id: null, activa: true, orden: 0, ...base,
+      }
+    }
+    if (tabla === 'cheques') {
+      return {
+        cuenta_id: null, banco: null, numero: null, fecha_emision: null, contraparte: null,
+        estado: 'pendiente', fecha_estado: null, nota: null, creado_por: LAURA, ...base,
+      }
+    }
+    if (tabla === 'transferencias') {
+      return { tipo: 'transferencia', resumen: null, nota: null, creado_por: LAURA, ...base }
+    }
+    if (tabla === 'categorias') {
+      return { clave: null, orden: 50, activa: true, cuenta_monotributo: false, concepto_deducible_id: null, ...base }
     }
     if (tabla === 'por_cobrar') {
       return {
@@ -99,10 +136,27 @@ export function crearDemo() {
         throw new Error('La categoría no corresponde a esa área.')
       }
       if (fila.gasto_fijo_id && fila.periodo && t.movimientos.some(
-        (m) => m.id !== fila.id && m.gasto_fijo_id === fila.gasto_fijo_id && m.periodo === fila.periodo,
+        (m) => m.id !== fila.id && m.gasto_fijo_id === fila.gasto_fijo_id && m.periodo === fila.periodo && m.area === fila.area,
       )) {
         throw new Error('Ese vencimiento ya figura pagado. Fijate en los movimientos del mes.')
       }
+      if (fila.moneda === 'USD' && !(Number(fila.monto_original) > 0 && Number(fila.cotizacion) > 0)) {
+        throw new Error('Falta el monto en dólares o la cotización.')
+      }
+    }
+    if (tabla === 'cuentas') {
+      if (t.cuentas.some((c) => c.id !== fila.id && c.nombre.toLowerCase() === fila.nombre.toLowerCase())) {
+        throw new Error('Ya hay una cuenta o tarjeta con ese nombre.')
+      }
+    }
+    if (tabla === 'categorias') {
+      if (t.categorias.some((c) => c.id !== fila.id && c.area === fila.area && c.tipo === fila.tipo
+        && c.nombre.toLowerCase() === fila.nombre.toLowerCase())) {
+        throw new Error('Ya hay una categoría con ese nombre en esa área.')
+      }
+    }
+    if (tabla === 'transferencias' && fila.origen_id === fila.destino_id) {
+      throw new Error('Elegí dos cuentas distintas.')
     }
   }
 
@@ -141,6 +195,30 @@ export function crearDemo() {
       return copia(nueva)
     },
 
+    async insertarVarios(tabla, filas) {
+      await esperar()
+      const nuevas = filas.map((f) => completar(tabla, f))
+      // Entran todas o ninguna, como en la base.
+      nuevas.forEach((n) => validar(tabla, n))
+      t[tabla] ??= []
+      t[tabla].push(...nuevas)
+      persistir()
+      return copia(nuevas)
+    },
+
+    async actualizarDonde(tabla, eq, cambios) {
+      await esperar()
+      const filas = t[tabla].filter((f) => cumple(f, { eq }))
+      filas.forEach((f) => Object.assign(f, cambios))
+      persistir()
+      return copia(filas)
+    },
+
+    async borrarDonde(tabla, eq) {
+      const ids = t[tabla].filter((f) => cumple(f, { eq })).map((f) => f.id)
+      for (const id of ids) await this.borrar(tabla, id)
+    },
+
     async actualizar(tabla, id, cambios, campoId = 'id') {
       await esperar()
       const fila = t[tabla].find((f) => f[campoId] === id)
@@ -158,7 +236,22 @@ export function crearDemo() {
 
     async borrar(tabla, id) {
       await esperar()
+      if (tabla === 'categorias' && (t.movimientos.some((m) => m.categoria_id === id) || t.gastos_fijos.some((g) => g.categoria_id === id))) {
+        const e = new Error('No se puede borrar porque está en uso.')
+        e.enUso = true
+        throw e
+      }
       t[tabla] = t[tabla].filter((f) => f.id !== id)
+      if (tabla === 'cheques') {
+        t.movimientos = t.movimientos.filter((m) => m.cheque_id !== id)
+      }
+      if (tabla === 'cuentas') {
+        t.movimientos.forEach((m) => { if (m.cuenta_id === id) m.cuenta_id = null })
+        t.gastos_fijos.forEach((g) => { if (g.cuenta_id === id) g.cuenta_id = null })
+        t.cheques.forEach((q) => { if (q.cuenta_id === id) q.cuenta_id = null })
+        t.cuentas.forEach((c) => { if (c.cuenta_pago_id === id) c.cuenta_pago_id = null })
+        t.transferencias = t.transferencias.filter((x) => x.origen_id !== id && x.destino_id !== id)
+      }
       // Lo que hace ON DELETE en la base
       if (tabla === 'personas') {
         t.gastos_fijos = t.gastos_fijos.filter((g) => g.persona_id !== id)
@@ -192,8 +285,15 @@ export function crearDemo() {
           ultimo_detalle: ultima?.detalle ?? null,
         }]
       }
+      if (nombre === 'saldos_cuentas') {
+        const s = calcularSaldos(t.cuentas, t.movimientos, t.transferencias, t.cheques, hoy())
+        return Object.entries(s).map(([cuenta_id, v]) => ({ cuenta_id, ...v }))
+      }
+      if (nombre === 'resumenes_tarjetas') {
+        return calcularResumenes(t.cuentas, t.movimientos, args.p_desde)
+      }
       if (nombre === 'cargar_fijos_vencidos') {
-        // Lo mismo que cargar_fijos_vencidos_de() en 06_mejoras.sql
+        // Lo mismo que cargar_fijos_vencidos_de() en 08_cuentas.sql
         const hoyIso = hoy()
         let cargados = 0
         for (const g of t.gastos_fijos) {
@@ -202,13 +302,30 @@ export function crearDemo() {
           while (g.proximo_vencimiento <= hoyIso && vueltas < 24) {
             const ya = t.movimientos.some((m) => m.gasto_fijo_id === g.id && m.periodo === g.proximo_vencimiento)
             if (!ya) {
-              const cat = t.categorias.find((c) => c.id === g.categoria_id)
-              t.movimientos.push(completar('movimientos', {
-                tipo: 'gasto', area: g.area, categoria_id: g.categoria_id, monto: g.monto,
-                fecha: g.proximo_vencimiento, nota: g.concepto, creado_por: null, origen: 'fijo',
-                persona_id: g.persona_id, gasto_fijo_id: g.id, patente: g.patente,
-                concepto_deducible_id: cat?.concepto_deducible_id ?? null, periodo: g.proximo_vencimiento,
-              }))
+              const cuenta = t.cuentas.find((c) => c.id === g.cuenta_id)
+              const comun = {
+                tipo: 'gasto', fecha: g.proximo_vencimiento, nota: g.concepto, creado_por: null, origen: 'fijo',
+                gasto_fijo_id: g.id, periodo: g.proximo_vencimiento, cuenta_id: g.cuenta_id ?? null,
+                resumen: cuenta?.tipo === 'tarjeta' ? resumenDe(g.proximo_vencimiento, cuenta) : null,
+              }
+              if (Array.isArray(g.reparto) && g.reparto.length > 1) {
+                const grupo = nuevoId()
+                const montos = repartir(g.monto, g.reparto)
+                g.reparto.forEach((p, i) => {
+                  if (!(montos[i] > 0)) return
+                  t.movimientos.push(completar('movimientos', {
+                    ...comun, area: p.area, categoria_id: p.categoria_id, monto: montos[i], grupo_id: grupo,
+                    patente: p.area === 'camiones' ? g.patente : null,
+                  }))
+                })
+              } else {
+                const cat = t.categorias.find((c) => c.id === g.categoria_id)
+                t.movimientos.push(completar('movimientos', {
+                  ...comun, area: g.area, categoria_id: g.categoria_id, monto: g.monto,
+                  persona_id: g.persona_id, patente: g.patente,
+                  concepto_deducible_id: cat?.concepto_deducible_id ?? null,
+                }))
+              }
               cargados++
             }
             g.proximo_vencimiento = siguienteVencimiento(g.proximo_vencimiento, g.frecuencia)
@@ -301,7 +418,9 @@ export function crearDemo() {
       try { localStorage.setItem(CLAVE_ARCHIVOS, JSON.stringify(guardados)) } catch { /* nada */ }
     },
 
-    reiniciar() {
+    reiniciar({ vacia = false } = {}) {
+      if (vacia) localStorage.setItem(CLAVE_VACIA, '1')
+      else localStorage.removeItem(CLAVE_VACIA)
       localStorage.removeItem(CLAVE)
       localStorage.removeItem(CLAVE_ARCHIVOS)
     },

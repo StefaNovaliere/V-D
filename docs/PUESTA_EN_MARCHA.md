@@ -118,3 +118,47 @@ Resumen anual, proyección de fin de mes, carga rápida y plata por cobrar del
 estudio andan solos. La comparación con inflación usa el IPC del INDEC a
 través de `/api/ipc` (está en `vercel.json`); si la API no responde, esa línea
 simplemente no aparece.
+
+# Cuentas, tarjetas, cheques y dólares (tercera tanda)
+
+Lo que pidieron en la reunión: cuentas de banco y efectivo con saldo, tarjetas
+con límite, cuotas y resúmenes, cheques propios y recibidos, reparto de un
+gasto entre áreas, pesos y dólares, buscador y filtros, y la guía de primeros
+pasos para que ellos carguen sus datos.
+
+## E. Supabase de esta app
+
+- [ ] SQL Editor: correr `supabase/03_datos_iniciales.sql` de nuevo (agrega
+      categorías nuevas; no toca las que ya están).
+- [ ] SQL Editor: correr `supabase/08_cuentas.sql`.
+- [ ] Opcional: correr `supabase/tests/cuentas_test.sql`; tiene que mostrar
+      `CUENTAS OK` (termina en `ROLLBACK`, no deja nada).
+- [ ] Redesplegar `recordatorios-diarios` (ahora también avisa resúmenes de
+      tarjeta y cheques), con "Enforce JWT verification" desactivado.
+- [ ] Vercel: deploy de la rama. No hay variables nuevas.
+
+## F. Primer uso (lo hacen ellos)
+
+Al entrar aparece arriba **Primeros pasos**. Ahí cargan, a su ritmo y sin que
+nadie más vea esos datos: efectivo y cuentas de banco con el saldo de hoy,
+tarjetas (límite, día de cierre y de vencimiento), las cuotas que ya venían
+pagando, los cheques dando vueltas, si usan dólares, categorías, gastos fijos,
+sueldos, Mis Cargas y avisos. Cada paso se puede saltear ("no lo usamos") y la
+guía queda siempre en Ajustes.
+
+Para arrancar el año de cero no hay que borrar nada: el hogar nuevo ya nace
+vacío. En el modo demostración, Ajustes → "Empezar de cero, como el primer
+día" muestra cómo lo van a ver.
+
+## G. Mis Cargas
+
+- [ ] Pasarle `docs/mis-cargas/CONTRATO.md` a la sesión de Mis Cargas para que
+      confirme que la llave y el endpoint que ya existen lo cumplen.
+- [ ] El dueño de los camiones genera la llave en Mis Cargas y la pega en
+      Ajustes → Mis Cargas (o desde el paso "Conectar Mis Cargas" de la guía).
+
+## H. Lo que quedó apagado
+
+No lo pidieron, así que no se ve, pero el código sigue ahí: monotributo,
+deducibles, resumen anual, inflación, plata por cobrar, comprobantes y carpeta
+para el contador. Se prenden de a uno en `src/lib/funciones.js`.

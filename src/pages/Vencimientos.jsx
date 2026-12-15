@@ -1,16 +1,21 @@
 import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { useStore } from '../store/useStore.js'
 import Encabezado from '../components/Encabezado.jsx'
 import { ListaVencimientos } from '../components/Listas.jsx'
 import { HojaGastoFijo, HojaPagar } from '../components/Pagos.jsx'
+import { HojaPagarTarjeta } from '../components/Cuentas.jsx'
+import { compromisos, compromisosComoVencimientos, mezclarVencimientos } from '../lib/cuentas.js'
 import { ATAJOS_IMPOSITIVOS } from '../lib/areas.js'
-import { Hoja, Monto, Rotulo, Segmentado, Tarjeta, Vacio } from '../components/ui.jsx'
+import { Hoja, Monto, Rotulo, Tarjeta, Vacio } from '../components/ui.jsx'
 import { proximosVencimientos } from '../lib/calculos.js'
 import { hoy, mesDe, tituloMes } from '../lib/fechas.js'
 
 const FILTROS = [
   { valor: 'todos', nombre: 'Todos' },
+  { valor: 'fijos', nombre: 'Gastos fijos' },
+  { valor: 'tarjetas', nombre: 'Tarjetas y cheques' },
   { valor: 'impositivos', nombre: 'Impositivos' },
 ]
 
@@ -21,7 +26,13 @@ const FILTROS = [
  */
 export default function Vencimientos() {
   const gastosFijos = useStore((s) => s.gastosFijos)
+  const cuentas = useStore((s) => s.cuentas)
+  const saldos = useStore((s) => s.saldos)
+  const resumenes = useStore((s) => s.resumenes)
+  const cheques = useStore((s) => s.cheques)
+  const navegar = useNavigate()
   const [filtro, setFiltro] = useState('todos')
+  const [pagarTarjeta, setPagarTarjeta] = useState(null)
   const [elegido, setElegido] = useState(null)
   const [pagando, setPagando] = useState(null)
   const [editando, setEditando] = useState(null) // {fijo?, inicial?}
@@ -29,8 +40,17 @@ export default function Vencimientos() {
 
   const lista = useMemo(() => {
     const todos = proximosVencimientos(gastosFijos, hoy())
-    return filtro === 'impositivos' ? todos.filter((g) => g.es_impositivo) : todos
-  }, [gastosFijos, filtro])
+    if (filtro === 'impositivos') return todos.filter((g) => g.es_impositivo)
+    if (filtro === 'fijos') return todos
+    const comps = compromisosComoVencimientos(compromisos(cuentas, saldos, resumenes, cheques, hoy()))
+    return filtro === 'tarjetas' ? comps : mezclarVencimientos(todos, comps)
+  }, [gastosFijos, filtro, cuentas, saldos, resumenes, cheques])
+
+  function elegir(v) {
+    if (v.clase === 'tarjeta') setPagarTarjeta(v)
+    else if (v.clase) navegar('/cheques')
+    else setElegido(v)
+  }
 
   const porMes = useMemo(() => {
     const grupos = new Map()
@@ -42,7 +62,7 @@ export default function Vencimientos() {
   }, [lista])
 
   const inactivos = gastosFijos.filter((g) => !g.activo)
-  const totalProximos30 = lista.filter((v) => v.dias <= 30).reduce((t, v) => t + Number(v.monto), 0)
+  const totalProximos30 = lista.filter((v) => v.dias <= 30 && !v.entra).reduce((t, v) => t + Number(v.monto), 0)
 
   return (
     <>
@@ -52,10 +72,23 @@ export default function Vencimientos() {
         acciones={<button type="button" className="boton-secundario" onClick={() => setEditando({})}><Plus size={18} /> Nuevo vencimiento</button>}
       />
       <div className="space-y-4 px-4 py-4 md:max-w-3xl md:px-10 md:py-0">
-        <Segmentado opciones={FILTROS} valor={filtro} onCambio={setFiltro} etiqueta="Qué vencimientos ver" />
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Qué vencimientos ver">
+          {FILTROS.map((f) => (
+            <button
+              key={f.valor}
+              type="button"
+              role="radio"
+              aria-checked={filtro === f.valor}
+              onClick={() => setFiltro(f.valor)}
+              className={`chip ${filtro === f.valor ? 'border-acento bg-acento-claro font-semibold text-acento' : 'border-borde bg-white'}`}
+            >
+              {f.nombre}
+            </button>
+          ))}
+        </div>
 
         <div className="flex items-center justify-between gap-3 text-[15px] text-suave">
-          <span>Próximos 30 días: <Monto valor={totalProximos30} className="font-semibold text-tinta" /></span>
+          <span>A pagar en 30 días: <Monto valor={totalProximos30} className="font-semibold text-tinta" /></span>
           <button type="button" className="boton-fantasma px-2 py-1 md:hidden" onClick={() => setEditando({})}>
             <Plus size={16} /> Nuevo
           </button>
@@ -78,10 +111,10 @@ export default function Vencimientos() {
         {porMes.length ? porMes.map(([mes, items]) => (
           <Tarjeta key={mes} className="px-5 pt-4 md:px-6">
             <Rotulo>{tituloMes(mes)}</Rotulo>
-            <ListaVencimientos vencimientos={items} onElegir={setElegido} mostrarDias={10} />
+            <ListaVencimientos vencimientos={items} onElegir={elegir} mostrarDias={10} />
           </Tarjeta>
         )) : (
-          <Tarjeta className="px-5"><Vacio>{filtro === 'impositivos' ? 'Todavía no cargaron vencimientos impositivos.' : 'No hay vencimientos cargados.'}</Vacio></Tarjeta>
+          <Tarjeta className="px-5"><Vacio>{filtro === 'impositivos' ? 'Todavía no cargaron vencimientos impositivos.' : 'No hay nada por vencer.'}</Vacio></Tarjeta>
         )}
 
         {inactivos.length > 0 && (
@@ -118,6 +151,7 @@ export default function Vencimientos() {
           </div>
         )}
       </Hoja>
+      <HojaPagarTarjeta tarjeta={pagarTarjeta?.cuenta ?? null} resumen={pagarTarjeta?.resumen} onCerrar={() => setPagarTarjeta(null)} />
       <HojaPagar key={pagando?.id ?? 'nada'} fijo={pagando} onCerrar={() => setPagando(null)} />
       <HojaGastoFijo abierta={Boolean(editando)} fijo={editando?.fijo} inicial={editando?.inicial} onCerrar={() => setEditando(null)} />
     </>

@@ -115,19 +115,28 @@ function GastosFijos({ area, mes, movimientos }) {
   )
 }
 
-function Desglose({ r }) {
+function Desglose({ r, area }) {
   const filas = desglose(r, 50)
   return (
     <Tarjeta className="px-5 py-5 md:px-6">
       <Rotulo>Por categoría</Rotulo>
+      <p className="text-[13px] text-suave">Tocá una para ver el detalle.</p>
       {filas.length ? (
         <ul className="mt-2">
           {filas.map((f) => (
-            <li key={f.categoria_id ?? f.nombre} className="flex items-baseline justify-between gap-3 py-1.5 text-[16px]">
-              <span className={f.tipo === 'ingreso' ? 'font-medium' : 'text-suave'}>
-                {f.nombre} <span className="text-[13px] text-suave">({f.cantidad})</span>
-              </span>
-              <Monto valor={f.monto} tipo={f.tipo === 'gasto' ? 'gasto' : undefined} className="text-tinta" />
+            <li key={f.categoria_id ?? f.nombre}>
+              <Link
+                to={f.categoria_id ? `/movimientos?area=${area}&categoria=${f.categoria_id}` : `/movimientos?area=${area}`}
+                className="flex items-baseline justify-between gap-3 py-2 text-[16px] hover:bg-fondo/60 md:-mx-2 md:rounded-lg md:px-2"
+              >
+                <span className={f.tipo === 'ingreso' ? 'font-medium' : 'text-suave'}>
+                  {f.nombre} <span className="text-[13px] text-suave">({f.cantidad})</span>
+                </span>
+                <span className="flex items-baseline gap-1.5">
+                  <Monto valor={f.monto} tipo={f.tipo === 'gasto' ? 'gasto' : undefined} className="text-tinta" />
+                  <span className="text-acento">›</span>
+                </span>
+              </Link>
             </li>
           ))}
         </ul>
@@ -179,7 +188,8 @@ export default function Area() {
             </Tarjeta>
           )}
           <GastosFijos area={area} mes={mes} movimientos={movimientos} />
-          {esCamiones ? quedo : <Desglose r={r} />}
+          {esCamiones && quedo}
+          <Desglose r={r} area={area} />
           {deudas.length > 0 && (
             <Link to="/por-cobrar" className="tarjeta flex items-center justify-between gap-3 px-5 py-4 md:px-6">
               <span>
