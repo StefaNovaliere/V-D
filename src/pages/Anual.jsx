@@ -69,14 +69,14 @@ export default function Anual() {
             onCambio={setAnio}
           />
           {inflacion && (
-            <label className="flex items-center gap-3 text-[15px]">
+            <label className="flex items-center gap-3 text-base">
               <span>En pesos de {nombreMes(hasta)}</span>
               <Interruptor activo={ajustar} onCambio={setAjustar} etiqueta={`Mostrar en pesos de ${nombreMes(hasta)}`} />
             </label>
           )}
         </div>
         {ajusta && (
-          <p className="-mt-2 text-[13px] text-suave">
+          <p className="-mt-2 text-chico text-suave">
             Cada mes ajustado por el IPC del INDEC. Último dato publicado: {nombreMes(inflacion.ultimoPublicado)}
             {inflacion.estimados.length ? '; los meses siguientes se estiman con la última inflación mensual.' : '.'}
           </p>
@@ -90,14 +90,14 @@ export default function Anual() {
               {[['Entró', 'entro', false], ['Salió', 'salio', false], ['Quedó', 'quedo', true]].map(([titulo, campo, saldo]) => (
                 <div key={campo} className="flex items-baseline justify-between py-3 md:block md:py-0">
                   <Rotulo>{titulo}</Rotulo>
-                  <Monto valor={total(campo)} saldo={saldo} className="text-[20px] font-semibold md:mt-1 md:block md:text-[24px]" />
+                  <Monto valor={total(campo)} saldo={saldo} className="text-titulo font-semibold md:mt-1 md:block md:text-cifra" />
                 </div>
               ))}
             </Tarjeta>
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6">
               <Tarjeta className="px-4 py-5 md:px-6">
-                <h2 className="mb-3 text-[17px] font-semibold">Cuánto les quedó cada mes</h2>
+                <h2 className="mb-3 text-base font-semibold">Cuánto les quedó cada mes</h2>
                 <ColumnasSaldo
                   etiquetas={INICIALES}
                   datos={meses.map((m) => ({
@@ -107,20 +107,20 @@ export default function Anual() {
                 />
               </Tarjeta>
               <Tarjeta className="px-5 py-5 md:px-6">
-                <h2 className="mb-4 text-[17px] font-semibold">En qué se fue la plata</h2>
+                <h2 className="mb-4 text-base font-semibold">En qué se fue la plata</h2>
                 <BarrasCategorias filas={top} />
               </Tarjeta>
             </div>
 
             <Tarjeta className="overflow-x-auto px-4 py-4 md:px-6">
-              <table className="w-full text-[13px] md:text-[14px]">
+              <table className="w-full text-chico md:text-chico">
                 <caption className="rotulo mb-2 text-left">Mes por mes</caption>
                 <thead>
                   <tr className="text-left text-suave">
-                    <th className="py-2 font-medium">Mes</th>
-                    <th className="py-2 text-right font-medium">Entró</th>
-                    <th className="py-2 text-right font-medium">Salió</th>
-                    <th className="py-2 text-right font-medium">Quedó</th>
+                    <th className="py-2 font-normal">Mes</th>
+                    <th className="py-2 text-right font-normal">Entró</th>
+                    <th className="py-2 text-right font-normal">Salió</th>
+                    <th className="py-2 text-right font-normal">Quedó</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-borde">

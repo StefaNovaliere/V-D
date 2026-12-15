@@ -15,7 +15,7 @@ import { activarAvisos, avisoDePrueba, desactivarAvisos, estadoSoporte, suscripc
 function Seccion({ id, titulo, children }) {
   return (
     <Tarjeta id={id} className="scroll-mt-20 px-5 py-5 md:px-6">
-      <h2 className="mb-3 text-[18px] font-semibold">{titulo}</h2>
+      <h2 className="mb-3 text-titulo font-semibold">{titulo}</h2>
       {children}
     </Tarjeta>
   )
@@ -36,7 +36,7 @@ function MisCargas() {
     e.preventDefault()
     setError(null)
     if (!/^https:\/\//.test(url.trim())) return setError('La dirección tiene que empezar con https://')
-    if (!token.trim()) return setError('Pegá el token que te dio Mis Cargas.')
+    if (!token.trim()) return setError('Pegá el código de conexión que te dio Mis Cargas.')
     try {
       await conectar(url.trim(), token.trim())
       setEditando(false)
@@ -59,34 +59,33 @@ function MisCargas() {
 
   return (
     <Seccion id="mis-cargas" titulo="Mis Cargas">
-      <p className="text-[15px] text-suave">
+      <p className="text-base text-suave">
         Trae solo el ingreso limpio de cada camión por mes, así no hay que cargarlo a mano. En Mis Cargas, entrá a
-        Configuración → "Token para la app familiar", generá uno y pegalo acá.
+        Configuración → "Token para la app familiar", generá el código de conexión y pegalo acá.
       </p>
       {misCargas?.conectado && !editando ? (
         <div className="mt-4 space-y-3">
-          <div className="rounded-xl bg-fondo px-4 py-3 text-[15px]">
-            <div className="font-medium text-positivo">Conectada</div>
-            <div className="truncate text-suave">{misCargas.url}</div>
+          <div className="border-l border-control pl-3 text-base text-suave">
+            <div className="font-normal text-positivo">Conectada</div>
           </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" className="boton-primario" onClick={() => sincronizar({ meses: 6 })} disabled={sincronizando}>
               {sincronizando ? 'Actualizando…' : 'Actualizar últimos 6 meses'}
             </button>
-            <button type="button" className="boton-secundario" onClick={() => { setUrl(misCargas.url ?? ''); setEditando(true) }}>Cambiar token</button>
+            <button type="button" className="boton-secundario" onClick={() => { setUrl(misCargas.url ?? ''); setEditando(true) }}>Cambiar el código</button>
             <button type="button" className="boton-peligro" onClick={desconectar}>Desconectar</button>
           </div>
         </div>
       ) : (
         <form onSubmit={guardar} className="mt-4 space-y-3">
           <input className="campo" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://xxxx.supabase.co/functions/v1/ingreso-mensual" />
-          <input className="campo" value={token} onChange={(e) => setToken(e.target.value)} placeholder="Token" autoComplete="off" />
-          {error && <p role="alert" className="text-[15px] text-negativo">{error}</p>}
+          <input className="campo" value={token} onChange={(e) => setToken(e.target.value)} placeholder="Código de conexión" autoComplete="off" />
+          {error && <p role="alert" className="text-base text-negativo">{error}</p>}
           <div className="flex gap-2">
             <button type="submit" className="boton-primario">Conectar</button>
             {editando && <button type="button" className="boton-secundario" onClick={() => setEditando(false)}>Cancelar</button>}
           </div>
-          <p className="text-[13px] text-suave">El token se guarda en el servidor y no se vuelve a mostrar.</p>
+          <p className="text-chico text-suave">El código se guarda en el servidor y no se vuelve a mostrar.</p>
         </form>
       )}
     </Seccion>
@@ -123,25 +122,25 @@ function Avisos() {
 
   return (
     <Seccion id="avisos" titulo="Avisos al celular">
-      <p className="text-[15px] text-suave">
+      <p className="text-base text-suave">
         A la mañana avisa lo que vence en los próximos días (gastos fijos, resúmenes de tarjeta y cheques) y lo que se cargó solo. Se activa en cada celular o computadora.
       </p>
       {soporte.ok ? (
         <div className="mt-4 space-y-3">
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-borde px-3.5 py-3">
-            <span className="text-[15px]">Avisos en este dispositivo</span>
+          <div className="flex min-h-[2.75rem] items-center justify-between gap-3">
+            <span className="text-base">Avisos en este dispositivo</span>
             <Interruptor activo={Boolean(activos)} onCambio={(v) => !ocupado && cambiar(v)} etiqueta="Avisos en este dispositivo" />
           </div>
           {activos && (
-            <button type="button" className="boton-fantasma px-2 py-1 text-[14px]" onClick={() => avisoDePrueba().catch((e) => avisar(e.message, 'error'))}>
+            <button type="button" className="boton-fantasma px-2 py-1 text-chico" onClick={() => avisoDePrueba().catch((e) => avisar(e.message, 'error'))}>
               Ver cómo se ve un aviso
             </button>
           )}
         </div>
       ) : (
-        <p className="mt-3 rounded-xl bg-fondo px-4 py-3 text-[14px] text-suave">{soporte.motivo}</p>
+        <p className="mt-3 border-l border-control pl-3 text-chico text-suave">{soporte.motivo}</p>
       )}
-      <label className="mt-4 flex items-center justify-between gap-3 text-[15px]">
+      <label className="mt-4 flex items-center justify-between gap-3 text-base">
         <span>Avisar con anticipación de</span>
         <select
           className="campo w-auto py-2"
@@ -179,7 +178,7 @@ function Conceptos() {
 
   return (
     <Seccion id="deducibles" titulo="Conceptos deducibles de Ganancias">
-      <p className="text-[15px] text-suave">
+      <p className="text-base text-suave">
         Son los que aparecen al marcar un gasto como deducible. Vienen algunos de ejemplo: ajustalos con lo que diga el contador.
       </p>
       <ul className="mt-3 divide-y divide-borde">
@@ -195,7 +194,7 @@ function Conceptos() {
                 onKeyDown={(e) => e.key === 'Enter' && renombrar(c)}
               />
             ) : (
-              <button type="button" className={`flex-1 text-left text-[15px] ${c.activo ? '' : 'text-suave line-through'}`} onClick={() => { setEditandoId(c.id); setTexto(c.nombre) }}>
+              <button type="button" className={`flex-1 text-left text-base ${c.activo ? '' : 'text-suave line-through'}`} onClick={() => { setEditandoId(c.id); setTexto(c.nombre) }}>
                 {c.nombre}
               </button>
             )}
@@ -220,7 +219,7 @@ function Dolares() {
   return (
     <Seccion id="dolares" titulo="Pesos y dólares">
       <div className="flex items-center justify-between gap-3">
-        <span className="text-[15px]">Cargamos cosas en dólares</span>
+        <span className="text-base">Cargamos cosas en dólares</span>
         <Interruptor activo={Boolean(configuracion?.usa_dolares)} onCambio={(v) => guardar({ usa_dolares: v })} etiqueta="Cargamos cosas en dólares" />
       </div>
       {configuracion?.usa_dolares && (
@@ -232,7 +231,7 @@ function Dolares() {
           <button type="submit" className="boton-secundario py-3">Guardar</button>
         </form>
       )}
-      <p className="mt-3 text-[13px] text-suave">
+      <p className="mt-3 text-chico text-suave">
         Cada gasto o ingreso en dólares se convierte a pesos con la cotización que pongan en ese momento, y el saldo de
         las cuentas en dólares se lleva aparte, en dólares.
       </p>
@@ -251,7 +250,6 @@ const ENLACES = [
   FUNCIONES.deducibles && ['/deducibles', 'Deducibles de Ganancias'],
   FUNCIONES.monotributo && ['/monotributo', 'Control del monotributo'],
 ].filter(Boolean)
-const ENLACES_AREAS = [['/area/casa', 'Casa'], ['/area/estudio', 'Estudio'], ['/area/camiones', 'Camiones']]
 
 export default function Ajustes() {
   const miembros = useStore((s) => s.miembros)
@@ -267,7 +265,7 @@ export default function Ajustes() {
 
   const fila = ([to, nombre]) => (
     <li key={to}>
-      <Link to={to} className="flex items-center justify-between py-3.5 text-[16px]">
+      <Link to={to} className="flex items-center justify-between py-3.5 text-base">
         {nombre} <ChevronRight size={18} className="text-suave" />
       </Link>
     </li>
@@ -281,12 +279,11 @@ export default function Ajustes() {
           <Tarjeta className="px-5">
             <ul className="divide-y divide-borde">
               {ENLACES.map(fila)}
-              <span className="contents md:hidden">{ENLACES_AREAS.map(fila)}</span>
             </ul>
           </Tarjeta>
           {FUNCIONES.carpetaContador && (
             <Seccion titulo="Carpeta para el contador">
-              <p className="mb-3 text-[15px] text-suave">
+              <p className="mb-3 text-base text-suave">
                 Un Excel del mes elegido con una hoja por área y un resumen, listo para mandarle.
               </p>
               <BotonCarpetaContador />
@@ -301,14 +298,14 @@ export default function Ajustes() {
             <Rotulo className="mb-1">Ven y cargan los mismos datos</Rotulo>
             <ul className="divide-y divide-borde">
               {miembros.map((m) => (
-                <li key={m.user_id} className="flex justify-between py-2.5 text-[15px]">
+                <li key={m.user_id} className="flex justify-between py-2.5 text-base">
                   <span>{m.nombre}</span>
                   {m.user_id === usuario?.id && <span className="text-suave">Vos{usuario.email && !demo && !PERFILES.length ? ` · ${usuario.email}` : ''}</span>}
                 </li>
               ))}
             </ul>
             {demo ? (
-              <div className="mt-4 rounded-xl bg-fondo px-4 py-3 text-[14px] text-suave">
+              <div className="mt-4 border-l border-control pl-3 text-chico text-suave">
                 Modo demostración: los datos son de ejemplo y quedan solo en este navegador.
                 <button type="button" className="mt-2 block font-semibold text-acento" onClick={() => { db.reiniciar(); location.assign('/') }}>
                   Volver a los datos de ejemplo

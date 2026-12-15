@@ -8,61 +8,63 @@
     -webkit-tap-highlight-color: transparent;
   }
   body {
-    @apply bg-fondo text-tinta font-sans antialiased;
+    @apply bg-white text-tinta font-sans text-base antialiased;
   }
-  h1, h2 {
-    @apply font-titulo;
-    letter-spacing: -0.01em;
-  }
-  /* Los montos van en letra de máquina: todas las cifras miden lo mismo y las
-     columnas quedan alineadas, como en una planilla. */
+  /* Los montos: la misma letra, con cifras del mismo ancho para que las
+     columnas queden alineadas. Nunca se parten en dos renglones. */
   .num {
-    @apply font-mono;
     font-variant-numeric: tabular-nums;
-    letter-spacing: -0.045em;
-    font-feature-settings: 'zero' 0;
+    white-space: nowrap;
   }
   input, select, textarea, button {
     font: inherit;
   }
-  /* Los renglones de las listas, punteados como los de un talonario. */
-  .divide-borde > :not([hidden]) ~ :not([hidden]) {
-    border-top-style: dotted;
-    border-color: #b9af98;
+  input[type='checkbox'] {
+    accent-color: #1a4f9c;
   }
 }
 
 @layer components {
+  /* Una sección: título, filete y filas. Sin caja. */
+  /* Lo que antes era una caja ahora es un bloque con un filete arriba. */
   .tarjeta {
-    @apply bg-white border border-borde rounded-2xl;
-    box-shadow: 0 1px 0 #cdc4b0;
+    @apply border-t border-control;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
   }
-  /* El título de cada bloque: en cursiva, como anotado al margen. */
   .rotulo {
-    @apply font-titulo text-[14px] font-medium italic text-suave;
+    @apply text-chico text-suave;
   }
   .campo {
-    @apply w-full rounded-xl border border-[#b3a992] bg-white px-3.5 py-3 text-[16px] text-tinta
+    @apply w-full rounded-lg border border-control bg-white px-3 py-2.5 text-base text-tinta
       placeholder:text-suave/70 focus:outline-none focus:border-acento focus:ring-2 focus:ring-acento/20;
   }
   .boton {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-semibold
-      transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply inline-flex min-h-[2.75rem] items-center justify-center gap-2 rounded-lg px-4 text-base
+      transition-colors disabled:opacity-50 disabled:cursor-not-allowed md:min-h-[2.25rem];
   }
   .boton-primario {
-    @apply boton bg-tinta text-white hover:bg-black;
+    @apply boton bg-acento font-semibold text-white hover:bg-acento-oscuro;
   }
   .boton-secundario {
-    @apply boton bg-white text-tinta border border-[#b3a992] hover:bg-fondo;
+    @apply boton border border-control bg-white text-tinta hover:bg-banda;
   }
+  /* Un link con alto de botón, para que se pueda tocar con el dedo. */
   .boton-fantasma {
-    @apply boton text-acento underline decoration-acento/40 underline-offset-4 hover:bg-acento-claro;
+    @apply inline-flex min-h-[2.75rem] items-center gap-1.5 text-base text-acento hover:text-acento-oscuro md:min-h-[2.25rem];
   }
   .boton-peligro {
-    @apply boton bg-white text-negativo border border-[#b3a992] hover:bg-red-50;
+    @apply inline-flex min-h-[2.75rem] items-center justify-center text-base text-negativo hover:underline;
   }
+  /* Una opción para elegir. Elegida: tinte azul, borde azul y negrita. */
   .chip {
-    @apply inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-[15px] transition-colors;
+    @apply inline-flex min-h-[2.75rem] items-center justify-center gap-1.5 rounded-lg border px-2.5 text-center text-base leading-tight transition-colors;
+  }
+  .elegido {
+    @apply border-acento bg-acento-claro font-semibold text-tinta;
+  }
+  .sin-elegir {
+    @apply border-control bg-white text-tinta hover:bg-banda;
   }
 }
 

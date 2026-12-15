@@ -1,13 +1,15 @@
 import { useMemo } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
-import { RefreshCw } from 'lucide-react'
 import { useStore } from '../store/useStore.js'
 import Encabezado from '../components/Encabezado.jsx'
 import { ListaMovimientos } from '../components/Listas.jsx'
-import { Monto, Rotulo, Tarjeta, Vacio } from '../components/ui.jsx'
-import { delMes, desglose, ingresoPorPatente, resumenDelMes } from '../lib/calculos.js'
+import { Monto, Renglon, Seccion, Vacio } from '../components/ui.jsx'
+import { aCentavos, aPesos, delMes, desglose, esDetalleMisCargas, ingresoPorPatente, resumenDelMes } from '../lib/calculos.js'
 import { AREA } from '../lib/areas.js'
 import { diaMes, hoy, nombreMes } from '../lib/fechas.js'
+
+const enlace = 'text-acento hover:text-acento-oscuro'
+const sumar = (movs) => aPesos(movs.reduce((t, m) => t + aCentavos(m.monto), 0))
 
 function haceCuanto(iso) {
   if (!iso) return null
@@ -19,138 +21,143 @@ function haceCuanto(iso) {
   return `el ${diaMes(hoy(new Date(iso)))}`
 }
 
-function IngresoMisCargas({ mes, movimientos }) {
+/** Los nombres de las categorías de un grupo de movimientos, de mayor a menor. */
+function rubros(movs, categorias, maximo = 4) {
+  const porCat = new Map()
+  for (const m of movs) porCat.set(m.categoria_id, (porCat.get(m.categoria_id) ?? 0) + aCentavos(m.monto))
+  const nombres = [...porCat.entries()].sort((a, b) => b[1] - a[1])
+    .map(([id]) => categorias.find((c) => c.id === id)?.nombre?.toLowerCase()).filter(Boolean)
+  return nombres.length > maximo ? `${nombres.slice(0, maximo).join(', ')} y otros` : nombres.join(', ')
+}
+
+/**
+ * La cuenta del mes, de arriba hacia abajo, para que se vea de dónde sale lo
+ * que quedó. En Camiones separa lo que viene de los viajes (Mis Cargas) de lo
+ * que cargan ellos.
+ */
+function Cuenta({ area, movs, categorias }) {
+  const ingresos = movs.filter((m) => m.tipo === 'ingreso')
+  const gastos = movs.filter((m) => m.tipo === 'gasto')
+  const quedo = sumar(ingresos) - sumar(gastos)
+  const filas = []
+  if (area === 'camiones' && movs.some(esDetalleMisCargas)) {
+    const fletes = ingresos.filter(esDetalleMisCargas)
+    const deViaje = gastos.filter(esDetalleMisCargas)
+    const otrosIngresos = ingresos.filter((m) => !esDetalleMisCargas(m))
+    const otrosGastos = gastos.filter((m) => !esDetalleMisCargas(m))
+    filas.push({ signo: '', nombre: 'Fletes', detalle: 'Según Mis Cargas', monto: sumar(fletes) })
+    if (deViaje.length) filas.push({ signo: '−', nombre: 'Gastos de los viajes', detalle: rubros(deViaje, categorias), monto: sumar(deViaje) })
+    if (otrosIngresos.length) filas.push({ signo: '+', nombre: 'Otros ingresos', detalle: rubros(otrosIngresos, categorias), monto: sumar(otrosIngresos) })
+    if (otrosGastos.length) filas.push({ signo: '−', nombre: 'Otros gastos de los camiones', detalle: rubros(otrosGastos, categorias), monto: sumar(otrosGastos) })
+  } else {
+    if (ingresos.length) filas.push({ signo: '', nombre: 'Entró', detalle: rubros(ingresos, categorias), monto: sumar(ingresos) })
+    if (gastos.length) filas.push({ signo: ingresos.length ? '−' : '', nombre: 'Salió', detalle: rubros(gastos, categorias), monto: sumar(gastos) })
+  }
+  if (filas.length < 2) return null
+  return (
+    <div className="max-w-md border-t border-borde">
+      {filas.map((f) => (
+        <div key={f.nombre} className="flex items-start gap-2 border-b border-borde py-2">
+          <span className="w-3 shrink-0 text-suave" aria-hidden="true">{f.signo}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block">{f.nombre}</span>
+            {f.detalle && <span className="block break-words text-chico text-suave">{f.detalle}</span>}
+          </span>
+          <Monto valor={f.monto} className="shrink-0" />
+        </div>
+      ))}
+      <div className="flex items-start gap-2 py-2 font-semibold">
+        <span className="w-3 shrink-0" aria-hidden="true">=</span>
+        <span className="flex-1">Le quedó</span>
+        <Monto valor={quedo} className={`shrink-0 ${quedo < 0 ? 'text-negativo' : ''}`} />
+      </div>
+    </div>
+  )
+}
+
+function EstadoMisCargas() {
   const misCargas = useStore((s) => s.misCargas)
   const sincronizando = useStore((s) => s.sincronizando)
   const sincronizar = useStore((s) => s.sincronizarMisCargas)
-  const porPatente = useMemo(() => ingresoPorPatente(movimientos, mes), [movimientos, mes])
-  const total = porPatente.reduce((t, p) => t + Math.round(p.monto * 100), 0) / 100
-
+  if (!misCargas?.conectado) {
+    return <p className="text-chico text-suave">Mis Cargas no está conectada. <Link to="/ajustes#mis-cargas" className={enlace}>Conectarla</Link></p>
+  }
   return (
-    <Tarjeta className="px-5 py-5 md:px-6">
-      <div className="flex items-center justify-between gap-3">
-        <Rotulo>Lo que dejaron los viajes</Rotulo>
-        <span className="flex items-center gap-1.5 text-[13px] font-medium text-positivo">
-          <span className="h-1.5 w-1.5 rounded-full bg-positivo" /> Desde Mis Cargas
-        </span>
-      </div>
-      <Monto valor={total} saldo={total < 0} className="mt-2 block text-[32px] font-semibold" />
-      {porPatente.length ? (
-        <ul className="mt-2">
-          {porPatente.map((p) => (
-            <li key={p.patente} className="py-1.5">
-              <Link to={`/movimientos?area=camiones&q=${encodeURIComponent(p.patente)}`} className="flex items-baseline justify-between gap-3 text-[16px]">
-                <span className="text-suave">{p.patente}{p.nota ? ` · ${p.nota}` : ''}</span>
-                <Monto valor={p.monto} className={p.monto < 0 ? 'text-negativo' : 'text-tinta'} />
-              </Link>
-              {p.detalle && (
-                <div className="text-[13px] text-suave">
-                  Fletes <Monto valor={p.entro} /> · descuentos <Monto valor={p.salio} />
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="mt-2 text-[15px] text-suave">Todavía no llegó nada de Mis Cargas para {nombreMes(mes)}.</p>
-      )}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-borde pt-3 text-[14px] text-suave">
-        {misCargas?.conectado ? (
-          <>
-            <span>
-              {misCargas.ultima_ok === false
-                ? <span className="text-negativo">La última actualización falló: {misCargas.ultimo_detalle}</span>
-                : misCargas.ultima_sync ? `Actualizado ${haceCuanto(misCargas.ultima_sync)}` : 'Sin actualizar todavía'}
-            </span>
-            <button
-              type="button"
-              onClick={() => sincronizar({ meses: 3 })}
-              disabled={sincronizando}
-              className="boton-fantasma -mr-2 px-2 py-1 text-[14px]"
-            >
-              <RefreshCw size={15} className={sincronizando ? 'animate-spin' : ''} />
-              {sincronizando ? 'Actualizando…' : 'Actualizar'}
-            </button>
-          </>
-        ) : (
-          <span>
-            Mis Cargas no está conectada.{' '}
-            <Link to="/ajustes#mis-cargas" className="font-semibold text-acento">Conectala en Ajustes</Link>
-          </span>
-        )}
-      </div>
-    </Tarjeta>
+    <p className="text-chico text-suave">
+      {sincronizando ? 'Actualizando desde Mis Cargas…'
+        : misCargas.ultima_ok === false ? <span className="text-negativo">La última actualización desde Mis Cargas falló: {misCargas.ultimo_detalle}. </span>
+          : misCargas.ultima_sync ? `Actualizado ${haceCuanto(misCargas.ultima_sync)} desde Mis Cargas. ` : 'Todavía no se actualizó desde Mis Cargas. '}
+      {!sincronizando && <button type="button" className={enlace} onClick={() => sincronizar({ meses: 3 })}>Actualizar</button>}
+    </p>
+  )
+}
+
+function PorCamion({ mes, movimientos }) {
+  const porPatente = useMemo(() => ingresoPorPatente(movimientos, mes), [movimientos, mes])
+  if (!porPatente.length) return null
+  return (
+    <Seccion titulo="Por camión, lo que dejaron los viajes">
+      <ul className="divide-y divide-borde">
+        {porPatente.map((p) => (
+          <li key={p.patente}>
+            <Link to={`/movimientos?area=camiones&q=${encodeURIComponent(p.patente)}`} className="block">
+              <Renglon
+                nombre={p.patente}
+                detalle={p.detalle ? <>{p.nota ? `${p.nota}, ` : ''}fletes <Monto valor={p.entro} /></> : p.nota}
+              >
+                <Monto valor={p.monto} className={p.monto < 0 ? 'text-negativo' : ''} />
+              </Renglon>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Seccion>
   )
 }
 
 /** Gastos fijos del área: si ya se pagó en el mes, lo pagado; si no, lo que viene. */
-function GastosFijos({ area, mes, movimientos }) {
+function GastosFijos({ area, movs }) {
   const gastosFijos = useStore((s) => s.gastosFijos)
   const fijos = gastosFijos.filter((g) => g.area === area && g.activo)
-  const delMesActual = delMes(movimientos, mes)
+  if (!fijos.length) return null
   return (
-    <Tarjeta className="px-5 pt-5 md:px-6">
-      <div className="flex items-center justify-between border-b border-borde pb-3">
-        <Rotulo>Gastos fijos</Rotulo>
-        <Link to="/vencimientos" className="text-[14px] text-acento">Vencimientos</Link>
-      </div>
-      {fijos.length ? (
-        <ul className="divide-y divide-borde">
-          {fijos.map((g) => {
-            const pagos = delMesActual.filter((m) => m.gasto_fijo_id === g.id)
-            const pagado = pagos.reduce((t, m) => t + Number(m.monto), 0)
-            const detalle = [
-              g.patente ?? g.detalle,
-              pagos.length ? `pagado el ${diaMes(pagos[0].fecha)}` : null,
-              `vence el ${diaMes(g.proximo_vencimiento)}`,
-            ].filter(Boolean).join(' · ')
-            return (
-              <li key={g.id} className="flex items-center justify-between gap-3 py-3.5">
-                <div className="min-w-0">
-                  <div className="text-[16px] font-medium">{g.concepto}</div>
-                  <div className="text-[14px] text-suave">{detalle}</div>
-                </div>
-                <Monto valor={pagos.length ? pagado : g.monto} tipo="gasto" className={`text-[16px] ${pagos.length ? '' : 'text-suave'}`} />
-              </li>
-            )
-          })}
-        </ul>
-      ) : (
-        <Vacio>No hay gastos fijos en {AREA[area].nombre}.</Vacio>
-      )}
-    </Tarjeta>
+    <Seccion titulo="Gastos fijos" accion={<Link to="/vencimientos" className={enlace}>Vencimientos</Link>}>
+      <ul className="divide-y divide-borde">
+        {fijos.map((g) => {
+          const pagos = movs.filter((m) => m.gasto_fijo_id === g.id)
+          return (
+            <li key={g.id}>
+              <Renglon
+                nombre={g.concepto}
+                detalle={pagos.length ? `Pagado el ${diaMes(pagos[0].fecha)}, vuelve a vencer el ${diaMes(g.proximo_vencimiento)}` : `Vence el ${diaMes(g.proximo_vencimiento)}`}
+              >
+                <Monto valor={pagos.length ? sumar(pagos) : g.monto} className={pagos.length ? '' : 'text-suave'} />
+              </Renglon>
+            </li>
+          )
+        })}
+      </ul>
+    </Seccion>
   )
 }
 
-function Desglose({ r, area }) {
+function PorCategoria({ r, area }) {
   const filas = desglose(r, 50)
+  if (!filas.length) return null
   return (
-    <Tarjeta className="px-5 py-5 md:px-6">
-      <Rotulo>Por categoría</Rotulo>
-      <p className="text-[13px] text-suave">Tocá una para ver el detalle.</p>
-      {filas.length ? (
-        <ul className="mt-2">
-          {filas.map((f) => (
-            <li key={f.categoria_id ?? f.nombre}>
-              <Link
-                to={f.categoria_id ? `/movimientos?area=${area}&categoria=${f.categoria_id}` : `/movimientos?area=${area}`}
-                className="flex items-baseline justify-between gap-3 py-2 text-[16px] hover:bg-fondo/60 md:-mx-2 md:rounded-lg md:px-2"
-              >
-                <span className={f.tipo === 'ingreso' ? 'font-medium' : 'text-suave'}>
-                  {f.nombre} <span className="text-[13px] text-suave">({f.cantidad})</span>
-                </span>
-                <span className="flex items-baseline gap-1.5">
-                  <Monto valor={f.monto} tipo={f.tipo === 'gasto' ? 'gasto' : undefined} className="text-tinta" />
-                  <span className="text-acento">›</span>
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <Vacio>Sin movimientos en el mes.</Vacio>
-      )}
-    </Tarjeta>
+    <Seccion titulo="Por categoría">
+      <ul className="divide-y divide-borde">
+        {filas.map((f) => (
+          <li key={f.categoria_id ?? f.nombre}>
+            <Link to={f.categoria_id ? `/movimientos?area=${area}&categoria=${f.categoria_id}` : `/movimientos?area=${area}`} className="block">
+              <Renglon nombre={f.nombre} detalle={`${f.cantidad} ${f.cantidad === 1 ? 'movimiento' : 'movimientos'}`}>
+                <Monto valor={f.monto} tipo={f.tipo} />
+              </Renglon>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Seccion>
   )
 }
 
@@ -158,70 +165,48 @@ export default function Area() {
   const { area } = useParams()
   const mes = useStore((s) => s.mes)
   const movimientos = useStore((s) => s.movimientos)
+  const pendientes = useStore((s) => s.pendientes)
   const categorias = useStore((s) => s.categorias)
   const personas = useStore((s) => s.personas)
-  const porCobrar = useStore((s) => s.porCobrar)
-  const r = useMemo(() => resumenDelMes(movimientos, mes, categorias).areas[area], [movimientos, mes, categorias, area])
+  const r = useMemo(() => (AREA[area] ? resumenDelMes(movimientos, mes, categorias).areas[area] : null), [movimientos, mes, categorias, area])
   if (!AREA[area]) return <Navigate to="/" replace />
 
   const movsArea = delMes(movimientos, mes).filter((m) => m.area === area)
   const esCamiones = area === 'camiones'
+  const soloGastos = r.entro === 0
   const tienePersonas = personas.some((p) => p.area === area && p.activa)
-  const deudas = porCobrar.filter((p) => p.area === area)
-  const deben = deudas.reduce((t, p) => t + Number(p.monto), 0)
-
-  const quedo = (
-    <Tarjeta className="flex items-center justify-between gap-3 px-5 py-4 md:px-6">
-      <span className="text-[16px] font-semibold">
-        {esCamiones ? 'Le quedó a los camiones' : r.entro ? `Le quedó al ${AREA[area].nombre.toLowerCase()}` : `Gastos de la ${AREA[area].nombre.toLowerCase()}`}
-      </span>
-      <Monto valor={r.quedo} saldo className="text-[24px] font-semibold" />
-    </Tarjeta>
-  )
+  const articulo = area === 'casa' ? 'la casa' : area === 'estudio' ? 'el estudio' : 'los camiones'
 
   return (
     <>
-      <Encabezado titulo={AREA[area].nombre} area={area} nuevoHref={`/nuevo?area=${area}`} />
-      <div className="grid grid-cols-1 gap-4 px-4 py-4 md:grid-cols-2 md:gap-6 md:px-10 md:py-0">
-        <div className="space-y-4 md:space-y-6">
-          {esCamiones ? <IngresoMisCargas mes={mes} movimientos={movimientos} /> : (
-            <Tarjeta className="px-5 py-5 md:px-6">
-              <Rotulo>{r.entro ? 'Saldo' : 'Gastos'} de {nombreMes(mes)}</Rotulo>
-              <Monto valor={r.quedo} saldo className="mt-2 block text-[32px] font-semibold" />
-              <div className="mt-2 flex justify-between text-[15px] text-suave">
-                <span>Entró <Monto valor={r.entro} className="font-semibold text-tinta" /></span>
-                <span>Salió <Monto valor={r.salio} className="font-semibold text-tinta" /></span>
-              </div>
-            </Tarjeta>
-          )}
-          <GastosFijos area={area} mes={mes} movimientos={movimientos} />
-          {esCamiones && quedo}
-          <Desglose r={r} area={area} />
-          {deudas.length > 0 && (
-            <Link to="/por-cobrar" className="tarjeta flex items-center justify-between gap-3 px-5 py-4 md:px-6">
-              <span>
-                <span className="block text-[16px]">{esCamiones ? 'Los dadores deben' : 'Les deben'}</span>
-                <span className="text-[14px] text-suave">
-                  {deudas.length} {deudas.length === 1 ? 'cobro pendiente' : 'cobros pendientes'}{esCamiones ? ' · desde Mis Cargas' : ''}
-                </span>
-              </span>
-              <span className="flex items-center gap-2"><Monto valor={deben} className="text-[18px] font-semibold" /><span className="text-acento">›</span></span>
-            </Link>
-          )}
-          {tienePersonas && (
-            <Link to="/sueldos" className="tarjeta block px-5 py-4 text-[16px] md:px-6">
-              Sueldos de {AREA[area].nombre.toLowerCase() === 'casa' ? 'la casa' : 'el estudio'}: historial y aguinaldo
-              <span className="float-right text-acento">Ver</span>
-            </Link>
-          )}
-        </div>
-        <Tarjeta className="self-start px-5 pt-4 md:px-6">
-          <div className="flex items-center justify-between">
-            <Rotulo>Movimientos de {nombreMes(mes)}</Rotulo>
-            <Link to={`/nuevo?area=${area}`} className="text-[14px] text-acento md:hidden">Cargar</Link>
+      <Encabezado titulo={AREA[area].nombre} volver="/" nuevoHref={`/nuevo?area=${area}`} />
+      <div className="space-y-7 px-4 py-4 md:px-10 md:py-0">
+        <section className="space-y-3">
+          <div>
+            <div className="text-chico text-suave">
+              {soloGastos ? `Gastos de ${articulo} en ${nombreMes(mes)}` : `Le quedó ${area === 'estudio' ? 'al estudio' : `a ${articulo}`} en ${nombreMes(mes)}`}
+            </div>
+            <Monto valor={soloGastos ? r.salio : r.quedo} className={`block text-cifra font-semibold ${!soloGastos && r.quedo < 0 ? 'text-negativo' : ''}`} />
           </div>
-          <ListaMovimientos movimientos={movsArea} porDia vacio={`No hay movimientos de ${AREA[area].nombre} en ${nombreMes(mes)}.`} />
-        </Tarjeta>
+          <Cuenta area={area} movs={movsArea} categorias={categorias} />
+          {esCamiones && <EstadoMisCargas />}
+        </section>
+
+        <div className="grid gap-7 md:grid-cols-2 md:gap-10">
+          {esCamiones && <PorCamion mes={mes} movimientos={movimientos} />}
+          <PorCategoria r={r} area={area} />
+          <GastosFijos area={area} movs={movsArea} />
+        </div>
+
+        {tienePersonas && (
+          <p><Link to="/sueldos" className={enlace}>Sueldos de {articulo}: historial y aguinaldo</Link></p>
+        )}
+
+        <Seccion titulo={`Movimientos de ${nombreMes(mes)}`}>
+          {movsArea.length || pendientes.some((m) => m.area === area)
+            ? <ListaMovimientos movimientos={movsArea} pendientes={pendientes.filter((m) => m.area === area)} porDia sinArea />
+            : <Vacio>No hay movimientos de {AREA[area].nombre} en {nombreMes(mes)}.</Vacio>}
+        </Seccion>
       </div>
     </>
   )

@@ -3,17 +3,17 @@ import { X } from 'lucide-react'
 import { AREA } from '../lib/areas.js'
 import { MENOS, plata } from '../lib/formato.js'
 
-export function PuntoArea({ area, className = '' }) {
-  return <span className={`inline-block h-2 w-2 shrink-0 rounded-full ${AREA[area].punto} ${className}`} />
+/**
+ * El área se escribe, no se pinta: antes era un puntito de color que solo
+ * entendía quien recordaba el código. Queda el componente (vacío) para no
+ * tocar cada pantalla que lo usaba.
+ */
+export function PuntoArea() {
+  return null
 }
 
 export function EtiquetaArea({ area }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 rounded-lg bg-fondo px-2.5 py-0.5 text-[13px] text-suave">
-      <PuntoArea area={area} />
-      {AREA[area].nombre}
-    </span>
-  )
+  return <span className="text-chico text-suave">{AREA[area].nombre}</span>
 }
 
 /**
@@ -38,14 +38,40 @@ export function Tarjeta({ children, className = '', ...resto }) {
   )
 }
 
+/** Una sección de la pantalla: título, filete y lo que va debajo. Sin caja. */
+export function Seccion({ titulo, accion, children, className = '' }) {
+  return (
+    <section className={className}>
+      <div className="flex min-h-[2.25rem] items-center justify-between gap-3 border-b border-control">
+        <h2 className="font-semibold">{titulo}</h2>
+        {accion}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+/** Una fila de dato y monto: el nombre a la izquierda, la cifra a la derecha. */
+export function Renglon({ nombre, detalle, children, fuerte = false, className = '' }) {
+  return (
+    <div className={`flex items-start justify-between gap-3 py-2 ${fuerte ? 'font-semibold' : ''} ${className}`}>
+      <span className="min-w-0">
+        <span className="block break-words">{nombre}</span>
+        {detalle && <span className="block break-words text-chico font-normal text-suave">{detalle}</span>}
+      </span>
+      <span className="shrink-0 text-right">{children}</span>
+    </div>
+  )
+}
+
 export function Rotulo({ children, className = '' }) {
   return <div className={`rotulo ${className}`}>{children}</div>
 }
 
-/** Control segmentado del boceto (Casa · Estudio · Camiones). */
+/** Opciones del mismo ancho, una al lado de la otra (Casa, Estudio, Camiones). */
 export function Segmentado({ opciones, valor, onCambio, etiqueta }) {
   return (
-    <div role="radiogroup" aria-label={etiqueta} className="flex rounded-xl border border-[#b3a992] bg-white p-0.5">
+    <div role="radiogroup" aria-label={etiqueta} className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${opciones.length}, minmax(0, 1fr))` }}>
       {opciones.map((o) => {
         const activo = o.valor === valor
         return (
@@ -55,11 +81,8 @@ export function Segmentado({ opciones, valor, onCambio, etiqueta }) {
             role="radio"
             aria-checked={activo}
             onClick={() => onCambio(o.valor)}
-            className={`flex flex-1 items-center justify-center gap-2 rounded-lg px-2 py-2 text-[15px] transition-colors ${
-              activo ? 'bg-tinta font-semibold text-white' : 'text-suave hover:text-tinta'
-            }`}
+            className={`chip ${activo ? 'elegido' : 'sin-elegir'}`}
           >
-            {o.area && <PuntoArea area={o.area} />}
             {o.nombre}
           </button>
         )
@@ -68,22 +91,17 @@ export function Segmentado({ opciones, valor, onCambio, etiqueta }) {
   )
 }
 
-export function Chips({ opciones, valor, onCambio, color = 'acento' }) {
-  const activoClase = {
-    acento: 'border-acento bg-acento-claro text-acento font-semibold',
-    casa: 'border-casa bg-casa-claro text-casa font-semibold',
-    estudio: 'border-estudio bg-estudio-claro text-estudio font-semibold',
-    camiones: 'border-camiones bg-camiones-claro text-camiones font-semibold',
-  }[color]
+/** Opciones para elegir una, en columnas parejas. */
+export function Chips({ opciones, valor, onCambio }) {
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
       {opciones.map((o) => (
         <button
           key={o.valor}
           type="button"
           aria-pressed={o.valor === valor}
           onClick={() => onCambio(o.valor === valor && o.deseleccionable ? null : o.valor)}
-          className={`chip ${o.valor === valor ? activoClase : 'border-borde bg-white text-tinta hover:bg-fondo'}`}
+          className={`chip ${o.valor === valor ? 'elegido' : 'sin-elegir'}`}
         >
           {o.nombre}
         </button>
@@ -92,31 +110,26 @@ export function Chips({ opciones, valor, onCambio, color = 'acento' }) {
   )
 }
 
+/** Sí o no: una casilla común. */
 export function Interruptor({ activo, onCambio, etiqueta }) {
   return (
-    <button
-      type="button"
+    <input
+      type="checkbox"
       role="switch"
-      aria-checked={activo}
       aria-label={etiqueta}
-      onClick={() => onCambio(!activo)}
-      className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${activo ? 'bg-positivo' : 'bg-[#b3a992]'}`}
-    >
-      <span
-        className={`absolute left-0 top-0.5 h-6 w-6 rounded-full bg-white transition-transform ${
-          activo ? 'translate-x-[22px]' : 'translate-x-0.5'
-        }`}
-      />
-    </button>
+      checked={Boolean(activo)}
+      onChange={(e) => onCambio(e.target.checked)}
+      className="h-5 w-5 shrink-0"
+    />
   )
 }
 
 export function Campo({ etiqueta, ayuda, children, className = '' }) {
   return (
     <label className={`block ${className}`}>
-      <span className="rotulo mb-2 block">{etiqueta}</span>
+      <span className="rotulo mb-1.5 block">{etiqueta}</span>
       {children}
-      {ayuda && <span className="mt-1.5 block text-[13px] text-suave">{ayuda}</span>}
+      {ayuda && <span className="mt-1.5 block text-chico text-suave">{ayuda}</span>}
     </label>
   )
 }
@@ -142,9 +155,9 @@ export function Hoja({ abierta, onCerrar, titulo, children }) {
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center" role="dialog" aria-modal="true" aria-label={titulo}>
       <button type="button" aria-label="Cerrar" className="absolute inset-0 bg-tinta/40" onClick={onCerrar} />
-      <div className="relative max-h-[90vh] w-full overflow-y-auto rounded-t-2xl bg-white p-5 safe-bottom md:max-w-md md:rounded-2xl">
+      <div className="relative max-h-[90vh] w-full overflow-y-auto border-t border-control bg-white p-4 safe-bottom md:max-w-md md:rounded-lg md:border">
         <div className="mb-4 flex items-center justify-between gap-4">
-          <h2 className="text-lg font-semibold">{titulo}</h2>
+          <h2 className="text-titulo font-semibold">{titulo}</h2>
           <button type="button" onClick={onCerrar} className="rounded-lg p-1.5 text-suave hover:bg-fondo" aria-label="Cerrar">
             <X size={20} />
           </button>
@@ -156,7 +169,7 @@ export function Hoja({ abierta, onCerrar, titulo, children }) {
 }
 
 export function Vacio({ children }) {
-  return <p className="py-6 text-center text-[15px] text-suave">{children}</p>
+  return <p className="py-4 text-base text-suave">{children}</p>
 }
 
 export function Cargando() {

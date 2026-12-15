@@ -11,8 +11,7 @@ export function IconoCuenta({ cuenta, size = 16, className = '' }) {
   return <Icono size={size} strokeWidth={1.8} className={className} aria-hidden="true" />
 }
 
-const chipClase = (activo) =>
-  `chip ${activo ? 'border-acento bg-acento-claro font-semibold text-acento' : 'border-borde bg-white text-tinta hover:bg-fondo'}`
+const chipClase = (activo) => `chip ${activo ? 'elegido' : 'sin-elegir'}`
 
 /**
  * Con qué se pagó (o dónde entró la plata). Un toque elige, otro toque sobre
@@ -33,7 +32,7 @@ export function SelectorMedio({ tipo, moneda = 'ARS', valor, onCambio, fijarCuen
     return (
       <div>
         <Rotulo className="mb-2">{tipo === 'gasto' ? 'Con qué se pagó' : 'Dónde entró'}</Rotulo>
-        <Link to="/cuentas" className="campo block text-[15px] text-suave">
+        <Link to="/cuentas" className="campo block text-base text-suave">
           Todavía no cargaron cuentas ni tarjetas. <span className="font-semibold text-acento">Cargarlas ahora</span>
         </Link>
       </div>
@@ -42,8 +41,8 @@ export function SelectorMedio({ tipo, moneda = 'ARS', valor, onCambio, fijarCuen
 
   return (
     <div>
-      <Rotulo className="mb-2.5">{tipo === 'gasto' ? 'Con qué se pagó' : 'Dónde entró'}</Rotulo>
-      <div className="flex flex-wrap gap-2">
+      <Rotulo className="mb-2.5">{tipo === 'gasto' ? '¿Con qué se pagó?' : '¿Dónde entró?'}</Rotulo>
+      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
         {opciones.map((c) => (
           <button
             key={c.id}
@@ -53,7 +52,7 @@ export function SelectorMedio({ tipo, moneda = 'ARS', valor, onCambio, fijarCuen
             onClick={() => !fijarCuenta && elegir(c.id)}
             className={`${chipClase(valor.cuentaId === c.id && !valor.cheque)} disabled:opacity-40`}
           >
-            <IconoCuenta cuenta={c} /> {c.nombre}
+            {c.nombre}
           </button>
         ))}
         {!sinCheque && moneda === 'ARS' && !fijarCuenta && (
@@ -63,7 +62,7 @@ export function SelectorMedio({ tipo, moneda = 'ARS', valor, onCambio, fijarCuen
             onClick={() => onCambio({ cuentaId: valor.cheque ? null : valor.cuentaId, cheque: !valor.cheque })}
             className={chipClase(valor.cheque)}
           >
-            <ScrollText size={16} strokeWidth={1.8} aria-hidden="true" /> {tipo === 'gasto' ? 'Cheque' : 'Cheque recibido'}
+            {tipo === 'gasto' ? 'Cheque' : 'Cheque recibido'}
           </button>
         )}
       </div>
@@ -103,13 +102,13 @@ export function Reparto({ area, categoriaId, monto, valor, onCambio }) {
   return (
     <div>
       <Rotulo className="mb-2">Repartir</Rotulo>
-      <div className="campo flex items-center justify-between">
+      <div className="flex min-h-[2.75rem] items-center justify-between gap-3">
         <span>Entre varias áreas</span>
         <Interruptor activo={valor.activo} onCambio={activar} etiqueta="Repartir entre varias áreas" />
       </div>
       {valor.activo && (
         <div className="mt-2 space-y-2 rounded-xl border border-borde p-3">
-          <div className="flex items-center justify-between gap-3 text-[15px]">
+          <div className="flex items-center justify-between gap-3 text-base">
             <span className="flex items-center gap-2"><PuntoArea area={area} /> {AREA[area].nombre} se queda con</span>
             <span className={`num font-semibold ${propio <= 0 ? 'text-negativo' : ''}`}>
               {Math.round(propio * 100) / 100} %{montos ? ` · ${plata(montos[0])}` : ''}
@@ -121,13 +120,13 @@ export function Reparto({ area, categoriaId, monto, valor, onCambio }) {
             return (
               <div key={a} className="grid grid-cols-[1fr_5.5rem] items-center gap-2 border-t border-borde pt-2">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2 text-[15px]">
+                  <div className="flex items-center gap-2 text-base">
                     <PuntoArea area={a} /> {AREA[a].nombre}
                     {i > 0 && montos && <span className="num text-suave">· {plata(montos[i])}</span>}
                   </div>
                   {pct > 0 && (
                     <select
-                      className="mt-1.5 w-full rounded-lg border border-borde bg-white px-2.5 py-1.5 text-[14px]"
+                      className="mt-1.5 w-full rounded-lg border border-borde bg-white px-2.5 py-1.5 text-chico"
                       aria-label={`Categoría en ${AREA[a].nombre}`}
                       value={valor.areas[a]?.categoria_id ?? ''}
                       onChange={(e) => cambiar(a, { categoria_id: e.target.value })}
@@ -153,7 +152,7 @@ export function Reparto({ area, categoriaId, monto, valor, onCambio }) {
               </div>
             )
           })}
-          <p className="pt-1 text-[13px] text-suave">
+          <p className="pt-1 text-chico text-suave">
             Se carga un gasto en cada área, cada uno con su parte. El medio de pago es el mismo para todos.
           </p>
         </div>

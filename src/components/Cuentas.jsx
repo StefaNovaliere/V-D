@@ -19,7 +19,7 @@ const MONEDAS = [
 const DIAS = Array.from({ length: 31 }, (_, i) => i + 1)
 
 function ErrorForm({ children }) {
-  return children ? <p role="alert" className="text-[15px] text-negativo">{children}</p> : null
+  return children ? <p role="alert" className="text-base text-negativo">{children}</p> : null
 }
 
 /** Alta o edición de una cuenta de banco, una caja de efectivo o una tarjeta. */
@@ -143,7 +143,7 @@ function FormCuenta({ cuenta, tipoInicial, onCerrar }) {
               </select>
             </Campo>
           </div>
-          <p className="-mt-2 text-[13px] text-suave">
+          <p className="-mt-2 text-chico text-suave">
             Está en cualquier resumen. Con esos dos días la app sabe en qué mes entra cada compra; las fechas se corren
             un poco todos los meses, así que al cargar un gasto se puede corregir.
           </p>
@@ -170,8 +170,8 @@ function FormCuenta({ cuenta, tipoInicial, onCerrar }) {
             ayuda="Desde ese saldo, la app suma lo que entra y resta lo que sale."
           />
           {tipo === 'banco' && (
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-borde px-3.5 py-3">
-              <span className="text-[15px]">Ese saldo es en rojo (descubierto)</span>
+            <div className="flex min-h-[2.75rem] items-center justify-between gap-3">
+              <span className="text-base">Ese saldo es en rojo (descubierto)</span>
               <Interruptor activo={enRojo} onCambio={setEnRojo} etiqueta="El saldo es negativo" />
             </div>
           )}
@@ -187,8 +187,8 @@ function FormCuenta({ cuenta, tipoInicial, onCerrar }) {
       )}
 
       {cuenta && (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-borde px-3.5 py-3">
-          <span className="text-[15px]">En uso</span>
+        <div className="flex min-h-[2.75rem] items-center justify-between gap-3">
+          <span className="text-base">En uso</span>
           <Interruptor activo={activa} onCambio={setActiva} etiqueta="En uso" />
         </div>
       )}
@@ -197,7 +197,7 @@ function FormCuenta({ cuenta, tipoInicial, onCerrar }) {
       {cuenta && (
         confirmar ? (
           <div className="space-y-2">
-            <p className="text-[14px] text-suave">
+            <p className="text-chico text-suave">
               Los gastos e ingresos que la usaban no se borran: quedan sin medio de pago. Sí se borran sus pases y pagos.
               Si solo dejaron de usarla, mejor apagá "En uso".
             </p>
@@ -246,7 +246,7 @@ function FormPase({ origenInicial, onCerrar }) {
     ? (origen.moneda === 'ARS' ? sale / entra : entra / sale) : null
 
   if (cuentas.length < 2) {
-    return <p className="text-[15px] text-suave">Para pasar plata hacen falta al menos dos cuentas (por ejemplo, un banco y el efectivo).</p>
+    return <p className="text-base text-suave">Para pasar plata hacen falta al menos dos cuentas (por ejemplo, un banco y el efectivo).</p>
   }
 
   async function guardar(e) {
@@ -275,7 +275,7 @@ function FormPase({ origenInicial, onCerrar }) {
 
   return (
     <form onSubmit={guardar} className="space-y-4">
-      <p className="text-[14px] text-suave">
+      <p className="text-chico text-suave">
         Para una extracción, un depósito, una transferencia entre cuentas propias o la compra o venta de dólares.
         No cuenta como gasto ni como ingreso.
       </p>
@@ -347,7 +347,7 @@ function FormCorregir({ cuenta, onCerrar }) {
 
   return (
     <form onSubmit={guardar} className="space-y-4">
-      <p className="text-[15px] text-suave">
+      <p className="text-base text-suave">
         Según la app, {tarjeta ? 'en' : 'en'} {cuenta.nombre} {tarjeta ? 'deben' : 'hay'}{' '}
         <Monto valor={saldo} moneda={cuenta.moneda} className="font-semibold text-tinta" />.
         Si {tarjeta ? 'el resumen' : cuenta.tipo === 'efectivo' ? 'la plata que contaron' : 'el banco'} dice otra cosa,
@@ -356,8 +356,8 @@ function FormCorregir({ cuenta, onCerrar }) {
       </p>
       <CampoMonto valor={real} onCambio={setReal} moneda={cuenta.moneda} etiqueta={tarjeta ? 'Deuda real' : 'Saldo real'} />
       {cuenta.tipo === 'banco' && (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-borde px-3.5 py-3">
-          <span className="text-[15px]">Está en rojo</span>
+        <div className="flex min-h-[2.75rem] items-center justify-between gap-3">
+          <span className="text-base">Está en rojo</span>
           <Interruptor activo={enRojo} onCambio={setEnRojo} etiqueta="El saldo real es negativo" />
         </div>
       )}
@@ -371,7 +371,7 @@ const OPCIONES_AREA = ['casa', 'estudio', 'camiones'].map((a) => ({ valor: a, no
 const FORMAS = [
   { valor: 'total', nombre: 'Todo' },
   { valor: 'otro', nombre: 'Otro monto' },
-  { valor: 'nada', nombre: 'Todavía no' },
+  { valor: 'nada', nombre: 'Nada' },
 ]
 
 /**
@@ -437,7 +437,7 @@ function FormPagarTarjeta({ tarjeta, resumenInicial, onCerrar }) {
 
   return (
     <form onSubmit={guardar} className="space-y-4">
-      <div className="rounded-xl bg-fondo px-4 py-3 text-[15px]">
+      <div className="border-l border-control pl-3 text-base text-suave">
         <div className="flex justify-between gap-3">
           <span className="text-suave">Resumen de {tituloMes(resumen).toLowerCase()}</span>
           <Monto valor={e0.total} className="font-semibold" />
@@ -454,16 +454,18 @@ function FormPagarTarjeta({ tarjeta, resumenInicial, onCerrar }) {
             <Monto valor={montoCargos} />
           </div>
         )}
-        <div className="mt-2 flex justify-between gap-3 border-t border-borde pt-2">
-          <span className="font-semibold">Para quedar al día</span>
-          <Monto valor={total} className="font-semibold" />
-        </div>
-        <div className="mt-1 text-[13px] text-suave">Vence el {fechaLarga(e0.vence)}.</div>
+        {total !== e0.total && (
+          <div className="mt-2 flex justify-between gap-3 border-t border-borde pt-2">
+            <span className="font-semibold">Para quedar al día</span>
+            <Monto valor={total} className="font-semibold" />
+          </div>
+        )}
+        <div className="mt-1 text-chico text-suave">Vence el {fechaLarga(e0.vence)}.</div>
       </div>
 
-      <div className="rounded-xl border border-borde px-3.5 py-3">
+      <div className="py-1">
         <div className="flex items-center justify-between gap-3">
-          <span className="text-[15px]">El resumen trajo intereses, impuestos o cargos</span>
+          <span className="text-base">El resumen trajo intereses, impuestos o cargos</span>
           <Interruptor activo={conCargos} onCambio={setConCargos} etiqueta="El resumen trajo intereses o cargos" />
         </div>
         {conCargos && (
@@ -487,7 +489,7 @@ function FormPagarTarjeta({ tarjeta, resumenInicial, onCerrar }) {
         />
       )}
       {forma === 'nada' && (
-        <p className="text-[14px] text-suave">No se anota ningún pago. Sirve para cargar solo los intereses y cargos del resumen.</p>
+        <p className="text-chico text-suave">No se anota ningún pago. Sirve para cargar solo los intereses y cargos del resumen.</p>
       )}
       {forma !== 'nada' && (
         <>
@@ -498,7 +500,7 @@ function FormPagarTarjeta({ tarjeta, resumenInicial, onCerrar }) {
               </select>
             </Campo>
           ) : (
-            <p className="rounded-xl bg-fondo px-4 py-3 text-[14px] text-suave">
+            <p className="border-l border-control pl-3 text-chico text-suave">
               Para anotar el pago hace falta cargar la cuenta de banco o la caja de efectivo de donde sale la plata.
             </p>
           )}

@@ -80,17 +80,17 @@ function FormPersona({ persona, onCerrar }) {
           <input type="date" className="campo" value={alta} onChange={(e) => setAlta(e.target.value)} />
         </Campo>
       </div>
-      <div className="flex items-center justify-between gap-3 rounded-xl border border-borde px-3.5 py-3">
-        <span className="text-[15px]">El sueldo se carga solo el día de pago</span>
+      <div className="flex min-h-[2.75rem] items-center justify-between gap-3">
+        <span className="text-base">El sueldo se carga solo el día de pago</span>
         <Interruptor activo={automatico} onCambio={setAutomatico} etiqueta="El sueldo se carga solo el día de pago" />
       </div>
       {persona && (
-        <div className="flex items-center justify-between rounded-xl border border-borde px-3.5 py-3">
-          <span className="text-[15px]">Sigue trabajando</span>
+        <div className="flex items-center justify-between py-1">
+          <span className="text-base">Sigue trabajando</span>
           <Interruptor activo={activa} onCambio={setActiva} etiqueta="Sigue trabajando" />
         </div>
       )}
-      {error && <p role="alert" className="text-[15px] text-negativo">{error}</p>}
+      {error && <p role="alert" className="text-base text-negativo">{error}</p>}
       <button type="submit" className="boton-primario w-full py-3.5" disabled={guardando}>Guardar</button>
       {persona && (confirmar ? (
         <div className="flex gap-3">
@@ -138,7 +138,7 @@ function HojaAguinaldo({ persona, pagos, onCerrar }) {
 
   return (
     <form onSubmit={guardar} className="space-y-4">
-      <p className="text-[15px] text-suave">
+      <p className="text-base text-suave">
         Sugerido: la mitad del sueldo más alto pagado entre el {fechaCorta(semestre.desde)} y el {fechaCorta(semestre.hasta)}
         {' '}(<Monto valor={sugerido} className="font-semibold text-tinta" />). Si entró a mitad de semestre o hubo licencias,
         confirmá el monto con el contador.
@@ -147,7 +147,7 @@ function HojaAguinaldo({ persona, pagos, onCerrar }) {
         <input type="date" className="campo" value={fecha} onChange={(e) => setFecha(e.target.value)} />
       </Campo>
       <CampoMonto valor={monto} onCambio={setMonto} etiqueta="Monto" />
-      {error && <p role="alert" className="text-[15px] text-negativo">{error}</p>}
+      {error && <p role="alert" className="text-base text-negativo">{error}</p>}
       <button type="submit" className="boton-primario w-full py-3.5" disabled={guardando}>Cargar aguinaldo</button>
     </form>
   )
@@ -180,25 +180,25 @@ function DetallePersona({ persona }) {
         <div>
           <div className="flex items-center gap-2">
             <PuntoArea area={persona.area} />
-            <h2 className="text-[19px] font-semibold">{persona.nombre}</h2>
-            {!persona.activa && <span className="rounded-lg bg-fondo px-2 text-[13px] text-suave">ya no trabaja</span>}
+            <h2 className="text-titulo font-semibold">{persona.nombre}</h2>
+            {!persona.activa && <span className="rounded-lg bg-fondo px-2 text-chico text-suave">ya no trabaja</span>}
           </div>
-          <div className="text-[15px] text-suave">{persona.rol} · {AREA[persona.area].nombre}</div>
+          <div className="text-base text-suave">{persona.rol} · {AREA[persona.area].nombre}</div>
         </div>
-        <button type="button" className="text-[15px] text-acento" onClick={() => setHoja('editar')}>Editar</button>
+        <button type="button" className="text-base text-acento" onClick={() => setHoja('editar')}>Editar</button>
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-3 border-y border-borde py-3">
         <div>
           <Rotulo>Sueldo</Rotulo>
-          <Monto valor={persona.sueldo_mensual} className="mt-1 block text-[20px] font-semibold" />
+          <Monto valor={persona.sueldo_mensual} className="mt-1 block text-titulo font-semibold" />
         </div>
         <div>
           <Rotulo>Pagado en {anioActual}</Rotulo>
-          <Monto valor={totalAnio} className="mt-1 block text-[20px] font-semibold" />
+          <Monto valor={totalAnio} className="mt-1 block text-titulo font-semibold" />
         </div>
       </div>
-      {fijo && <p className="mt-3 text-[15px] text-suave">Próximo pago: {fechaLarga(fijo.proximo_vencimiento, true)}</p>}
+      {fijo && <p className="mt-3 text-base text-suave">Próximo pago: {fechaLarga(fijo.proximo_vencimiento, true)}</p>}
 
       {persona.activa && (
         <div className="mt-4 flex gap-2">
@@ -211,7 +211,7 @@ function DetallePersona({ persona }) {
       {pagos === null ? <Vacio>Cargando…</Vacio> : pagos.length ? (
         <ul className="mt-1 divide-y divide-borde">
           {pagos.map((p) => (
-            <li key={p.id} className="flex items-center justify-between gap-3 py-2.5 text-[15px]">
+            <li key={p.id} className="flex items-center justify-between gap-3 py-2.5 text-base">
               <span><span className="num">{fechaCorta(p.fecha)}</span> · {nombreCat(p.categoria_id)}</span>
               <Monto valor={p.monto} />
             </li>

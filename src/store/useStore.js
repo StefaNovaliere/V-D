@@ -47,6 +47,8 @@ export const useStore = create((set, get) => ({
   mes: mesActual(),
   // Movimientos del mes elegido y del anterior (para la comparación).
   movimientos: [],
+  // Compras con tarjeta y cheques hechos en el mes que cuentan en uno posterior.
+  pendientes: [],
   cargandoMovimientos: false,
 
   aviso: null,
@@ -141,8 +143,13 @@ export const useStore = create((set, get) => ({
         orden: 'fecha',
         asc: false,
       })
+      const pendientes = await db.listar('movimientos', {
+        gte: { fecha_compra: primerDia(mes), fecha: primerDia(sumarMeses(mes, 1)) },
+        lte: { fecha_compra: ultimoDia(mes) },
+        orden: 'fecha',
+      })
       // Si mientras tanto cambiaron de mes, esta respuesta ya no sirve.
-      if (get().mes === mes) set({ movimientos })
+      if (get().mes === mes) set({ movimientos, pendientes })
       if (FUNCIONES.comprobantes) get().cargarConteoComprobantes(movimientos.map((m) => m.id))
     } finally {
       set({ cargandoMovimientos: false })
