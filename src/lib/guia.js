@@ -12,9 +12,10 @@ export function pasosDeLaGuia({ cuentas, cheques, gastosFijos, personas, configu
     {
       clave: 'cuentas',
       titulo: 'Efectivo y cuentas de banco',
-      texto: 'Cada cuenta con el saldo de hoy. Desde ahí la app suma y resta sola, y ustedes ven cuánto hay en cada una.',
-      listo: cuentas.some((c) => !esTarjeta(c)),
-      omitible: false,
+      texto: 'Cada cuenta de banco con el saldo de hoy, y cuánto efectivo tienen. Desde ahí la app suma y resta sola, y ustedes ven cuánto hay en cada una.',
+      // El efectivo viene creado en cero: el paso está hecho cuando cargan un banco o le ponen saldo.
+      listo: cuentas.some((c) => c.tipo === 'banco' || (c.tipo === 'efectivo' && Number(c.saldo_inicial) !== 0)),
+      manual: 'Ya está todo cargado',
     },
     {
       clave: 'tarjetas',
