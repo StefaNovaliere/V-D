@@ -3,6 +3,7 @@ import { Link, Navigate, useParams } from 'react-router-dom'
 import { useStore } from '../store/useStore.js'
 import Encabezado from '../components/Encabezado.jsx'
 import { ListaMovimientos } from '../components/Listas.jsx'
+import PlataCamiones from '../components/PlataCamiones.jsx'
 import { Monto, Renglon, Seccion, Vacio } from '../components/ui.jsx'
 import { aCentavos, aPesos, delMes, desglose, esDetalleMisCargas, esGastoDelCamion, ingresoPorPatente, resumenDelMes } from '../lib/calculos.js'
 import { AREA } from '../lib/areas.js'
@@ -195,8 +196,10 @@ export default function Area() {
           </div>
           <Cuenta area={area} movs={movsArea} categorias={categorias} />
           {esCamiones && <EstadoMisCargas />}
-          {esCamiones && <p className="text-chico text-suave">Lo de los camiones se carga en Mis Cargas y llega solo: acá no hace falta anotarlo de nuevo.</p>}
+          {esCamiones && <p className="text-chico text-suave">Los viajes y los gastos de los camiones se cargan en Mis Cargas y llegan solos. Acá solo anotan dónde quedó la plata (abajo).</p>}
         </section>
+
+        {esCamiones && <PlataCamiones />}
 
         <div className="grid items-start gap-4 md:grid-cols-2">
           {esCamiones && <PorCamion mes={mes} movimientos={movimientos} />}

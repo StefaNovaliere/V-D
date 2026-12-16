@@ -47,7 +47,7 @@ INSERT INTO public.cheques (id, tipo, cuenta_id, monto, estado, fecha_pago, cont
   ('aaaaaaaa-3333-0000-0000-000000000003', 'recibido', NULL,                                   300000, 'pendiente', public.hoy_argentina() + 13, 'Gómez');
 
 INSERT INTO public.movimientos (tipo, area, categoria_id, monto, fecha, cuenta_id, cheque_id, moneda, monto_original, cotizacion, resumen)
-SELECT v.tipo, 'casa', c.id, v.monto, public.hoy_argentina() + v.dias, v.cuenta::uuid, v.cheque::uuid,
+SELECT v.tipo, c.area, c.id, v.monto, public.hoy_argentina() + v.dias, v.cuenta::uuid, v.cheque::uuid,
        v.moneda, v.original, v.cotizacion, v.resumen
   FROM (VALUES
     ('gasto',   100000::numeric, -3,  'aaaaaaaa-2222-0000-0000-000000000002', NULL, 'ARS', NULL::numeric, NULL::numeric, NULL),
@@ -63,7 +63,8 @@ SELECT v.tipo, 'casa', c.id, v.monto, public.hoy_argentina() + v.dias, v.cuenta:
     ('gasto',   30000,           83,  'aaaaaaaa-2222-0000-0000-000000000001', NULL, 'ARS', NULL, NULL, '2027-03'),
     ('gasto',   50000,           -7,  'aaaaaaaa-2222-0000-0000-000000000001', NULL, 'ARS', NULL, NULL, '2026-12')
   ) AS v(tipo, monto, dias, cuenta, cheque, moneda, original, cotizacion, resumen)
-  JOIN public.categorias c ON c.area = 'casa' AND c.clave = CASE v.tipo WHEN 'gasto' THEN 'supermercado' ELSE 'otros' END AND c.tipo = v.tipo;
+  -- La casa no tiene ingresos: el ingreso va al estudio.
+  JOIN public.categorias c ON c.area = CASE v.tipo WHEN 'gasto' THEN 'casa' ELSE 'estudio' END AND c.clave = CASE v.tipo WHEN 'gasto' THEN 'supermercado' ELSE 'otros' END AND c.tipo = v.tipo;
 
 INSERT INTO public.transferencias (tipo, fecha, origen_id, destino_id, monto, monto_destino, resumen) VALUES
   ('transferencia', public.hoy_argentina() - 2, 'aaaaaaaa-2222-0000-0000-000000000002', 'aaaaaaaa-2222-0000-0000-000000000003', 30000, 30000, NULL),
