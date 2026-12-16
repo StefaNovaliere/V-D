@@ -125,9 +125,11 @@ test('saldos de cuentas, tarjetas y cheques', () => {
   assert.equal(t.deudaTarjetas, 120000)
 
   const c = compromisos(cuentas, s, resumenes, cheques, '2026-12-15')
-  assert.deepEqual(c.map((x) => x.clase), ['cheque_emitido', 'cheque_recibido', 'tarjeta'])
-  assert.equal(c[2].monto, 60000)
-  assert.equal(c[1].titulo, 'Cheque de Gómez')
+  // Lo de diciembre que quedó sin pagar va aparte y vencido; lo de enero, en su fecha.
+  assert.deepEqual(c.map((x) => x.clase), ['tarjeta', 'cheque_emitido', 'cheque_recibido', 'tarjeta'])
+  assert.deepEqual([c[0].monto, c[0].fecha, c[0].dias < 0], [30000, '2026-12-08', true])
+  assert.equal(c[3].monto, 30000)
+  assert.equal(c[2].titulo, 'Cheque de Gómez')
 })
 
 test('plata en dólares', () => {

@@ -98,7 +98,9 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
   const usuarioId = useStore((s) => s.usuario?.id)
 
   const editando = Boolean(existente)
-  // Arranca con el área y el medio de pago de la última vez.
+  // Un gasto arranca siempre igual, en Casa y en Efectivo: si recordara lo de
+  // la última carga, un gasto de la casa cargado apurado quedaría en el estudio
+  // o en la tarjeta. Para un ingreso sí se recuerda dónde entró la última vez.
   const [ultimos] = useState(() => leerUltimos(usuarioId))
   const cuentaDeEntrada = cuentas.find((c) => c.id === (existente?.cuenta_id ?? cuentaInicial))
   const usaDolares = Boolean(configuracion?.usa_dolares) || cuentas.some((c) => c.moneda === 'USD')
@@ -106,11 +108,12 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
   const [tipo, setTipo] = useState(existente?.tipo ?? (esTarjeta(cuentaDeEntrada) ? 'gasto' : tipoInicial))
   const [area, setArea] = useState(() => {
     if (existente) return existente.area
-    const elegida = areaInicial ?? (AREAS_DE_CARGA.includes(ultimos.area) ? ultimos.area : 'casa')
+    const elegida = areaInicial ?? 'casa'
     // Un ingreso nuevo siempre es del estudio.
     return tipoInicial === 'ingreso' && !esTarjeta(cuentaDeEntrada) && !AREAS_CON_INGRESOS.includes(elegida) ? AREAS_CON_INGRESOS[0] : elegida
   })
   const cuentaDeSiempre = (queTipo) => {
+    if (queTipo === 'gasto') return cuentas.find((x) => x.tipo === 'efectivo' && x.moneda === 'ARS' && x.activa)?.id ?? null
     const c = cuentas.find((x) => x.id === ultimos[queTipo] && x.activa && x.moneda === 'ARS')
     return c && !(queTipo === 'ingreso' && esTarjeta(c)) ? c.id : null
   }
@@ -379,8 +382,6 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
   ])].map(opcionDeArea)
   const resumenOpciones = [
     fecha === hoy() ? 'Hoy' : fechaCorta(fecha),
-    nota.trim() ? 'con nota' : 'sin nota',
-    tipo === 'gasto' && !editando ? (reparto.activo ? 'repartido entre áreas' : 'no se reparte') : null,
     repetir ? 'todos los meses' : null,
   ].filter(Boolean).join(' · ')
 
@@ -671,6 +672,15 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
             </label>
           )}
 
+          <label className="block">
+            <Rotulo className="mb-2">Nota (opcional)</Rotulo>
+            <input className="campo" value={nota} onChange={(e) => setNota(e.target.value)} placeholder={tipo === 'ingreso' ? 'Ej.: Sucesión Ramírez' : 'Ej.: compra del mes'} maxLength={140} />
+          </label>
+
+          {tipo === 'gasto' && !editando && (
+            <Reparto area={area} categoriaId={categoriaId} monto={monto} valor={reparto} onCambio={setReparto} />
+          )}
+
           <div className="border-y border-control">
             <button
               type="button"
@@ -701,15 +711,6 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
               </select>
               <span className="mt-1.5 block text-chico text-suave">Comprado el {fechaCorta(existente.fecha_compra ?? existente.fecha)}.</span>
             </label>
-          )}
-
-          <label className="block">
-            <Rotulo className="mb-2">Nota</Rotulo>
-            <input className="campo" value={nota} onChange={(e) => setNota(e.target.value)} placeholder={tipo === 'ingreso' ? 'Ej.: Sucesión Ramírez' : 'Ej.: compra del mes'} maxLength={140} />
-          </label>
-
-          {tipo === 'gasto' && !editando && (
-            <Reparto area={area} categoriaId={categoriaId} monto={monto} valor={reparto} onCambio={setReparto} />
           )}
 
           {FUNCIONES.deducibles && tipo === 'gasto' && (

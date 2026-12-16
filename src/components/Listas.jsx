@@ -110,8 +110,9 @@ export function ListaMovimientos({ movimientos, pendientes = [], limite, porDia 
             const d = f.clase === 'mis_cargas' ? { medio: '', quien: 'Mis Cargas', extras: [] } : datosDe(f.mov, contexto)
             return (
               <tr key={clave(f)} className="border-b border-borde align-top last:border-0 hover:bg-banda">
-                <td className="num px-4 py-2 text-suave">{diaMes(f.fecha)}</td>
-                <td className="px-3 py-2">
+                <td className="num whitespace-nowrap px-4 py-2 text-suave">{diaMes(f.fecha)}</td>
+                {/* w-full + max-w-0: la columna del concepto se queda con lo que sobra y corta un texto largo sin espacios. */}
+                <td className="w-full max-w-0 px-3 py-2">
                   <Link to={destino(f)} className="block break-words">{titulo(f)}</Link>
                   {d.extras.length > 0 && <span className="block text-chico text-suave">{d.extras.join(', ')}</span>}
                   {f.clase === 'pendiente' && <span className="block text-chico text-acento">{avisoPendiente(f.mov)}</span>}
@@ -119,7 +120,7 @@ export function ListaMovimientos({ movimientos, pendientes = [], limite, porDia 
                 {!sinArea && <td className="px-3 py-2">{area(f)}</td>}
                 <td className="px-3 py-2">{d.medio}</td>
                 <td className="px-3 py-2 text-suave">{d.quien}</td>
-                <td className="px-4 py-2 text-right">{monto(f, '')}</td>
+                <td className="whitespace-nowrap px-4 py-2 text-right">{monto(f, '')}</td>
               </tr>
             )
           })}

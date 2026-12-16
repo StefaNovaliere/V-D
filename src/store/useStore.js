@@ -997,7 +997,7 @@ export const useStore = create((set, get) => ({
     if (!mc?.conectado) return
     const ultima = mc.ultima_sync ? new Date(mc.ultima_sync).getTime() : 0
     if (Date.now() - ultima > SYNC_AUTOMATICA_MS) {
-      await get().sincronizarMisCargas({ meses: 2, silencioso: true })
+      await get().sincronizarMisCargas({ meses: 6, silencioso: true })
     }
   },
 

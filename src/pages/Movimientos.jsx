@@ -5,6 +5,7 @@ import Encabezado from '../components/Encabezado.jsx'
 import { ListaMovimientos } from '../components/Listas.jsx'
 import { Monto, Seccion } from '../components/ui.jsx'
 import { aCentavos, aPesos, delMes, unaPorCompra } from '../lib/calculos.js'
+import { mesDe, nombreMes, primerDia, sumarMeses, ultimoDia } from '../lib/fechas.js'
 import { AREA } from '../lib/areas.js'
 import { tituloMovimiento } from '../lib/textos.js'
 
@@ -35,6 +36,8 @@ export default function Movimientos() {
   const cuentas = useStore((s) => s.cuentas)
   const miembros = useStore((s) => s.miembros)
   const perfiles = useStore((s) => s.perfiles)
+  const consultarMovimientos = useStore((s) => s.consultarMovimientos)
+  const avisar = useStore((s) => s.avisar)
   // Quién cargó: los nombres de una cuenta compartida y, de las demás cuentas, su dueño.
   const quienes = [
     ...perfiles.map((p) => ({ valor: `p:${p.id}`, nombre: p.nombre })),
@@ -101,6 +104,41 @@ export default function Movimientos() {
     })
   }, [pendientes, f.q, f.area, f.tipo, f.categoria, f.cuenta, f.quien, categorias])
   const nAparte = unaPorCompra(aparte).length
+
+  // Buscar en los otros meses: se piden una vez (dos años para atrás y lo ya
+  // cargado para adelante) y se filtran acá con lo mismo que el mes a la vista.
+  const [otros, setOtros] = useState(null) // { mes, lista } | 'cargando' | null
+  const otrosDelMes = otros && otros !== 'cargando' && otros.mes === mes ? otros.lista : null
+  async function buscarEnOtros() {
+    setOtros('cargando')
+    try {
+      const lista = await consultarMovimientos({
+        gte: { fecha: primerDia(sumarMeses(mes, -24)) },
+        lte: { fecha: ultimoDia(sumarMeses(mes, 24)) },
+      })
+      setOtros({ mes, lista: lista.filter((m) => mesDe(m.fecha) !== mes) })
+    } catch (e) {
+      setOtros(null)
+      avisar(e.message, 'error')
+    }
+  }
+  const enOtros = useMemo(() => {
+    if (!otrosDelMes || !f.q.trim()) return []
+    const q = sinAcentos(f.q.trim())
+    const porMes = new Map()
+    for (const m of otrosDelMes) {
+      if (f.area && m.area !== f.area) continue
+      if (f.tipo && m.tipo !== f.tipo) continue
+      if (f.categoria && m.categoria_id !== f.categoria) continue
+      if (f.cuenta === 'ninguna' ? m.cuenta_id : f.cuenta && m.cuenta_id !== f.cuenta) continue
+      if (f.quien && !loCargo(m, f.quien)) continue
+      if (!coincide(m, q, categorias)) continue
+      const clave = mesDe(m.fecha)
+      porMes.set(clave, [...(porMes.get(clave) ?? []), m])
+    }
+    return [...porMes.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [otrosDelMes, f.q, f.area, f.tipo, f.categoria, f.cuenta, f.quien, categorias])
   // Solo las categorías que tienen algo este mes: la lista completa son más de sesenta.
   const usadas = new Set([...movsMes, ...pendientes].map((m) => m.categoria_id))
   const opcionesCategoria = categorias.filter((c) => (usadas.has(c.id) || c.id === f.categoria)
@@ -192,6 +230,20 @@ export default function Movimientos() {
             vacio={hayFiltros ? 'Nada coincide con lo que buscás en este mes.' : 'Todavía no hay movimientos en este mes.'}
           />
         </Seccion>
+
+        {f.q.trim() && !otrosDelMes && (
+          <button type="button" className="boton-secundario w-full md:w-auto" onClick={buscarEnOtros} disabled={otros === 'cargando'}>
+            {otros === 'cargando' ? 'Buscando…' : `Buscar "${f.q.trim()}" también en los otros meses`}
+          </button>
+        )}
+        {f.q.trim() && otrosDelMes && enOtros.length === 0 && (
+          <p className="text-chico text-suave">En los otros meses tampoco hay nada que coincida.</p>
+        )}
+        {f.q.trim() && otrosDelMes && enOtros.map(([clave, lista]) => (
+          <Seccion key={clave} titulo={`${nombreMes(clave)} de ${clave.slice(0, 4)}: ${lista.length} ${lista.length === 1 ? 'movimiento' : 'movimientos'}`}>
+            <ListaMovimientos movimientos={lista} porDia sinArea={Boolean(f.area)} />
+          </Seccion>
+        ))}
       </div>
     </>
   )
