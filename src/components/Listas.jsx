@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useStore, quienCargo } from '../store/useStore.js'
-import { agruparParaLista, textoDias } from '../lib/calculos.js'
+import { agruparParaLista, textoDias, unaPorCompra } from '../lib/calculos.js'
 import { AREA } from '../lib/areas.js'
 import { diaMes, fechaLarga, mesDe, nombreMes } from '../lib/fechas.js'
 import { tituloMovimiento } from '../lib/textos.js'
@@ -14,7 +14,7 @@ function datosDe(mov, { miembros, personas, cuentas, perfiles }) {
   const quien = mov.origen === 'mis_cargas' ? 'Mis Cargas' : quienCargo(mov, miembros, perfiles) ?? (mov.origen === 'fijo' ? 'Se anotó solo' : '')
   const extras = []
   if (mov.cuotas_total > 1) extras.push(`cuota ${mov.cuota_numero} de ${mov.cuotas_total}`)
-  if (mov.fecha_compra && mesDe(mov.fecha_compra) !== mesDe(mov.fecha)) extras.push(`${mov.cheque_id ? 'entregado' : 'comprado'} el ${diaMes(mov.fecha_compra)}`)
+  if (mov.fecha_compra && mesDe(mov.fecha_compra) !== mesDe(mov.fecha)) extras.push(`${mov.cheque_id ? (mov.tipo === 'ingreso' ? 'recibido' : 'entregado') : 'comprado'} el ${diaMes(mov.fecha_compra)}`)
   const persona = personas.find((p) => p.id === mov.persona_id)
   if (persona) extras.push(persona.nombre)
   if (mov.patente) extras.push(mov.patente)
@@ -48,17 +48,7 @@ export function ListaMovimientos({ movimientos, pendientes = [], limite, porDia 
   const perfiles = useStore((s) => s.perfiles)
   const contexto = { miembros, personas, cuentas, perfiles }
 
-  // De una compra en cuotas que todavía no empezó a pagarse alcanza con una fila.
-  const vistas = new Set()
-  const aparte = pendientes
-    .slice()
-    .sort((a, b) => (a.cuota_numero ?? 0) - (b.cuota_numero ?? 0))
-    .filter((m) => {
-      const clave = m.compra_id ?? m.grupo_id ?? m.id
-      if (m.compra_id && vistas.has(clave + m.area)) return false
-      vistas.add(clave + m.area)
-      return true
-    })
+  const aparte = unaPorCompra(pendientes)
     .map((m) => ({ clase: 'pendiente', fecha: m.fecha_compra, mov: m }))
   const filas = [...agruparParaLista(movimientos), ...aparte]
     .sort((a, b) => (a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0))

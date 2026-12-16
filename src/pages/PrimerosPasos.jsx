@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Check, ChevronDown } from 'lucide-react'
 import { useStore } from '../store/useStore.js'
 import Encabezado from '../components/Encabezado.jsx'
-import { HojaCuenta } from '../components/Cuentas.jsx'
+import { HojaCorregirSaldo, HojaCuenta } from '../components/Cuentas.jsx'
 import { CampoMonto } from '../components/Pagos.jsx'
 import { Monto, Tarjeta } from '../components/ui.jsx'
 import { avanceDeLaGuia, pasosDeLaGuia } from '../lib/guia.js'
@@ -36,8 +36,10 @@ function Dolares() {
 
 function ListaCuentas({ cuentas }) {
   const saldos = useStore((s) => s.saldos)
+  const [corregir, setCorregir] = useState(null)
   if (!cuentas.length) return null
   return (
+    <>
     <ul className="mb-3 divide-y divide-borde rounded-xl border border-borde px-3.5">
       {cuentas.map((c) => (
         <li key={c.id} className="flex items-center justify-between gap-3 py-2.5 text-base">
@@ -47,10 +49,19 @@ function ListaCuentas({ cuentas }) {
           </span>
           {esTarjeta(c)
             ? (c.limite ? <span className="text-suave">Límite <Monto valor={c.limite} /></span> : <span className="text-suave">Sin límite cargado</span>)
-            : <Monto valor={saldos[c.id]?.saldo ?? 0} moneda={c.moneda} />}
+            : (
+              <span className="shrink-0 text-right">
+                <Monto valor={saldos[c.id]?.saldo ?? 0} moneda={c.moneda} />
+                <button type="button" className="block w-full text-right text-chico text-acento" onClick={() => setCorregir(c)}>
+                  {c.tipo === 'efectivo' ? 'Poner cuánto hay' : 'Corregir'}
+                </button>
+              </span>
+            )}
         </li>
       ))}
     </ul>
+    <HojaCorregirSaldo cuenta={corregir} onCerrar={() => setCorregir(null)} />
+    </>
   )
 }
 

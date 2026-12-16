@@ -58,6 +58,9 @@ function FormCuenta({ cuenta, tipoInicial, onCerrar }) {
   const [error, setError] = useState(null)
 
   const tarjeta = tipo === 'tarjeta'
+  // El efectivo en pesos tiene que estar siempre: si es el único, no se apaga ni se borra.
+  const esEfectivoPesos = (c) => c.tipo === 'efectivo' && c.moneda === 'ARS' && c.activa
+  const unicoEfectivo = Boolean(cuenta) && esEfectivoPesos(cuenta) && !cuentas.some((c) => c.id !== cuenta.id && esEfectivoPesos(c))
   // Elegir entre banco y efectivo solo al crear: después cambiaría el sentido del saldo.
   const tiposPosibles = cuenta ? null : tipoInicial === 'tarjeta' ? null : TIPOS.filter((t) => t.valor !== 'tarjeta')
 
@@ -190,7 +193,8 @@ function FormCuenta({ cuenta, tipoInicial, onCerrar }) {
         </>
       )}
 
-      {cuenta && (
+      {unicoEfectivo && <p className="text-chico text-suave">El efectivo está siempre disponible para cargar gastos: no se puede apagar ni borrar.</p>}
+      {cuenta && !unicoEfectivo && (
         <div className="flex min-h-[2.75rem] items-center justify-between gap-3">
           <span className="text-base">En uso</span>
           <Interruptor activo={activa} onCambio={setActiva} etiqueta="En uso" />
@@ -198,12 +202,11 @@ function FormCuenta({ cuenta, tipoInicial, onCerrar }) {
       )}
       <ErrorForm>{error}</ErrorForm>
       <button type="submit" className="boton-primario w-full py-3.5" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</button>
-      {cuenta && (
+      {cuenta && !unicoEfectivo && (
         confirmar ? (
           <div className="space-y-2">
             <p className="text-chico text-suave">
-              Los gastos e ingresos que la usaban no se borran: quedan sin medio de pago. Sí se borran sus pases y los pagos
-              de tarjeta que salieron de acá, así que pueden cambiar el saldo de otras cuentas y la deuda de las tarjetas.
+              Los gastos e ingresos que la usaban no se borran: quedan sin medio de pago.
               Si solo dejaron de usarla, mejor apagá "En uso".
             </p>
             <div className="flex gap-3">
@@ -526,7 +529,7 @@ function FormPagarTarjeta({ tarjeta, resumenInicial, onCerrar }) {
             </p>
           )}
           <Campo etiqueta="Fecha del pago">
-            <input type="date" className="campo" value={fecha} onChange={(e) => setFecha(e.target.value)} required />
+            <input type="date" className="campo" value={fecha} max={hoy()} onChange={(e) => setFecha(e.target.value)} required />
           </Campo>
         </>
       )}

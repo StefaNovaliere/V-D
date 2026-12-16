@@ -4,7 +4,7 @@ import { useStore } from '../store/useStore.js'
 import Encabezado from '../components/Encabezado.jsx'
 import { ListaMovimientos } from '../components/Listas.jsx'
 import { Monto, Seccion } from '../components/ui.jsx'
-import { aCentavos, aPesos, delMes } from '../lib/calculos.js'
+import { aCentavos, aPesos, delMes, unaPorCompra } from '../lib/calculos.js'
 import { AREA } from '../lib/areas.js'
 import { tituloMovimiento } from '../lib/textos.js'
 
@@ -39,6 +39,10 @@ export default function Movimientos() {
   const quienes = [
     ...perfiles.map((p) => ({ valor: `p:${p.id}`, nombre: p.nombre })),
     ...miembros.filter((m) => !perfiles.some((p) => p.user_id === m.user_id)).map((m) => ({ valor: m.user_id, nombre: m.nombre })),
+    // Lo que esa cuenta cargó antes de tener nombres sigue siendo de alguien.
+    ...miembros
+      .filter((m) => perfiles.some((p) => p.user_id === m.user_id) && movimientos.some((x) => x.creado_por === m.user_id && !x.perfil_id))
+      .map((m) => ({ valor: m.user_id, nombre: `${m.nombre} (antes de elegir nombre)` })),
   ]
   const loCargo = (m, quien) => (quien.startsWith('p:') ? m.perfil_id === quien.slice(2) : m.creado_por === quien && !m.perfil_id)
   const cargando = useStore((s) => s.cargandoMovimientos)
@@ -96,7 +100,11 @@ export default function Movimientos() {
       return !q || coincide(m, q, categorias)
     })
   }, [pendientes, f.q, f.area, f.tipo, f.categoria, f.cuenta, f.quien, categorias])
-  const opcionesCategoria = categorias.filter((c) => (!f.area || c.area === f.area) && (!f.tipo || c.tipo === f.tipo))
+  const nAparte = unaPorCompra(aparte).length
+  // Solo las categorías que tienen algo este mes: la lista completa son más de sesenta.
+  const usadas = new Set([...movsMes, ...pendientes].map((m) => m.categoria_id))
+  const opcionesCategoria = categorias.filter((c) => (usadas.has(c.id) || c.id === f.categoria)
+    && (!f.area || c.area === f.area) && (!f.tipo || c.tipo === f.tipo))
   const otrosFiltros = [f.tipo, f.categoria, f.cuenta, f.quien].filter(Boolean).length
   const abiertos = masFiltros || otrosFiltros > 0
 
@@ -138,7 +146,13 @@ export default function Movimientos() {
             </select>
             <select className="campo md:w-auto" value={f.categoria} onChange={(e) => cambiar('categoria', e.target.value)} aria-label="Categoría">
               <option value="">Todas las categorías</option>
-              {opcionesCategoria.map((c) => <option key={c.id} value={c.id}>{c.nombre}{f.area ? '' : ` (${AREA[c.area].nombre})`}</option>)}
+              {f.area
+                ? opcionesCategoria.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)
+                : Object.keys(AREA).filter((a) => opcionesCategoria.some((c) => c.area === a)).map((a) => (
+                  <optgroup key={a} label={AREA[a].nombre}>
+                    {opcionesCategoria.filter((c) => c.area === a).map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+                  </optgroup>
+                ))}
             </select>
             {cuentas.length > 0 && (
               <select className="campo md:w-auto" value={f.cuenta} onChange={(e) => cambiar('cuenta', e.target.value)} aria-label="Medio de pago">
@@ -160,7 +174,7 @@ export default function Movimientos() {
         </div>
 
         <Seccion
-          titulo={`${filtrados.length} ${filtrados.length === 1 ? 'movimiento' : 'movimientos'}${hayFiltros ? ` de ${movsMes.length}` : ''}${aparte.length ? ` y ${aparte.length} que ${aparte.length === 1 ? 'cuenta' : 'cuentan'} en otro mes` : ''}`}
+          titulo={`${filtrados.length} ${filtrados.length === 1 ? 'movimiento' : 'movimientos'}${hayFiltros ? ` de ${movsMes.length}` : ''}${nAparte ? ` y ${nAparte} que ${nAparte === 1 ? 'cuenta' : 'cuentan'} en otro mes` : ''}`}
           accion={(
             <span className="text-right text-chico text-suave">
               {total.entro > 0 && <>Entró <Monto valor={total.entro} className="text-tinta" /></>}

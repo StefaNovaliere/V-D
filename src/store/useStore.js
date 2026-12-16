@@ -149,7 +149,13 @@ export const useStore = create((set, get) => ({
           tipo: 'efectivo', nombre: 'Efectivo', moneda: 'ARS', saldo_inicial: 0, fecha_inicial: hoy(), orden: 0, activa: true,
         }))
       } catch {
-        // Si otro celular la creó en el mismo momento, ya va a estar la próxima vez.
+        // Otro celular (u otra pestaña) la creó en el mismo momento: se usa esa.
+        try {
+          const creada = (await db.listar('cuentas', { orden: 'orden' })).find((c) => c.tipo === 'efectivo' && c.moneda === 'ARS')
+          if (creada) cuentas.unshift(creada)
+        } catch {
+          // Va a estar la próxima vez que abran la app.
+        }
       }
     }
     set({
@@ -448,6 +454,7 @@ export const useStore = create((set, get) => ({
         ? datos.reparto.map((p) => ({ area: p.area, categoria_id: p.categoria_id, pct: Number(p.pct) }))
         : null,
     }
+    if (!id && datos.persona_id) fila.persona_id = datos.persona_id
     const previo = id ? get().gastosFijos.find((g) => g.id === id) : null
     if (fila.automatico && !(Number(fila.monto) > 0)) {
       throw new Error('Para que se cargue solo hace falta el monto.')
@@ -553,6 +560,9 @@ export const useStore = create((set, get) => ({
       fecha_alta: datos.fecha_alta || null,
       activa: datos.activa ?? true,
     }
+    if (datos.sueldo_automatico && !(Number(fila.sueldo_mensual) > 0)) {
+      throw new Error('Para que el sueldo se cargue solo hace falta el monto.')
+    }
     const persona = id ? await db.actualizar('personas', id, fila) : await db.insertar('personas', fila)
     const cat = get().categorias.find((c) => c.area === persona.area && c.tipo === 'gasto' && c.clave === 'sueldo')
     // El sueldo de la persona es uno solo, esté en el área que esté.
@@ -570,7 +580,9 @@ export const useStore = create((set, get) => ({
         activo: persona.activa,
       }, fijo.id)
     } else if (cat && datos.proximo_pago) {
-      const nuevo = await db.insertar('gastos_fijos', {
+      // Por el mismo camino que cualquier gasto fijo: así uno que se carga
+      // solo no anota de golpe los meses de atrás.
+      await get().guardarGastoFijo({
         area: persona.area,
         categoria_id: cat.id,
         concepto: `Sueldo ${persona.rol.toLowerCase()}`,
@@ -582,7 +594,6 @@ export const useStore = create((set, get) => ({
         automatico: Boolean(datos.sueldo_automatico),
         activo: persona.activa,
       })
-      set({ gastosFijos: ordenarFijos([...get().gastosFijos, nuevo]) })
     }
     set({ personas: [...get().personas.filter((p) => p.id !== persona.id), persona].sort((a, b) => a.nombre.localeCompare(b.nombre)) })
     return persona
@@ -686,6 +697,12 @@ export const useStore = create((set, get) => ({
   },
 
   async borrarPerfil(id) {
+    // Sin el nombre, lo que cargó pasaría a figurar a nombre de la cuenta.
+    const suyos = await db.listar('movimientos', { eq: { perfil_id: id } })
+    if (suyos.length) {
+      const nombre = get().perfiles.find((p) => p.id === id)?.nombre ?? 'Esta persona'
+      throw new Error(`${nombre} tiene movimientos cargados. Si quitan el nombre, dejan de saber quién los cargó: por eso no se puede quitar.`)
+    }
     await db.borrar('perfiles', id)
     const perfiles = get().perfiles.filter((p) => p.id !== id)
     const mios = perfiles.filter((p) => p.user_id === get().usuario?.id)
@@ -748,6 +765,12 @@ export const useStore = create((set, get) => ({
     if (pendientes.length) {
       throw new Error(`Esta cuenta tiene ${pendientes.length === 1 ? 'un cheque' : `${pendientes.length} cheques`} sin debitar. Primero marcalo como debitado o anulalo en Cheques.`)
     }
+    // Borrarla se llevaría sus pases y pagos de tarjeta, y con eso cambiaría
+    // el saldo de las otras cuentas: el banco "recuperaría" lo que ya pagó.
+    const pases = await get().consultarTransferencias(id)
+    if (pases.length) {
+      throw new Error('Esta cuenta tiene pases o pagos de tarjeta anotados. Si la borran, cambia el saldo de las otras cuentas. Para dejar de verla, apagá "En uso" y guardá.')
+    }
     await db.borrar('cuentas', id)
     set({ cuentas: get().cuentas.filter((c) => c.id !== id) })
     await Promise.all([get().cargarMovimientos(), get().cargarSaldos(), get().cargarCheques()])
@@ -778,6 +801,9 @@ export const useStore = create((set, get) => ({
   },
 
   async guardarTransferencia(datos) {
+    if (datos.tipo === 'pago_tarjeta' && datos.fecha > hoy()) {
+      throw new Error('Esa fecha todavía no llegó. Anotá el pago el día que lo hagan.')
+    }
     const fila = {
       tipo: datos.tipo ?? 'transferencia',
       fecha: datos.fecha,
@@ -865,6 +891,12 @@ export const useStore = create((set, get) => ({
    * al día en que de verdad se movió la plata.
    */
   async cobrarCheque(cheque, { fecha, cuenta_id }) {
+    // Con una fecha que todavía no llegó, el saldo bajaría hoy sin nada que lo explique.
+    if (fecha > hoy()) {
+      throw new Error(cheque.tipo === 'emitido'
+        ? 'Todavía no llegó esa fecha. Marcalo como debitado cuando el banco lo debite.'
+        : 'Todavía no llegó esa fecha. Marcalo cuando lo cobren o lo depositen.')
+    }
     const cambios = { estado: 'cobrado', fecha_estado: fecha }
     const enMovs = { fecha }
     if (cheque.tipo === 'recibido') {

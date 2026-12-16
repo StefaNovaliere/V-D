@@ -47,7 +47,7 @@ export default function Vencimientos() {
 
   function elegir(v) {
     if (v.clase === 'tarjeta') setPagarTarjeta(v)
-    else if (v.clase) navegar('/cheques')
+    else if (v.clase) navegar(`/cheques?abrir=${v.cheque?.id ?? ''}`)
     else setElegido(v)
   }
 
@@ -65,7 +65,7 @@ export default function Vencimientos() {
 
   function pagar(v) {
     if (v.clase === 'tarjeta') setPagarTarjeta(v)
-    else if (v.clase) navegar('/cheques')
+    else if (v.clase) navegar(`/cheques?abrir=${v.cheque?.id ?? ''}`)
     else setPagando(v)
   }
 

@@ -43,12 +43,16 @@ function Principal({ mes, actual, anterior }) {
       <div className="text-chico text-suave">{mes === mesActual() ? 'Les quedó este mes' : `Les quedó en ${nombreMes(mes)}`}</div>
       <Monto valor={actual.quedo} className={`block text-cifra font-semibold ${actual.quedo < 0 ? 'text-negativo' : ''}`} />
       <div className="mt-2 max-w-sm border-t border-borde">
-        <Renglon nombre="Entró"><Monto valor={actual.entro} /></Renglon>
-        <Renglon nombre="Salió" className="border-t border-borde"><Monto valor={actual.salio} /></Renglon>
+        <Link to="/movimientos?tipo=ingreso" className="block" aria-label="Entró: ver el detalle">
+          <Renglon nombre="Entró"><Monto valor={actual.entro} /><span aria-hidden="true" className="ml-2 text-suave">›</span></Renglon>
+        </Link>
+        <Link to="/movimientos?tipo=gasto" className="block border-t border-borde" aria-label="Salió: ver el detalle">
+          <Renglon nombre="Salió"><Monto valor={actual.salio} /><span aria-hidden="true" className="ml-2 text-suave">›</span></Renglon>
+        </Link>
       </div>
       {anterior.cantidad > 0 && diferencia !== 0 && (
         <p className="mt-1 text-chico text-suave">
-          {plata(Math.abs(diferencia))} {diferencia > 0 ? 'más' : 'menos'} que en {nombreMes(sumarMeses(mes, -1))}.
+          Les quedó {plata(Math.abs(diferencia))} {diferencia > 0 ? 'más' : 'menos'} que en {nombreMes(sumarMeses(mes, -1))}.
         </p>
       )}
     </section>
@@ -94,7 +98,7 @@ function PorArea({ actual }) {
       <ul className="divide-y divide-borde md:hidden">
         {AREAS.map((area) => {
           const r = actual.areas[area]
-          const soloGastos = r.entro === 0
+          const soloGastos = area === 'casa' && r.entro === 0
           return (
             <li key={area}>
               <Link to={`/area/${area}`} className="flex items-center gap-3 py-2.5">
@@ -117,7 +121,7 @@ function PorArea({ actual }) {
       <div className="hidden grid-cols-[repeat(3,minmax(0,1fr))] gap-10 md:grid">
         {AREAS.map((area) => {
           const r = actual.areas[area]
-          const soloGastos = r.entro === 0
+          const soloGastos = area === 'casa' && r.entro === 0
           return (
             <div key={area} className="pt-2">
               <Link to={`/area/${area}`} className="flex items-baseline justify-between gap-3 border-b border-borde pb-2">

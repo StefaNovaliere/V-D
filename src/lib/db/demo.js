@@ -8,7 +8,7 @@ import { calcularResumenes, calcularSaldos, repartir, resumenDe, vencimientoDeRe
 import { crearSemilla, DADORES_DEMO, detalleDemoMisCargas, HOGAR, LAURA, nuevoId, PATENTES_DEMO } from './semilla.js'
 
 // v3: suma cuentas, tarjetas, cheques y pases entre cuentas.
-const CLAVE = 'cuentas-familia-demo-v8'
+const CLAVE = 'cuentas-familia-demo-v9'
 const CLAVE_VACIA = 'cuentas-familia-demo-vacia'
 const CLAVE_ARCHIVOS = 'cuentas-familia-demo-archivos'
 

@@ -29,7 +29,6 @@ BEGIN
   INSERT INTO categorias (household_id, area, tipo, nombre, clave, orden, cuenta_monotributo)
   VALUES
     -- Casa
-    (p_household, 'casa', 'ingreso', 'Otros ingresos',          'otros',        1, false),
     (p_household, 'casa', 'gasto',   'Supermercado',            'supermercado', 1, false),
     (p_household, 'casa', 'gasto',   'Sueldo niñera',           'sueldo',       2, false),
     (p_household, 'casa', 'gasto',   'Aguinaldo niñera',        'aguinaldo',    3, false),

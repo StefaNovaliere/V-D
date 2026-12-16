@@ -360,3 +360,20 @@ export function compromisosComoVencimientos(lista) {
 export function mezclarVencimientos(fijos, comps) {
   return [...fijos, ...comps].sort((a, b) => (a.proximo_vencimiento < b.proximo_vencimiento ? -1 : a.proximo_vencimiento > b.proximo_vencimiento ? 1 : 0))
 }
+
+/**
+ * Qué decir de una cuenta en negativo, además del número en rojo. Devuelve
+ * null si no hay nada que avisar. `plata` es el formateador de montos.
+ */
+export function notaDeNegativo(cuenta, saldo, plata) {
+  if (!cuenta || esTarjeta(cuenta) || !(saldo < 0)) return null
+  if (cuenta.tipo === 'efectivo') {
+    return 'El efectivo no puede ser negativo: falta decir cuánto tenían. Tocá "Corregir saldo" y poné lo que hay hoy.'
+  }
+  const acordado = Number(cuenta.descubierto) || 0
+  if (!acordado) return 'La cuenta está en negativo.'
+  const usado = -saldo
+  return usado <= acordado
+    ? `En descubierto: les quedan ${plata(acordado - usado)} de los ${plata(acordado)} acordados.`
+    : `Pasaron el descubierto acordado (${plata(acordado)}) por ${plata(usado - acordado)}.`
+}
