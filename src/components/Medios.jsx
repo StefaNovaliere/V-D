@@ -200,7 +200,10 @@ export function Reparto({ area, categoriaId, monto, valor, onCambio }) {
     <div>
       <Rotulo className="mb-2">Repartir</Rotulo>
       <div className="flex min-h-[2.75rem] items-center justify-between gap-3">
-        <span>Entre varias áreas</span>
+        <span>
+          <span className="block">Una parte es de otra área</span>
+          <span className="block text-chico text-suave">Ej.: la luz o internet que usan la casa y el estudio</span>
+        </span>
         <Interruptor activo={valor.activo} onCambio={activar} etiqueta="Repartir entre varias áreas" />
       </div>
       {valor.activo && (

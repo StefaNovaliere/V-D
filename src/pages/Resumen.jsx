@@ -7,7 +7,7 @@ import { Monto, Renglon, Seccion } from '../components/ui.jsx'
 import { desglose, delMes, proximosVencimientos, proyeccionFinDeMes, resumenDelMes } from '../lib/calculos.js'
 import { tituloMovimiento } from '../lib/textos.js'
 import { AREA, AREAS } from '../lib/areas.js'
-import { diasEntre, hoy, mesActual, nombreMes, sumarMeses } from '../lib/fechas.js'
+import { diaMes, diasEntre, hoy, mesActual, nombreMes, sumarMeses } from '../lib/fechas.js'
 import { plata } from '../lib/formato.js'
 import { compromisos, compromisosComoVencimientos, esTarjeta, estadoTarjeta, mezclarVencimientos, totalDisponible } from '../lib/cuentas.js'
 import { avanceDeLaGuia, pasosDeLaGuia } from '../lib/guia.js'
@@ -94,7 +94,15 @@ function Proyeccion({ mes, actual }) {
 /** Las tres áreas. En el celular, una fila cada una; en la computadora, con su detalle. */
 function PorArea({ actual }) {
   return (
-    <Seccion titulo="Por área">
+    <Seccion
+      titulo="Por área"
+      plegable="por-area"
+      resumen={AREAS.map((area, i) => {
+        const r = actual.areas[area]
+        const soloGastos = area === 'casa' && r.entro === 0
+        return <span key={area}>{i > 0 && ' · '}{AREA[area].nombre} <Monto valor={soloGastos ? -r.salio : r.quedo} /></span>
+      })}
+    >
       <ul className="divide-y divide-borde md:hidden">
         {AREAS.map((area) => {
           const r = actual.areas[area]
@@ -161,7 +169,12 @@ function TienenHoy() {
   const hayDolares = activas.some((c) => c.moneda === 'USD')
   const tarjetas = activas.filter(esTarjeta)
   return (
-    <Seccion titulo="Tienen hoy" accion={<Link to="/cuentas" className={enlace}>Ver cuentas</Link>}>
+    <Seccion
+      titulo="Tienen hoy"
+      plegable="tienen-hoy"
+      resumen={<>En cuentas y efectivo <Monto valor={total.ARS} /></>}
+      accion={<Link to="/cuentas" className={enlace}>Ver cuentas</Link>}
+    >
       <div className="divide-y divide-borde">
         <Renglon nombre="En cuentas y efectivo"><Monto valor={total.ARS} className={total.ARS < 0 ? 'text-negativo' : ''} /></Renglon>
         {hayDolares && <Renglon nombre="En dólares"><Monto valor={total.USD} moneda="USD" /></Renglon>}
@@ -247,12 +260,22 @@ export default function Resumen() {
         <PorArea actual={actual} />
         <div className="grid items-start gap-4 md:grid-cols-2">
           <TienenHoy />
-          <Seccion titulo="Lo que viene" accion={<Link to="/vencimientos" className={enlace}>Ver todo</Link>}>
+          <Seccion
+            titulo="Lo que viene"
+            plegable="lo-que-viene"
+            resumen={vencimientos.length ? `${vencimientos.length === 1 ? '1 cosa' : `${vencimientos.length} cosas`} por pagar · la próxima, ${vencimientos[0].concepto} el ${diaMes(vencimientos[0].proximo_vencimiento)}` : 'Nada por vencer'}
+            accion={<Link to="/vencimientos" className={enlace}>Ver todo</Link>}
+          >
             <ListaVencimientos vencimientos={vencimientos.slice(0, 5)} onElegir={() => navegar('/vencimientos')} vacio="No hay nada por vencer." />
           </Seccion>
         </div>
         <SeAnotaronSolos />
-        <Seccion titulo="Últimos movimientos" accion={<Link to="/movimientos" className={enlace}>Ver todos</Link>}>
+        <Seccion
+          titulo="Últimos movimientos"
+          plegable="ultimos-movimientos"
+          resumen={movsMes.length ? `${movsMes.length} ${movsMes.length === 1 ? 'movimiento' : 'movimientos'} este mes` : 'Todavía nada este mes'}
+          accion={<Link to="/movimientos" className={enlace}>Ver todos</Link>}
+        >
           <ListaMovimientos movimientos={movsMes} pendientes={pendientes} limite={6} />
         </Seccion>
       </div>

@@ -167,11 +167,10 @@ export function repartoValido(partesReparto) {
  */
 export function categoriaEquivalente(categoria, area, categorias) {
   const delArea = categorias.filter((c) => c.area === area && c.tipo === 'gasto' && c.activa && c.clave !== 'mis_cargas')
-  if (!categoria) return delArea.find((c) => c.clave === 'otros') ?? delArea[0] ?? null
+  if (!categoria) return delArea.find((c) => c.clave === 'otros') ?? null
   return (categoria.clave && delArea.find((c) => c.clave === categoria.clave))
     ?? delArea.find((c) => c.nombre.toLowerCase() === categoria.nombre.toLowerCase())
     ?? delArea.find((c) => c.clave === 'otros')
-    ?? delArea[0]
     ?? null
 }
 
