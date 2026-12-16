@@ -275,9 +275,22 @@ export function compromisos(cuentas, saldos, resumenes, cheques, hoyIso) {
     if (!esTarjeta(c)) continue
     const e = estadoTarjeta(c, saldos[c.id]?.saldo ?? 0, resumenes.filter((r) => r.cuenta_id === c.id), hoyIso)
     if (e.aPagar <= 0) continue
+    // Lo que quedó sin pagar de un resumen que ya venció sigue vencido: va
+    // aparte, con su fecha, y no escondido dentro del resumen que viene. Si la
+    // tarjeta se cargó después de ese vencimiento, su deuda inicial es de este resumen.
+    const venceAnterior = vencimientoDeResumen(sumarMeses(e.resumen, -1), c)
+    const vencido = e.arrastre > 0 && (c.fecha_inicial ?? '') <= venceAnterior && venceAnterior < hoyIso ? Math.min(e.arrastre, e.aPagar) : 0
+    if (vencido > 0) {
+      lista.push({
+        clase: 'tarjeta', id: `tarjeta-${c.id}-vencido`, cuenta: c, fecha: venceAnterior, dias: diasEntre(hoyIso, venceAnterior),
+        titulo: `Resumen ${c.nombre}: quedó sin pagar`, monto: vencido, resumen: e.resumen,
+      })
+    }
+    const delMes = aPesos(aCentavos(e.aPagar) - aCentavos(vencido))
+    if (delMes <= 0) continue
     lista.push({
       clase: 'tarjeta', id: `tarjeta-${c.id}`, cuenta: c, fecha: e.vence, dias: e.dias,
-      titulo: `Resumen ${c.nombre}`, monto: e.aPagar, resumen: e.resumen,
+      titulo: `Resumen ${c.nombre}`, monto: delMes, resumen: e.resumen,
     })
   }
   for (const q of cheques) {
@@ -325,7 +338,8 @@ export function partesDeReparto({ area, categoriaId, reparto }) {
     .map((a) => ({ area: a, categoria_id: reparto.areas[a]?.categoria_id, pct: Number(reparto.areas[a]?.pct) || 0 }))
     .filter((p) => p.pct > 0)
   if (!otras.length) return null
-  const propio = Math.round((100 - otras.reduce((t, p) => t + p.pct, 0)) * 100) / 100
+  // Nueve decimales: un porcentaje que sale de un monto ($ 25.000 de $ 65.000) tiene que volver a dar ese monto.
+  const propio = Math.round((100 - otras.reduce((t, p) => t + p.pct, 0)) * 1e9) / 1e9
   return [{ area, categoria_id: categoriaId, pct: propio }, ...otras]
 }
 
@@ -359,4 +373,21 @@ export function compromisosComoVencimientos(lista) {
 /** Gastos fijos y compromisos juntos, por fecha. */
 export function mezclarVencimientos(fijos, comps) {
   return [...fijos, ...comps].sort((a, b) => (a.proximo_vencimiento < b.proximo_vencimiento ? -1 : a.proximo_vencimiento > b.proximo_vencimiento ? 1 : 0))
+}
+
+/**
+ * Qué decir de una cuenta en negativo, además del número en rojo. Devuelve
+ * null si no hay nada que avisar. `plata` es el formateador de montos.
+ */
+export function notaDeNegativo(cuenta, saldo, plata) {
+  if (!cuenta || esTarjeta(cuenta) || !(saldo < 0)) return null
+  if (cuenta.tipo === 'efectivo') {
+    return 'El efectivo no puede ser negativo: falta decir cuánto tenían. Tocá "Corregir saldo" y poné lo que hay hoy.'
+  }
+  const acordado = Number(cuenta.descubierto) || 0
+  if (!acordado) return 'La cuenta está en negativo.'
+  const usado = -saldo
+  return usado <= acordado
+    ? `En descubierto: les quedan ${plata(acordado - usado)} de los ${plata(acordado)} acordados.`
+    : `Pasaron el descubierto acordado (${plata(acordado)}) por ${plata(usado - acordado)}.`
 }

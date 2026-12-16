@@ -5,7 +5,8 @@ import { useStore } from '../store/useStore.js'
 import Encabezado from '../components/Encabezado.jsx'
 import { HojaCorregirSaldo, HojaCuenta, HojaPagarTarjeta, HojaPase } from '../components/Cuentas.jsx'
 import { Hoja, Monto, Renglon, Rotulo, Tarjeta, Vacio } from '../components/ui.jsx'
-import { detalleCuenta, esTarjeta, estadoTarjeta, vencimientoDeResumen } from '../lib/cuentas.js'
+import { plata } from '../lib/formato.js'
+import { detalleCuenta, esTarjeta, estadoTarjeta, notaDeNegativo, vencimientoDeResumen } from '../lib/cuentas.js'
 import { textoDias } from '../lib/calculos.js'
 import { diaMes, fechaLarga, hoy, sumarMeses, tituloMes, primerDia } from '../lib/fechas.js'
 import { tituloMovimiento } from '../lib/textos.js'
@@ -174,6 +175,7 @@ export default function Cuenta() {
             <div>
               <div className="text-chico text-suave">Saldo de hoy</div>
               <Monto valor={saldo} moneda={cuenta.moneda} className={`block text-cifra font-semibold ${saldo < 0 ? 'text-negativo' : ''}`} />
+              {notaDeNegativo(cuenta, saldo, plata) && <p className="break-words text-chico text-negativo">{notaDeNegativo(cuenta, saldo, plata)}</p>}
               {totalPendiente > 0 && (
                 <p className="text-chico text-suave">
                   Con los cheques que faltan debitarse quedarían <Monto valor={saldo - totalPendiente} className={saldo - totalPendiente < 0 ? 'text-negativo' : 'text-tinta'} />.

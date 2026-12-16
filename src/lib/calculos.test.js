@@ -268,10 +268,11 @@ test('el punto como decimal no multiplica el monto', async () => {
   const { formatearEntrada, leerMonto } = await import('./formato.js')
   assert.equal(formatearEntrada('1500.50'), '1.500,50')
   assert.equal(formatearEntrada('1,500.50'), '1.500,50')
+  assert.equal(leerMonto('12.50'), 12.5)
+  assert.equal(leerMonto('99.99'), 99.99)
   // Al borrar una cifra de "1.500" queda "1.50": sigue siendo ciento cincuenta.
-  assert.equal(formatearEntrada('1.50'), '150')
-  assert.equal(formatearEntrada('1.234.56'), '123.456')
-  assert.equal(formatearEntrada('15.'), '15,')
+  assert.equal(formatearEntrada('1.50', '1.500'), '150')
+  assert.equal(formatearEntrada('1.500.00', '1.500.000'), '150.000')
   // Lo de siempre sigue igual: el punto de miles y la coma decimal.
   assert.equal(formatearEntrada('1.500'), '1.500')
   assert.equal(formatearEntrada('1.234.567,5'), '1.234.567,5')
@@ -280,4 +281,35 @@ test('el punto como decimal no multiplica el monto', async () => {
   assert.equal(leerMonto('1.100.000'), 1100000)
   assert.equal(leerMonto('1.234.567,89'), 1234567.89)
   assert.equal(formatearEntrada('99999999999999999999'), '999.999.999.999')
+})
+
+test('escribir el punto de miles a mano no achica el monto', async () => {
+  const { formatearEntrada, leerMonto } = await import('./formato.js')
+  const tipear = (teclas) => {
+    let campo = ''
+    for (const tecla of teclas) {
+      campo = tecla === '<' ? formatearEntrada(campo.slice(0, -1), campo) : formatearEntrada(campo + tecla, campo)
+    }
+    return campo
+  }
+  for (const [teclas, campo, valor] of [
+    ['65.000', '65.000', 65000],
+    ['1.000.000', '1.000.000', 1000000],
+    ['1.500,50', '1.500,50', 1500.5],
+    ['1.050', '1.050', 1050],
+    ['65000', '65.000', 65000],
+    ['1500.50', '1.500.50', 1500.5], // teclado con punto para los centavos
+    ['12.5', '12.5', 12.5],
+    ['65.', '65.', 65],
+    ['65.0000', '650.000', 650000],
+    ['65.00<<<', '65', 65], // se arrepiente del punto
+    ['1500<', '150', 150],
+    ['1.500<', '150', 150],
+    ['1500000<<', '15.000', 15000],
+    ['.5', '0,5', 0.5],
+    ['1.234.567', '1.234.567', 1234567],
+  ]) {
+    assert.equal(tipear(teclas), campo, `campo al tipear ${teclas}`)
+    assert.equal(leerMonto(tipear(teclas)), valor, `valor al tipear ${teclas}`)
+  }
 })

@@ -24,7 +24,6 @@ const CONCEPTOS = [
 
 // [area, tipo, nombre, clave, orden, cuenta_monotributo, concepto deducible sugerido]
 const CATEGORIAS = [
-  ['casa', 'ingreso', 'Otros ingresos', 'otros', 1],
   ['casa', 'gasto', 'Supermercado', 'supermercado', 1],
   ['casa', 'gasto', 'Sueldo niñera', 'sueldo', 2, false, 1],
   ['casa', 'gasto', 'Aguinaldo niñera', 'aguinaldo', 3, false, 1],
@@ -144,7 +143,7 @@ export function crearSemilla() {
     households: [{ id: HOGAR, nombre: 'Familia (demostración)', created_at: ahora }],
     household_members: [
       { household_id: HOGAR, user_id: LAURA, nombre: 'Laura' },
-      { household_id: HOGAR, user_id: MARTIN, nombre: 'Martín' },
+      { household_id: HOGAR, user_id: MARTIN, nombre: 'Joel' },
     ],
     conceptos_deducibles: [],
     categorias: [],
@@ -325,12 +324,12 @@ export function crearSemilla() {
     contraparte: null, estado: 'pendiente', fecha_estado: null, nota: null, creado_por: LAURA, created_at: ahora, ...o,
   })
   const chRepuestos = cheque({ tipo: 'emitido', cuenta_id: galicia.id, numero: '00412', monto: 280000,
-    fecha_pago: `${siguiente}-12`, contraparte: 'Repuestos Ruta 9', creado_por: MARTIN })
+    fecha_pago: `${siguiente}-12`, contraparte: 'Herrería Sosa', creado_por: MARTIN })
   const chHonorarios = cheque({ tipo: 'recibido', banco: 'Banco Macro', numero: '88107', monto: 600000,
     fecha_pago: `${siguiente}-05`, contraparte: 'Sucesión Ramírez' })
   tablas.cheques = [chRepuestos, chHonorarios]
   m({ categoria: cat('casa', 'gasto', 'otros'), monto: 280000, fecha: chRepuestos.fecha_pago, fecha_compra: hoyIso,
-    nota: 'Cubiertas', patente: 'AC 930 LM', creado_por: MARTIN, cuenta_id: galicia.id, cheque_id: chRepuestos.id })
+    nota: 'Portón nuevo', creado_por: MARTIN, cuenta_id: galicia.id, cheque_id: chRepuestos.id })
   m({ categoria: hon, monto: 600000, fecha: chHonorarios.fecha_pago, fecha_compra: hoyIso,
     nota: 'Sucesión Ramírez (saldo)', cheque_id: chHonorarios.id })
 

@@ -60,6 +60,12 @@ type RespuestaMisCargas = {
 type Categoria = { id: string; tipo: string; nombre: string; clave: string | null };
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
+// Una fecha con buena forma y que además existe ("2027-02-31" no).
+const fechaValida = (f: string | undefined) => {
+  if (!f || !FECHA.test(f)) return false;
+  const d = new Date(`${f}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === f;
+};
 // Para comparar nombres: sin acentos, sin mayúsculas, sin espacios ni signos.
 const normalizar = (t: string) =>
   t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -202,7 +208,7 @@ Deno.serve(async (req) => {
           categoria_id: await categoriaDe(tipo, m.concepto),
           monto: Math.abs(valor) / 100,
           // El día del viaje, siempre dentro del mes al que Mis Cargas lo imputa.
-          fecha: FECHA.test(m.fecha ?? "") && m.fecha!.startsWith(mes) ? m.fecha : ultimoDia(mes),
+          fecha: fechaValida(m.fecha) && m.fecha!.startsWith(mes) ? m.fecha : ultimoDia(mes),
           nota: m.detalle ? String(m.detalle).trim().slice(0, 200) : null,
           patente,
           ref_externa: ref,
@@ -210,10 +216,19 @@ Deno.serve(async (req) => {
       }
       // Si el detalle no suma lo mismo que el saldo que Mis Cargas le muestra
       // al dueño, la diferencia queda a la vista en una fila aparte.
+      // El mismo camión puede venir dos veces con la patente escrita distinto.
+      const saldoPorPatente = new Map<string, { patente: string; centavos: number }>();
       for (const p of patentes ?? []) {
         if (!p?.patente) continue;
         const clavePatente = normalizarPatente(p.patente);
-        const diferencia = Math.round(Number(p.saldo_dueno) * 100) - (netoPorPatente.get(clavePatente) ?? 0);
+        const previo = saldoPorPatente.get(clavePatente);
+        saldoPorPatente.set(clavePatente, {
+          patente: previo?.patente ?? p.patente.toUpperCase().trim(),
+          centavos: (previo?.centavos ?? 0) + Math.round(Number(p.saldo_dueno) * 100),
+        });
+      }
+      for (const [clavePatente, p] of saldoPorPatente) {
+        const diferencia = p.centavos - (netoPorPatente.get(clavePatente) ?? 0);
         if (!Number.isFinite(diferencia) || Math.abs(diferencia) < 100) continue;
         const ref = `mis_cargas:ajuste:${mes}:${clavePatente}`;
         refs.add(ref);
@@ -225,14 +240,23 @@ Deno.serve(async (req) => {
           monto: Math.abs(diferencia) / 100,
           fecha: ultimoDia(mes),
           nota: "Diferencia entre el detalle y el saldo de Mis Cargas",
-          patente: p.patente.toUpperCase().trim(),
+          patente: p.patente,
           ref_externa: ref,
         });
       }
       continue;
     }
 
+    const juntas = new Map<string, Patente>();
     for (const p of patentes ?? []) {
+      if (!p?.patente) continue;
+      const clavePatente = normalizarPatente(p.patente);
+      const previo = juntas.get(clavePatente);
+      juntas.set(clavePatente, previo
+        ? { ...previo, saldo_dueno: Number(previo.saldo_dueno) + Number(p.saldo_dueno), viajes: (Number(previo.viajes) || 0) + (Number(p.viajes) || 0) }
+        : p);
+    }
+    for (const p of juntas.values()) {
       const saldo = Math.round(Number(p.saldo_dueno) * 100) / 100;
       if (!p.patente || !Number.isFinite(saldo) || saldo === 0) continue;
       const ref = `mis_cargas:${mes}:${normalizarPatente(p.patente)}`;
@@ -281,8 +305,17 @@ Deno.serve(async (req) => {
   //    Es una foto del momento: se reemplaza entera en cada sincronización.
   let dadores = 0;
   if (Array.isArray(datos.por_cobrar)) {
-    const filasDeuda = datos.por_cobrar
-      .filter((d) => d?.dador && Number(d.monto) > 0)
+    // "Cargill" y "CARGILL " son el mismo dador: se suman.
+    const porDador = new Map<string, Dador>();
+    for (const d of datos.por_cobrar) {
+      if (!d?.dador || !(Number(d.monto) > 0)) continue;
+      const claveDador = String(d.dador).trim().toLowerCase();
+      const previo = porDador.get(claveDador);
+      porDador.set(claveDador, previo
+        ? { ...previo, monto: Number(previo.monto) + Number(d.monto), viajes: (Number(previo.viajes) || 0) + (Number(d.viajes) || 0) }
+        : d);
+    }
+    const filasDeuda = [...porDador.values()]
       .map((d) => ({
         household_id: hogar,
         area: "camiones",

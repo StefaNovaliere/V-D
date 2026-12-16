@@ -4,7 +4,8 @@ import { useStore } from '../store/useStore.js'
 import Encabezado from '../components/Encabezado.jsx'
 import { HojaCuenta, HojaPagarTarjeta, HojaPase } from '../components/Cuentas.jsx'
 import { Monto, Renglon, Seccion } from '../components/ui.jsx'
-import { detalleCuenta, esTarjeta, estadoTarjeta, totalDisponible } from '../lib/cuentas.js'
+import { plata } from '../lib/formato.js'
+import { detalleCuenta, esTarjeta, estadoTarjeta, notaDeNegativo, totalDisponible } from '../lib/cuentas.js'
 import { textoDias } from '../lib/calculos.js'
 import { diaMes, hoy } from '../lib/fechas.js'
 
@@ -28,6 +29,9 @@ function FilaCuenta({ cuenta, saldo }) {
         detalle={(
           <>
             {detalleCuenta(cuenta)}
+            {notaDeNegativo(cuenta, saldo?.saldo ?? 0, plata) && (
+              <span className="block text-negativo">{cuenta.tipo === 'efectivo' ? 'Falta decir cuánto efectivo tenían' : notaDeNegativo(cuenta, saldo?.saldo ?? 0, plata)}</span>
+            )}
             {pendientes > 0 && (
               <span className={`block ${despues < tope ? 'text-negativo' : ''}`}>
                 Faltan debitarse cheques por <Monto valor={pendientes} />{despues < tope && ': no alcanza'}

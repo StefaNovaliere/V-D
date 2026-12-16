@@ -4,7 +4,7 @@ import { ChevronDown } from 'lucide-react'
 import { useStore, quienCargo } from '../store/useStore.js'
 import { AREA, AREAS_CON_INGRESOS, AREAS_DE_CARGA } from '../lib/areas.js'
 import { fechaCorta, hoy, nombreMes, sumarMeses, tituloMes } from '../lib/fechas.js'
-import { formatearEntrada, leerMonto, montoAEntrada, plata } from '../lib/formato.js'
+import { formatearEntrada, leerMonto, montoAEntrada, plata, plataExacta } from '../lib/formato.js'
 import { Chips, Interruptor, Monto, Rotulo, Segmentado, Tarjeta } from '../components/ui.jsx'
 import Comprobantes from '../components/Comprobantes.jsx'
 import { Reparto, SelectorMedio } from '../components/Medios.jsx'
@@ -24,7 +24,10 @@ const CUOTAS_RAPIDAS = [1, 3, 6, 12, 18]
 function listaDeMeses(resumenes) {
   const nombres = resumenes.map((r) => nombreMes(r))
   if (nombres.length <= 1) return nombres.join('')
-  if (nombres.length > 4) return `de ${nombres[0]} a ${nombres.at(-1)}`
+  // Si cruza de año se aclara cuál, para que "de febrero a enero" se entienda.
+  const conAnio = (r) => `${nombreMes(r)} de ${r.slice(0, 4)}`
+  const cruza = resumenes[0].slice(0, 4) !== resumenes.at(-1).slice(0, 4)
+  if (nombres.length > 4) return cruza ? `de ${conAnio(resumenes[0])} a ${conAnio(resumenes.at(-1))}` : `de ${nombres[0]} a ${nombres.at(-1)}`
   return `${nombres.slice(0, -1).join(', ')} y ${nombres.at(-1)}`
 }
 
@@ -95,7 +98,9 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
   const usuarioId = useStore((s) => s.usuario?.id)
 
   const editando = Boolean(existente)
-  // Arranca con el área y el medio de pago de la última vez.
+  // Un gasto arranca siempre igual, en Casa y en Efectivo: si recordara lo de
+  // la última carga, un gasto de la casa cargado apurado quedaría en el estudio
+  // o en la tarjeta. Para un ingreso sí se recuerda dónde entró la última vez.
   const [ultimos] = useState(() => leerUltimos(usuarioId))
   const cuentaDeEntrada = cuentas.find((c) => c.id === (existente?.cuenta_id ?? cuentaInicial))
   const usaDolares = Boolean(configuracion?.usa_dolares) || cuentas.some((c) => c.moneda === 'USD')
@@ -103,11 +108,12 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
   const [tipo, setTipo] = useState(existente?.tipo ?? (esTarjeta(cuentaDeEntrada) ? 'gasto' : tipoInicial))
   const [area, setArea] = useState(() => {
     if (existente) return existente.area
-    const elegida = areaInicial ?? (AREAS_DE_CARGA.includes(ultimos.area) ? ultimos.area : 'casa')
+    const elegida = areaInicial ?? 'casa'
     // Un ingreso nuevo siempre es del estudio.
     return tipoInicial === 'ingreso' && !esTarjeta(cuentaDeEntrada) && !AREAS_CON_INGRESOS.includes(elegida) ? AREAS_CON_INGRESOS[0] : elegida
   })
   const cuentaDeSiempre = (queTipo) => {
+    if (queTipo === 'gasto') return cuentas.find((x) => x.tipo === 'efectivo' && x.moneda === 'ARS' && x.activa)?.id ?? null
     const c = cuentas.find((x) => x.id === ultimos[queTipo] && x.activa && x.moneda === 'ARS')
     return c && !(queTipo === 'ingreso' && esTarjeta(c)) ? c.id : null
   }
@@ -249,6 +255,8 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
     setResumenElegido(null)
     const c = cuentas.find((x) => x.id === nuevo.cuentaId)
     if (!esTarjeta(c) || nuevo.cheque) setCuotasTexto('1')
+    // El Plan Z es de Naranja: al pasar a otra tarjeta no puede quedar marcado.
+    if (!esTarjeta(c) || nuevo.cheque || !/naranja/i.test(`${c.nombre} ${c.banco ?? ''}`)) setPlanZ(false)
     if (nuevo.cheque) setRepetir(false)
   }
 
@@ -304,7 +312,7 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
     try {
       const guardado = await guardarMovimiento({
         tipo, area, categoria_id: categoriaId, monto, fecha,
-        nota: planZ && tarjeta && cuotas === 3 ? (nota.trim() ? `${nota.trim()} (Plan Z)` : 'Plan Z') : nota,
+        nota: planZ && tienePlanZ && cuotas === 3 ? (nota.trim() ? `${nota.trim()} (Plan Z)` : 'Plan Z') : nota,
         moneda, monto_original: enDolares ? original : null, cotizacion: enDolares ? cotizacion : null,
         cuenta_id: medio.cheque && tipo === 'ingreso' ? null : medio.cuentaId,
         cuotas, cuotas_pagadas: pagadas, primer_resumen: primerResumen,
@@ -374,8 +382,6 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
   ])].map(opcionDeArea)
   const resumenOpciones = [
     fecha === hoy() ? 'Hoy' : fechaCorta(fecha),
-    nota.trim() ? 'con nota' : 'sin nota',
-    tipo === 'gasto' && !editando ? (reparto.activo ? 'repartido entre áreas' : 'no se reparte') : null,
     repetir ? 'todos los meses' : null,
   ].filter(Boolean).join(' · ')
 
@@ -425,7 +431,7 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
                 autoComplete="off"
                 placeholder="0"
                 value={montoTexto}
-                onChange={(e) => setMontoTexto(formatearEntrada(e.target.value))}
+                onChange={(e) => setMontoTexto(formatearEntrada(e.target.value, montoTexto))}
                 className="num min-w-0 flex-1 bg-transparent text-cifra font-semibold text-tinta placeholder:text-control focus:outline-none"
               />
               </span>
@@ -456,7 +462,7 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
                       aria-label="Cotización del dólar en pesos"
                       placeholder="0"
                       value={cotizacionTexto}
-                      onChange={(e) => setCotizacionTexto(formatearEntrada(e.target.value))}
+                      onChange={(e) => setCotizacionTexto(formatearEntrada(e.target.value, cotizacionTexto))}
                     />
                     {monto ? <span className="num">= {plata(monto)}</span> : null}
                   </label>
@@ -517,11 +523,16 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
           )}
 
           <SelectorMedio tipo={tipo} moneda={moneda} valor={medio} onCambio={cambiarMedio} fijarCuenta={medioFijo} sinCheque={editando} />
+          {!medioFijo && !medio.cuentaId && !medio.cheque && (
+            <p className="-mt-3 text-chico text-aviso">
+              {tipo === 'gasto' ? 'Sin elegir con qué se pagó' : 'Sin elegir dónde entró'}, queda anotado pero no mueve el saldo de ninguna cuenta.
+            </p>
+          )}
 
           {medioFijo && (
             <p className="-mt-3 text-chico text-suave">
               {existente.cheque_id
-                ? 'Se pagó con cheque: la fecha en que cuenta la maneja el cheque (en Cheques).'
+                ? (tipo === 'ingreso' ? 'Se cobró con cheque' : 'Se pagó con cheque') + ': la fecha en que cuenta la maneja el cheque (en Cheques).'
                 : 'Para pasarlo a otro medio de pago, borralo y cargalo de nuevo.'}
             </p>
           )}
@@ -635,7 +646,7 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
                   <input className="campo num" inputMode="numeric" value={cheque.numero} onChange={(e) => setCheque({ ...cheque, numero: e.target.value })} placeholder="Opcional" maxLength={20} />
                 </label>
                 <label className="block">
-                  <Rotulo className="mb-2">{tipo === 'gasto' ? 'Fecha de pago' : 'Se cobra desde'}</Rotulo>
+                  <Rotulo className="mb-2">{tipo === 'gasto' ? '¿Para qué fecha es el cheque?' : 'Se cobra desde'}</Rotulo>
                   <input type="date" min="2020-01-01" max="2040-12-31" className="campo" value={cheque.fecha_pago} onChange={(e) => setCheque({ ...cheque, fecha_pago: e.target.value })} />
                 </label>
               </div>
@@ -645,7 +656,7 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
               </label>
               <p className="text-chico text-suave">
                 {tipo === 'gasto'
-                  ? 'Queda anotado desde hoy. El gasto cuenta para el mes de la fecha de pago y el saldo del banco baja cuando lo marquen como debitado.'
+                  ? 'Queda anotado desde hoy. El gasto cuenta para el mes de la fecha del cheque (si se debita otro mes, pasa a ese) y el saldo del banco baja cuando lo marquen como debitado.'
                   : 'Queda en cartera. El ingreso cuenta para el mes en que se cobra; cuando lo depositen o lo cobren, lo marcan en Cheques.'}
               </p>
             </div>
@@ -659,6 +670,15 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
                 {patentesConocidas.map((p) => <option key={p} value={p} />)}
               </datalist>
             </label>
+          )}
+
+          <label className="block">
+            <Rotulo className="mb-2">Nota (opcional)</Rotulo>
+            <input className="campo" value={nota} onChange={(e) => setNota(e.target.value)} placeholder={tipo === 'ingreso' ? 'Ej.: Sucesión Ramírez' : 'Ej.: compra del mes'} maxLength={140} />
+          </label>
+
+          {tipo === 'gasto' && !editando && (
+            <Reparto area={area} categoriaId={categoriaId} monto={monto} valor={reparto} onCambio={setReparto} />
           )}
 
           <div className="border-y border-control">
@@ -691,15 +711,6 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
               </select>
               <span className="mt-1.5 block text-chico text-suave">Comprado el {fechaCorta(existente.fecha_compra ?? existente.fecha)}.</span>
             </label>
-          )}
-
-          <label className="block">
-            <Rotulo className="mb-2">Nota</Rotulo>
-            <input className="campo" value={nota} onChange={(e) => setNota(e.target.value)} placeholder={tipo === 'ingreso' ? 'Ej.: Sucesión Ramírez' : 'Ej.: compra del mes'} maxLength={140} />
-          </label>
-
-          {tipo === 'gasto' && !editando && (
-            <Reparto area={area} categoriaId={categoriaId} monto={monto} valor={reparto} onCambio={setReparto} />
           )}
 
           {FUNCIONES.deducibles && tipo === 'gasto' && (
@@ -775,7 +786,7 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
           {error && <p role="alert" className="rounded-xl px-4 py-3 text-base text-negativo">{error}</p>}
 
           <button type="submit" disabled={guardando} className="boton-primario w-full py-4 text-base">
-            {guardando ? 'Guardando…' : editando ? 'Guardar cambios' : `Guardar ${tipo}${original > 0 ? ` de ${plata(original, { moneda })}` : ''}`}
+            {guardando ? 'Guardando…' : editando ? 'Guardar cambios' : `Guardar ${tipo}${original > 0 ? ` de ${plataExacta(original, { moneda })}` : ''}`}
           </button>
 
           </div>

@@ -4,7 +4,7 @@ import { Banknote, CreditCard, Landmark, ScrollText } from 'lucide-react'
 import { useStore } from '../store/useStore.js'
 import { AREA } from '../lib/areas.js'
 import { OTRAS_AREAS, categoriaEquivalente, partesDeReparto, repartir } from '../lib/cuentas.js'
-import { plata } from '../lib/formato.js'
+import { formatearEntrada, leerMonto, montoAEntrada, plata } from '../lib/formato.js'
 import { Interruptor, PuntoArea, Rotulo } from './ui.jsx'
 
 export function IconoCuenta({ cuenta, size = 16, className = '' }) {
@@ -28,7 +28,9 @@ export function SelectorMedio({ tipo, moneda = 'ARS', valor, onCambio, fijarCuen
     if (c.tipo === 'tarjeta') return tipo === 'gasto'
     return c.moneda === moneda
   })
-  const elegir = (cuentaId) => onCambio({ cuentaId: valor.cuentaId === cuentaId && !valor.cheque ? null : cuentaId, cheque: false })
+  // Tocar el que ya está marcado no lo desmarca: quedaba un gasto sin medio de
+  // pago sin que nadie lo notara. Para eso está el botón de abajo.
+  const elegir = (cuentaId) => onCambio({ cuentaId, cheque: false })
   const guardarCuenta = useStore((s) => s.guardarCuenta)
   const avisar = useStore((s) => s.avisar)
   const [creando, setCreando] = useState(false)
@@ -93,6 +95,11 @@ export function SelectorMedio({ tipo, moneda = 'ARS', valor, onCambio, fijarCuen
           </button>
         )}
       </div>
+      {!fijarCuenta && valor.cuentaId && !valor.cheque && (
+        <button type="button" className="mt-1 text-chico text-suave underline" onClick={() => onCambio({ cuentaId: null, cheque: false })}>
+          {tipo === 'gasto' ? 'No salió de ninguna de estas cuentas' : 'No entró a ninguna de estas cuentas'}
+        </button>
+      )}
     </div>
   )
 }
@@ -176,6 +183,15 @@ export function Reparto({ area, categoriaId, monto, valor, onCambio }) {
   }
 
   const cambiar = (a, cambios) => onCambio({ ...valor, areas: { ...valor.areas, [a]: { ...valor.areas[a], ...cambios } } })
+  // La parte de otra área también se puede escribir en pesos: se guarda como
+  // porcentaje, con los decimales que hagan falta para que dé ese monto justo.
+  const [enPesos, setEnPesos] = useState({})
+  function cambiarPesos(a, texto) {
+    setEnPesos((previo) => ({ ...previo, [a]: texto }))
+    const parte = leerMonto(texto) ?? 0
+    cambiar(a, { pct: parte > 0 && monto > 0 ? String(Math.round((parte / monto) * 1e11) / 1e9) : '' })
+  }
+  const pctVisible = (texto) => (/[.]\d{3,}$/.test(String(texto ?? '')) ? String(Math.round(Number(texto) * 100) / 100) : texto ?? '')
   const partes = partesDeReparto({ area, categoriaId, reparto: valor })
   const montos = partes && monto ? repartir(monto, partes) : null
   const propio = partes ? partes[0].pct : 100
@@ -222,11 +238,24 @@ export function Reparto({ area, categoriaId, monto, valor, onCambio }) {
                     className="campo num py-2 pr-8 text-right"
                     inputMode="decimal"
                     placeholder="0"
-                    value={valor.areas[a]?.pct ?? ''}
-                    onChange={(e) => cambiar(a, { pct: e.target.value.replace(/[^\d.,]/g, '').replace(',', '.').slice(0, 5) })}
+                    value={pctVisible(valor.areas[a]?.pct)}
+                    onChange={(e) => { setEnPesos((previo) => ({ ...previo, [a]: undefined })); cambiar(a, { pct: e.target.value.replace(/[^\d.,]/g, '').replace(',', '.').slice(0, 5) }) }}
                   />
                   <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-suave">%</span>
                 </label>
+                {monto > 0 && (
+                  <label className="col-span-2 flex items-center justify-between gap-3 text-chico text-suave">
+                    <span>o cuánto en pesos</span>
+                    <input
+                      className="campo num w-36 py-2 text-right"
+                      inputMode="decimal"
+                      placeholder="0"
+                      aria-label={`Monto para ${AREA[a].nombre}`}
+                      value={enPesos[a] ?? (i > 0 && montos ? montoAEntrada(montos[i]) : '')}
+                      onChange={(e) => cambiarPesos(a, formatearEntrada(e.target.value, enPesos[a] ?? ''))}
+                    />
+                  </label>
+                )}
               </div>
             )
           })}

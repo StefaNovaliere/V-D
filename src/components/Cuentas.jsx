@@ -46,7 +46,7 @@ function FormCuenta({ cuenta, tipoInicial, onCerrar }) {
   const [moneda, setMoneda] = useState(cuenta?.moneda ?? 'ARS')
   const [saldo, setSaldo] = useState(cuenta ? montoAEntrada(cuenta.saldo_inicial) : '')
   const [enRojo, setEnRojo] = useState(cuenta ? Number(cuenta.saldo_inicial) < 0 : false)
-  const [fecha, setFecha] = useState(cuenta?.fecha_inicial ?? hoy())
+  const [fecha] = useState(cuenta?.fecha_inicial ?? hoy())
   const [descubierto, setDescubierto] = useState(cuenta?.descubierto ? montoAEntrada(cuenta.descubierto) : '')
   const [limite, setLimite] = useState(cuenta?.limite ? montoAEntrada(cuenta.limite) : '')
   const [cierre, setCierre] = useState(cuenta?.dia_cierre ?? '')
@@ -58,6 +58,9 @@ function FormCuenta({ cuenta, tipoInicial, onCerrar }) {
   const [error, setError] = useState(null)
 
   const tarjeta = tipo === 'tarjeta'
+  // El efectivo en pesos tiene que estar siempre: si es el único, no se apaga ni se borra.
+  const esEfectivoPesos = (c) => c.tipo === 'efectivo' && c.moneda === 'ARS' && c.activa
+  const unicoEfectivo = Boolean(cuenta) && esEfectivoPesos(cuenta) && !cuentas.some((c) => c.id !== cuenta.id && esEfectivoPesos(c))
   // Elegir entre banco y efectivo solo al crear: después cambiaría el sentido del saldo.
   const tiposPosibles = cuenta ? null : tipoInicial === 'tarjeta' ? null : TIPOS.filter((t) => t.valor !== 'tarjeta')
 
@@ -73,9 +76,8 @@ function FormCuenta({ cuenta, tipoInicial, onCerrar }) {
         tipo, nombre: nombreFinal, banco, clase, moneda,
         // En una tarjeta el saldo inicial puede haber quedado negativo por una
         // corrección: si no lo tocaron, se conserva tal cual.
-        saldo_inicial: tarjeta
-          ? (cuenta && monto === Math.abs(Number(cuenta.saldo_inicial)) ? Number(cuenta.saldo_inicial) : monto)
-          : (enRojo ? -monto : monto),
+        // Al editar no se toca: el saldo se cambia con "Corregir saldo".
+        saldo_inicial: cuenta ? Number(cuenta.saldo_inicial) : tarjeta ? monto : (enRojo ? -monto : monto),
         fecha_inicial: fecha,
         descubierto: leerMonto(descubierto),
         limite: leerMonto(limite),
@@ -157,32 +159,27 @@ function FormCuenta({ cuenta, tipoInicial, onCerrar }) {
               {cuentas.filter((c) => !esTarjeta(c) && c.moneda === 'ARS').map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
             </select>
           </Campo>
-          <CampoMonto
+          {cuenta ? <p className="text-chico text-suave">Para cambiar cuánto deben, cerrá esto y tocá "Corregir saldo".</p> : <CampoMonto
             valor={saldo}
             onCambio={setSaldo}
             etiqueta="Deuda que ya tiene (opcional)"
             ayuda='Solo si deben algo que no van a cargar compra por compra. Las cuotas que vienen pagando se cargan una por una, como "compra de antes".'
-          />
+          />}
         </>
       ) : (
         <>
-          <CampoMonto
+          {cuenta ? <p className="text-chico text-suave">Para cambiar cuánto hay, cerrá esto y tocá "Corregir saldo".</p> : <CampoMonto
             valor={saldo}
             onCambio={setSaldo}
             moneda={moneda}
-            etiqueta={cuenta ? 'Saldo inicial' : tipo === 'efectivo' ? 'Cuánto hay hoy' : 'Saldo de hoy'}
+            etiqueta={tipo === 'efectivo' ? 'Cuánto hay hoy' : 'Saldo de hoy'}
             ayuda="Desde ese saldo, la app suma lo que entra y resta lo que sale."
-          />
-          {tipo === 'banco' && (
+          />}
+          {!cuenta && tipo === 'banco' && (
             <div className="flex min-h-[2.75rem] items-center justify-between gap-3">
               <span className="min-w-0 text-base">La cuenta está en negativo (hoy le debemos esa plata al banco)</span>
               <Interruptor activo={enRojo} onCambio={setEnRojo} etiqueta="El saldo es negativo" />
             </div>
-          )}
-          {cuenta && (
-            <Campo etiqueta="Saldo inicial al día" ayuda="Lo anterior a esa fecha no toca el saldo.">
-              <input type="date" className="campo" value={fecha} onChange={(e) => setFecha(e.target.value)} required />
-            </Campo>
           )}
           {tipo === 'banco' && clase === 'cuenta_corriente' && moneda === 'ARS' && (
             <CampoMonto valor={descubierto} onCambio={setDescubierto} etiqueta="Cuánto les deja el banco quedar en negativo (opcional)" ayuda="Es el descubierto que tienen acordado. Sirve para avisar si un cheque no llega a cubrirse." />
@@ -190,7 +187,8 @@ function FormCuenta({ cuenta, tipoInicial, onCerrar }) {
         </>
       )}
 
-      {cuenta && (
+      {unicoEfectivo && <p className="text-chico text-suave">El efectivo está siempre disponible para cargar gastos: no se puede apagar ni borrar.</p>}
+      {cuenta && !unicoEfectivo && (
         <div className="flex min-h-[2.75rem] items-center justify-between gap-3">
           <span className="text-base">En uso</span>
           <Interruptor activo={activa} onCambio={setActiva} etiqueta="En uso" />
@@ -198,12 +196,11 @@ function FormCuenta({ cuenta, tipoInicial, onCerrar }) {
       )}
       <ErrorForm>{error}</ErrorForm>
       <button type="submit" className="boton-primario w-full py-3.5" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</button>
-      {cuenta && (
+      {cuenta && !unicoEfectivo && (
         confirmar ? (
           <div className="space-y-2">
             <p className="text-chico text-suave">
-              Los gastos e ingresos que la usaban no se borran: quedan sin medio de pago. Sí se borran sus pases y los pagos
-              de tarjeta que salieron de acá, así que pueden cambiar el saldo de otras cuentas y la deuda de las tarjetas.
+              Los gastos e ingresos que la usaban no se borran: quedan sin medio de pago.
               Si solo dejaron de usarla, mejor apagá "En uso".
             </p>
             <div className="flex gap-3">
@@ -526,7 +523,7 @@ function FormPagarTarjeta({ tarjeta, resumenInicial, onCerrar }) {
             </p>
           )}
           <Campo etiqueta="Fecha del pago">
-            <input type="date" className="campo" value={fecha} onChange={(e) => setFecha(e.target.value)} required />
+            <input type="date" className="campo" value={fecha} max={hoy()} onChange={(e) => setFecha(e.target.value)} required />
           </Campo>
         </>
       )}

@@ -17,7 +17,7 @@ function CampoMonto({ valor, onCambio, etiqueta = 'Monto', moneda = 'ARS', ayuda
           className={`campo num ${moneda === 'USD' ? 'pl-14' : 'pl-8'}`}
           inputMode="decimal"
           value={valor}
-          onChange={(e) => onCambio(formatearEntrada(e.target.value))}
+          onChange={(e) => onCambio(formatearEntrada(e.target.value, valor))}
           placeholder="0"
         />
       </div>
@@ -121,6 +121,11 @@ function FormGastoFijo({ fijo, inicial, onCerrar }) {
     if (!concepto.trim()) return setError('Poné un nombre, por ejemplo "Seguro".')
     if (!categoriaId) return setError('Elegí la categoría.')
     if (!vence) return setError('Elegí la fecha del próximo vencimiento.')
+    const partes = partesDeReparto({ area, categoriaId, reparto })
+    if (reparto.activo) {
+      if (!partes) return setError('Para repartir, poné qué porcentaje va a otra área (o apagá "Repartir").')
+      if (!repartoValido(partes)) return setError('Revisá el reparto: cada área necesita su categoría, y el área principal tiene que quedarse con una parte (las otras no pueden sumar 100 % o más).')
+    }
     setGuardando(true)
     try {
       await guardarGastoFijo({
@@ -128,7 +133,7 @@ function FormGastoFijo({ fijo, inicial, onCerrar }) {
         monto: leerMonto(monto) ?? 0, frecuencia, proximo_vencimiento: vence,
         es_impositivo: impositivo, automatico, activo,
         cuenta_id: medio.cuentaId ?? null,
-        reparto: partesDeReparto({ area, categoriaId, reparto }),
+        reparto: partes,
       }, fijo?.id)
       avisar('Vencimiento guardado')
       onCerrar()
@@ -182,7 +187,7 @@ function FormGastoFijo({ fijo, inicial, onCerrar }) {
       {!esSueldo && (
         <div className="grid grid-cols-2 gap-3">
           <Campo etiqueta="Detalle">
-            <input className="campo" value={detalle} onChange={(e) => setDetalle(e.target.value)} placeholder="3 camiones" />
+            <input className="campo" value={detalle} onChange={(e) => setDetalle(e.target.value)} placeholder="Ej.: póliza del auto" />
           </Campo>
           {area === 'camiones' && (
             <Campo etiqueta="Patente">

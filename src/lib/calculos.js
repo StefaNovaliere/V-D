@@ -178,8 +178,9 @@ export function ingresoPorPatente(movimientos, mes) {
   const porPatente = new Map()
   for (const m of delMes(movimientos, mes)) {
     if (m.area !== 'camiones' || m.origen !== 'mis_cargas') continue
-    const clave = m.patente || 'Sin patente'
-    const p = porPatente.get(clave) ?? { patente: clave, centavos: 0, entro: 0, salio: 0, nota: null, detalle: false }
+    // "AE412KT" y "AE 412 KT" son el mismo camión.
+    const clave = (m.patente || '').toUpperCase().replace(/[^A-Z0-9]/g, '') || 'Sin patente'
+    const p = porPatente.get(clave) ?? { patente: m.patente || clave, centavos: 0, entro: 0, salio: 0, nota: null, detalle: false }
     p.centavos += (m.tipo === 'ingreso' ? 1 : -1) * aCentavos(m.monto)
     if (m.tipo === 'ingreso') p.entro += aCentavos(m.monto)
     else p.salio += aCentavos(m.monto)
@@ -432,4 +433,18 @@ export function usoDeCategorias(movimientos) {
     uso.set(m.categoria_id, u)
   }
   return uso
+}
+
+/** De una compra en cuotas que todavía no empezó a pagarse alcanza con una fila. */
+export function unaPorCompra(pendientes) {
+  const vistas = new Set()
+  return pendientes
+    .slice()
+    .sort((a, b) => (a.cuota_numero ?? 0) - (b.cuota_numero ?? 0))
+    .filter((m) => {
+      const clave = m.compra_id ?? m.grupo_id ?? m.id
+      if (m.compra_id && vistas.has(clave + m.area)) return false
+      vistas.add(clave + m.area)
+      return true
+    })
 }
