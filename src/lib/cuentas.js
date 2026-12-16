@@ -168,7 +168,9 @@ export function repartoValido(partesReparto) {
 export function categoriaEquivalente(categoria, area, categorias) {
   const delArea = categorias.filter((c) => c.area === area && c.tipo === 'gasto' && c.activa && c.clave !== 'mis_cargas')
   if (!categoria) return delArea.find((c) => c.clave === 'otros') ?? null
-  return (categoria.clave && delArea.find((c) => c.clave === categoria.clave))
+  // El sueldo y el aguinaldo son de una persona (la secretaria, la niñera): no tienen par en otra área.
+  const dePersona = ['sueldo', 'aguinaldo'].includes(categoria.clave)
+  return (categoria.clave && !dePersona ? delArea.find((c) => c.clave === categoria.clave) : null)
     ?? delArea.find((c) => c.nombre.toLowerCase() === categoria.nombre.toLowerCase())
     ?? delArea.find((c) => c.clave === 'otros')
     ?? null
