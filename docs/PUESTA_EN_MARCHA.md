@@ -240,8 +240,8 @@ o de cuál salió (transferencia, efectivo o cheque). Eso mueve solo los saldos:
 no es un gasto ni un ingreso nuevo.
 
 - [ ] SQL Editor: correr `supabase/10_plata_camiones.sql` ANTES de publicar
-      esta versión. Si después se vuelve a correr `08_cuentas.sql`, correr
-      `10_plata_camiones.sql` otra vez (las dos definen los saldos).
+      esta versión. (Desde `11_integridad.sql`, volver a correr `08_cuentas.sql`
+      ya no pisa los saldos de este script.)
 - [ ] Prueba opcional: `supabase/tests/plata_camiones_test.sql` tiene que
       terminar en "PLATA CAMIONES OK".
 - Un cheque de los camiones se maneja en Cheques como cualquier otro: si lo
@@ -250,3 +250,24 @@ no es un gasto ni un ingreso nuevo.
 - "Falta anotar" compara lo que dejaron los camiones desde que cargaron los
   saldos con lo que anotaron. Que no dé cero no es un error: puede ser plata
   que todavía no les pagaron.
+
+# Integridad de los datos
+
+Reglas que hasta ahora cuidaba solo la app y que pasan a cuidarse también en
+la base (detalle en `docs/diseno/modelo-de-datos.md`, sección 8): referencias
+siempre dentro del mismo hogar, nombres de la cuenta compartida únicos,
+reparto de gastos fijos validado, una moneda por cuenta, autoría de cheques y
+pases fija, datos según el tipo de cuenta y pago de tarjeta con resumen.
+
+- [ ] SQL Editor: correr `supabase/11_integridad.sql` (después de 01–10). Se
+      puede correr más de una vez.
+- [ ] Si muestra el aviso "Hay dos personas con el mismo nombre en un hogar",
+      renombrar una en Ajustes y volver a correrlo.
+- [ ] Prueba opcional: `supabase/tests/integridad_test.sql` tiene que terminar
+      en "INTEGRIDAD OK".
+- Desde este script, volver a correr cualquiera de los anteriores no pisa las
+  versiones nuevas de las funciones.
+- [ ] Volver a desplegar la función de avisos, que ahora avisa del resumen de
+      tarjeta el mismo monto "a pagar" que muestra la app (con lo que quedó
+      sin pagar del resumen anterior):
+      `supabase functions deploy recordatorios-diarios --no-verify-jwt`

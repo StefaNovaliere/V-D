@@ -13,18 +13,9 @@ export default defineConfig({
         // Los avisos al celular (public/sw-push.js) se suman al service worker.
         importScripts: ['sw-push.js'],
         navigateFallbackDenylist: [/^\/api\//],
-        // Las fuentes vienen de Google Fonts; sin esto la app instalada se ve
-        // con la tipografía del sistema cuando no hay señal.
-        runtimeCaching: [
-          {
-            urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\/.*/i,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'fuentes',
-              expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 365 },
-            },
-          },
-        ],
+        // Las fuentes van dentro de la app (@fontsource): se guardan las del
+        // alfabeto latino, así la app instalada se ve igual sin señal.
+        globPatterns: ['**/*.{js,css,html}', 'assets/*-latin-{400,600}-normal-*.woff2', 'assets/*-latin-ext-{400,600}-normal-*.woff2'],
       },
       manifest: {
         name: 'Cuentas de la familia',

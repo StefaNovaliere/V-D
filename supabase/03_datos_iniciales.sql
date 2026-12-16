@@ -82,7 +82,8 @@ BEGIN
     (p_household, 'camiones', 'gasto',   'Peajes',              'peajes',       9, false),
     (p_household, 'camiones', 'gasto',   'Intereses y cargos de tarjeta', 'cargos_tarjeta', 91, false),
     (p_household, 'camiones', 'gasto',   'Otros',               'otros',        99, false)
-  ON CONFLICT (household_id, area, tipo, nombre) DO NOTHING;
+  -- Sin destino: saltea la que ya esté por nombre o por clave (11_integridad.sql).
+  ON CONFLICT DO NOTHING;
 
   -- Sugerencias de concepto deducible, solo donde todavía no hay una elegida.
   UPDATE categorias c

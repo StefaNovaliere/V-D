@@ -393,7 +393,7 @@ const FORMAS = [
 ]
 
 /**
- * Pagar el resumen de una tarjeta: todo, el mínimo u otro monto. Lo que no
+ * Pagar el resumen de una tarjeta: todo, otro monto o nada. Lo que no
  * se paga queda para el resumen siguiente. Los intereses y cargos que trajo
  * el resumen se cargan acá como un gasto más.
  */

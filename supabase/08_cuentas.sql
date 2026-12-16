@@ -212,7 +212,7 @@ CREATE UNIQUE INDEX movimientos_un_pago_por_periodo
 ALTER TABLE public.configuracion
   ADD COLUMN IF NOT EXISTS usa_dolares      boolean NOT NULL DEFAULT false,
   ADD COLUMN IF NOT EXISTS cotizacion_usd   numeric(14,2) CHECK (cotizacion_usd IS NULL OR cotizacion_usd > 0),
-  -- Pasos que marcaron como "no lo usamos": {"cheques": true, …}
+  -- Pasos que marcaron como hechos o "no lo usamos": ["cheques", …]
   ADD COLUMN IF NOT EXISTS pasos_omitidos   jsonb NOT NULL DEFAULT '[]'::jsonb,
   ADD COLUMN IF NOT EXISTS guia_cerrada     boolean NOT NULL DEFAULT false;
 
@@ -273,6 +273,11 @@ $$;
 -- debitaron.
 -- Corre con los permisos de quien llama: la RLS deja ver solo el propio hogar.
 -- ---------------------------------------------------------------------------
+-- 10_plata_camiones.sql la reemplaza (suma los cheques de los camiones): si ya se corrió, no se vuelve a esta versión.
+DO $guarda$
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'cheques' AND column_name = 'de_camiones') THEN RETURN; END IF;
+  EXECUTE $fn$
 CREATE OR REPLACE FUNCTION public.saldos_cuentas()
 RETURNS TABLE (cuenta_id uuid, saldo numeric, cheques_pendientes numeric)
 LANGUAGE sql STABLE
@@ -309,6 +314,9 @@ AS $$
       AS cheques_pendientes
   FROM cuentas c
 $$;
+  $fn$;
+END;
+$guarda$;
 
 -- Cuánto suma cada resumen de cada tarjeta, desde un mes en adelante.
 CREATE OR REPLACE FUNCTION public.resumenes_tarjetas(p_desde text)
@@ -359,6 +367,11 @@ AS $$
   SELECT public.ajustar_dia(to_date(p_resumen || '-01', 'YYYY-MM-DD'), COALESCE(p_dia, 10::smallint))
 $$;
 
+-- 11_integridad.sql la reemplaza: si ya se corrió, no se vuelve a esta versión.
+DO $guarda$
+BEGIN
+  IF to_regprocedure('public.version_esquema()') IS NOT NULL THEN RETURN; END IF;
+  EXECUTE $fn$
 CREATE OR REPLACE FUNCTION public.cargar_fijos_vencidos_de(p_household uuid)
 RETURNS int
 LANGUAGE plpgsql SECURITY DEFINER
@@ -444,6 +457,9 @@ BEGIN
   RETURN v_cargados;
 END;
 $$;
+  $fn$;
+END;
+$guarda$;
 
 REVOKE EXECUTE ON FUNCTION public.cargar_fijos_vencidos_de(uuid) FROM anon, authenticated, public;
 GRANT  EXECUTE ON FUNCTION public.cargar_fijos_vencidos_de(uuid) TO service_role;

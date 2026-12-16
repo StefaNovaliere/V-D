@@ -3,7 +3,6 @@ import { FileSpreadsheet } from 'lucide-react'
 import { useStore } from '../store/useStore.js'
 import { delMes } from '../lib/calculos.js'
 import { descargarCarpetaContador } from '../lib/carpetaContador.js'
-import { db } from '../lib/db/index.js'
 
 /** Apagado por ahora (FUNCIONES.carpetaContador): Excel del mes para el contador. */
 export function BotonCarpetaContador({ className = '' }) {
@@ -18,7 +17,7 @@ export function BotonCarpetaContador({ className = '' }) {
       const comprobantes = await s.comprobantesDe(movimientos.map((m) => m.id))
       const r = await descargarCarpetaContador({
         mes, movimientos, categorias: s.categorias, conceptos: s.conceptos, personas: s.personas, miembros: s.miembros,
-      }, comprobantes, (ruta) => db.bajarArchivo(ruta))
+      }, comprobantes, (ruta) => s.bajarArchivo(ruta))
       if (r.faltaron) avisar(`No se pudieron bajar ${r.faltaron} comprobantes; el resto está en la carpeta.`, 'error')
     } catch (e) {
       avisar(`No se pudo armar el Excel: ${e.message}`, 'error')
