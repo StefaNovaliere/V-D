@@ -19,6 +19,8 @@ SELECT m.household_id AS hogar, m.user_id AS usuario, NULL::uuid AS efectivo
 FROM public.household_members m
 JOIN auth.users u ON u.id = m.user_id
 WHERE lower(u.email) = lower('PONÉ_ACÁ_EL_MAIL');
+-- Tabla temporal de una fila que se borra al terminar; con RLS para que Supabase no avise.
+ALTER TABLE _ctx ENABLE ROW LEVEL SECURITY;
 
 DO $$
 DECLARE v_hogar uuid; v_repetidas text;
@@ -38,11 +40,11 @@ BEGIN
   -- El efectivo en pesos es uno solo: se usa el que haya.
   UPDATE _ctx SET efectivo = (
     SELECT id FROM public.cuentas WHERE household_id = v_hogar AND tipo = 'efectivo' AND moneda = 'ARS' ORDER BY activa DESC, created_at LIMIT 1
-  );
+  ) WHERE hogar = v_hogar;
   IF (SELECT efectivo FROM _ctx) IS NULL THEN
     INSERT INTO public.cuentas (id, household_id, tipo, nombre, moneda, saldo_inicial, fecha_inicial, orden)
     VALUES ('da7a0000-0000-4000-8000-ffffffffffff', v_hogar, 'efectivo', 'Efectivo', 'ARS', 900000, '2026-07-01', 0);
-    UPDATE _ctx SET efectivo = 'da7a0000-0000-4000-8000-ffffffffffff';
+    UPDATE _ctx SET efectivo = 'da7a0000-0000-4000-8000-ffffffffffff' WHERE hogar = v_hogar;
   END IF;
 END $$;
 
@@ -311,7 +313,12 @@ INSERT INTO public.movimientos (id, household_id, origen, moneda, creado_por, ti
   ('da7a0000-b2e7-4000-8000-00000000010c', (SELECT hogar FROM _ctx), 'manual', 'ARS', (SELECT usuario FROM _ctx), 'ingreso', 'estudio', pg_temp.cat('estudio','ingreso','honorarios'), pg_temp.ded(pg_temp.cat('estudio','ingreso','honorarios')), pg_temp.perfil(0), NULL, NULL, 'Contrato Bertolotti', NULL, 950000, '2027-01-15', NULL, '2026-12-04', NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'da7a0000-cb11-4000-8000-00000000010b'),
   ('da7a0000-bd1d-4000-8000-00000000010e', (SELECT hogar FROM _ctx), 'manual', 'ARS', (SELECT usuario FROM _ctx), 'ingreso', 'estudio', pg_temp.cat('estudio','ingreso','honorarios'), pg_temp.ded(pg_temp.cat('estudio','ingreso','honorarios')), pg_temp.perfil(0), NULL, NULL, 'Despido Acosta', NULL, 380000, '2026-12-05', NULL, '2026-11-20', NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'da7a0000-6266-4000-8000-00000000010d'),
   ('da7a0000-8d6b-4000-8000-000000000110', (SELECT hogar FROM _ctx), 'manual', 'ARS', (SELECT usuario FROM _ctx), 'gasto', 'casa', pg_temp.cat('casa','gasto','otros'), pg_temp.ded(pg_temp.cat('casa','gasto','otros')), pg_temp.perfil(0), NULL, NULL, 'Portón nuevo', NULL, 520000, '2026-12-09', 'da7a0000-2cfb-4000-8000-000000000001', '2026-11-29', NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'da7a0000-d4da-4000-8000-00000000010f'),
-  ('da7a0000-3328-4000-8000-000000000112', (SELECT hogar FROM _ctx), 'manual', 'ARS', (SELECT usuario FROM _ctx), 'gasto', 'estudio', pg_temp.cat('estudio','gasto','insumos'), pg_temp.ded(pg_temp.cat('estudio','gasto','insumos')), pg_temp.perfil(1), NULL, NULL, 'Talonarios y tarjetas', NULL, 260000, '2027-01-08', 'da7a0000-2cfb-4000-8000-000000000001', '2026-12-02', NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'da7a0000-0543-4000-8000-000000000111');
+  ('da7a0000-3328-4000-8000-000000000112', (SELECT hogar FROM _ctx), 'manual', 'ARS', (SELECT usuario FROM _ctx), 'gasto', 'estudio', pg_temp.cat('estudio','gasto','insumos'), pg_temp.ded(pg_temp.cat('estudio','gasto','insumos')), pg_temp.perfil(1), NULL, NULL, 'Talonarios y tarjetas', NULL, 260000, '2027-01-08', 'da7a0000-2cfb-4000-8000-000000000001', '2026-12-02', NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'da7a0000-0543-4000-8000-000000000111'),
+  ('da7a0000-7068-4000-8000-000000000118', (SELECT hogar FROM _ctx), 'manual', 'ARS', (SELECT usuario FROM _ctx), 'ingreso', 'estudio', pg_temp.cat('estudio','ingreso','honorarios'), pg_temp.ded(pg_temp.cat('estudio','ingreso','honorarios')), pg_temp.perfil(0), NULL, NULL, 'Usucapión Díaz (anticipo, en efectivo)', NULL, 1500000, (SELECT LEAST(GREATEST(fecha_inicial, DATE '2026-07-01') + 0, DATE '2026-12-16') FROM public.cuentas WHERE id = (SELECT efectivo FROM _ctx)), (SELECT efectivo FROM _ctx), NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+  ('da7a0000-9b1c-4000-8000-000000000119', (SELECT hogar FROM _ctx), 'manual', 'ARS', (SELECT usuario FROM _ctx), 'ingreso', 'estudio', pg_temp.cat('estudio','ingreso','honorarios'), pg_temp.ded(pg_temp.cat('estudio','ingreso','honorarios')), pg_temp.perfil(1), NULL, NULL, 'Consulta Herrera (en efectivo)', NULL, 650000, (SELECT LEAST(GREATEST(fecha_inicial, DATE '2026-07-01') + 1, DATE '2026-12-16') FROM public.cuentas WHERE id = (SELECT efectivo FROM _ctx)), (SELECT efectivo FROM _ctx), NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+  ('da7a0000-7c12-4000-8000-00000000011b', (SELECT hogar FROM _ctx), 'manual', 'ARS', (SELECT usuario FROM _ctx), 'gasto', 'casa', pg_temp.cat('casa','gasto','supermercado'), pg_temp.ded(pg_temp.cat('casa','gasto','supermercado')), pg_temp.perfil(1), NULL, NULL, 'Verdulería y carnicería', NULL, 186500, (SELECT LEAST(GREATEST(fecha_inicial, DATE '2026-07-01') + 0, DATE '2026-12-16') FROM public.cuentas WHERE id = (SELECT efectivo FROM _ctx)), (SELECT efectivo FROM _ctx), NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+  ('da7a0000-71fe-4000-8000-00000000011c', (SELECT hogar FROM _ctx), 'manual', 'ARS', (SELECT usuario FROM _ctx), 'gasto', 'casa', pg_temp.cat('casa','gasto','hormiga'), pg_temp.ded(pg_temp.cat('casa','gasto','hormiga')), pg_temp.perfil(1), NULL, NULL, 'Panadería', NULL, 9500, (SELECT LEAST(GREATEST(fecha_inicial, DATE '2026-07-01') + 1, DATE '2026-12-16') FROM public.cuentas WHERE id = (SELECT efectivo FROM _ctx)), (SELECT efectivo FROM _ctx), NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+  ('da7a0000-4de3-4000-8000-00000000011d', (SELECT hogar FROM _ctx), 'manual', 'ARS', (SELECT usuario FROM _ctx), 'gasto', 'casa', pg_temp.cat('casa','gasto','salidas'), pg_temp.ded(pg_temp.cat('casa','gasto','salidas')), pg_temp.perfil(1), NULL, NULL, 'Pizzería', NULL, 74000, (SELECT LEAST(GREATEST(fecha_inicial, DATE '2026-07-01') + 1, DATE '2026-12-16') FROM public.cuentas WHERE id = (SELECT efectivo FROM _ctx)), (SELECT efectivo FROM _ctx), NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
 
 INSERT INTO public.transferencias (id, household_id, tipo, resumen, nota, creado_por, fecha, origen_id, destino_id, monto, monto_destino, mes_camiones) VALUES
   ('da7a0000-6576-4000-8000-000000000064', (SELECT hogar FROM _ctx), 'transferencia', NULL, 'Extracción', (SELECT usuario FROM _ctx), '2026-07-06', 'da7a0000-2cfb-4000-8000-000000000001', (SELECT efectivo FROM _ctx), 400000, 400000, NULL),
@@ -339,11 +346,12 @@ INSERT INTO public.transferencias (id, household_id, tipo, resumen, nota, creado
   ('da7a0000-c670-4000-8000-000000000102', (SELECT hogar FROM _ctx), 'pago_tarjeta', '2026-12', NULL, (SELECT usuario FROM _ctx), '2026-12-03', 'da7a0000-f50e-4000-8000-000000000002', 'da7a0000-7a0d-4000-8000-000000000005', 281000, 281000, NULL),
   ('da7a0000-b929-4000-8000-000000000103', (SELECT hogar FROM _ctx), 'pago_tarjeta', '2026-12', NULL, (SELECT usuario FROM _ctx), '2026-12-10', 'da7a0000-2cfb-4000-8000-000000000001', 'da7a0000-bdd5-4000-8000-000000000006', 150000, 150000, NULL),
   ('da7a0000-f566-4000-8000-000000000115', (SELECT hogar FROM _ctx), 'cobro_camiones', NULL, 'Viajes de la quincena', (SELECT usuario FROM _ctx), '2026-12-10', NULL, 'da7a0000-2cfb-4000-8000-000000000001', 800000, 800000, '2026-12'),
-  ('da7a0000-e718-4000-8000-000000000117', (SELECT hogar FROM _ctx), 'pago_camiones', NULL, 'Gomería Ruta 5', (SELECT usuario FROM _ctx), '2026-12-11', 'da7a0000-2cfb-4000-8000-000000000001', NULL, 150000, 150000, '2026-12');
+  ('da7a0000-e718-4000-8000-000000000117', (SELECT hogar FROM _ctx), 'pago_camiones', NULL, 'Gomería Ruta 5', (SELECT usuario FROM _ctx), '2026-12-11', 'da7a0000-2cfb-4000-8000-000000000001', NULL, 150000, 150000, '2026-12'),
+  ('da7a0000-6338-4000-8000-00000000011a', (SELECT hogar FROM _ctx), 'transferencia', NULL, 'Extracción', (SELECT usuario FROM _ctx), (SELECT LEAST(GREATEST(fecha_inicial, DATE '2026-07-01') + 0, DATE '2026-12-16') FROM public.cuentas WHERE id = (SELECT efectivo FROM _ctx)), 'da7a0000-2cfb-4000-8000-000000000001', (SELECT efectivo FROM _ctx), 500000, 500000, NULL);
 
 INSERT INTO public.por_cobrar (id, household_id, area, quien, detalle, monto, fecha_estimada, origen) VALUES
-  ('da7a0000-4056-4000-8000-000000000118', (SELECT hogar FROM _ctx), 'estudio', 'Laboral Gómez', 'Segunda cuota del acuerdo', 1100000, '2027-01-10', 'manual'),
-  ('da7a0000-7068-4000-8000-000000000119', (SELECT hogar FROM _ctx), 'estudio', 'Usucapión Díaz', 'Honorarios regulados', 700000, NULL, 'manual');
+  ('da7a0000-f53e-4000-8000-00000000011e', (SELECT hogar FROM _ctx), 'estudio', 'Laboral Gómez', 'Segunda cuota del acuerdo', 1100000, '2027-01-10', 'manual'),
+  ('da7a0000-46e9-4000-8000-00000000011f', (SELECT hogar FROM _ctx), 'estudio', 'Usucapión Díaz', 'Honorarios regulados', 700000, NULL, 'manual');
 
-SELECT 'DATOS DE PRUEBA CARGADOS: ' || 209 || ' movimientos, ' || 26 || ' pases, ' || 11 || ' cheques.' AS resultado;
+SELECT 'DATOS DE PRUEBA CARGADOS: ' || 214 || ' movimientos, ' || 27 || ' pases, ' || 11 || ' cheques.' AS resultado;
 COMMIT;

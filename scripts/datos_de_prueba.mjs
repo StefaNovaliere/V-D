@@ -274,6 +274,17 @@ if (yaPaso(fecha(MES, 10))) pase({ tipo: 'cobro_camiones', fecha: fecha(MES, 10)
 cheques({ tipo: 'recibido', de_camiones: true, mes_camiones: MES, banco: 'Banco Macro', numero: '44102', monto: 650000, fecha_emision: fecha(MES, Math.min(12, Number(HOY.slice(8)))), fecha_pago: fecha(sumarMeses(MES, 1), 25), contraparte: 'Logística Norte' })
 if (yaPaso(fecha(MES, 11))) pase({ tipo: 'pago_camiones', fecha: fecha(MES, 11), origen_id: galicia.id, destino_id: null, monto: 150000, monto_destino: 150000, mes_camiones: MES, nota: 'Gomería Ruta 5' })
 
+// --- Efectivo -------------------------------------------------------------------
+// El saldo del efectivo cuenta desde el día en que lo cargaron: lo de antes no
+// lo mueve. Para que haya efectivo de prueba, esto se anota desde ese día.
+const DESDE_EF = (dias) => raw(`(SELECT LEAST(GREATEST(fecha_inicial, DATE '${INICIO}') + ${dias}, DATE '${HOY}') FROM public.cuentas WHERE id = (SELECT efectivo FROM _ctx))`)
+mov({ categoria: C('estudio', 'ingreso', 'honorarios'), monto: 1500000, fecha: DESDE_EF(0), cuenta_id: EFECTIVO, nota: 'Usucapión Díaz (anticipo, en efectivo)' })
+mov({ categoria: C('estudio', 'ingreso', 'honorarios'), monto: 650000, fecha: DESDE_EF(1), cuenta_id: EFECTIVO, nota: 'Consulta Herrera (en efectivo)' })
+pase({ fecha: DESDE_EF(0), origen_id: galicia.id, destino_id: EFECTIVO, monto: 500000, monto_destino: 500000, nota: 'Extracción' })
+mov({ categoria: G('casa', 'supermercado'), monto: 186500, fecha: DESDE_EF(0), cuenta_id: EFECTIVO, nota: 'Verdulería y carnicería' })
+mov({ categoria: G('casa', 'hormiga'), monto: 9500, fecha: DESDE_EF(1), cuenta_id: EFECTIVO, nota: 'Panadería' })
+mov({ categoria: G('casa', 'salidas'), monto: 74000, fecha: DESDE_EF(1), cuenta_id: EFECTIVO, nota: 'Pizzería' })
+
 // --- Por cobrar ------------------------------------------------------------------
 insertar('por_cobrar', { area: 'estudio', quien: 'Laboral Gómez', detalle: 'Segunda cuota del acuerdo', monto: 1100000, fecha_estimada: fecha(sumarMeses(MES, 1), 10), origen: 'manual' })
 insertar('por_cobrar', { area: 'estudio', quien: 'Usucapión Díaz', detalle: 'Honorarios regulados', monto: 700000, fecha_estimada: null, origen: 'manual' })
@@ -300,6 +311,8 @@ SELECT m.household_id AS hogar, m.user_id AS usuario, NULL::uuid AS efectivo
 FROM public.household_members m
 JOIN auth.users u ON u.id = m.user_id
 WHERE lower(u.email) = lower('PONÉ_ACÁ_EL_MAIL');
+-- Tabla temporal de una fila que se borra al terminar; con RLS para que Supabase no avise.
+ALTER TABLE _ctx ENABLE ROW LEVEL SECURITY;
 
 DO $$
 DECLARE v_hogar uuid; v_repetidas text;
@@ -319,11 +332,11 @@ BEGIN
   -- El efectivo en pesos es uno solo: se usa el que haya.
   UPDATE _ctx SET efectivo = (
     SELECT id FROM public.cuentas WHERE household_id = v_hogar AND tipo = 'efectivo' AND moneda = 'ARS' ORDER BY activa DESC, created_at LIMIT 1
-  );
+  ) WHERE hogar = v_hogar;
   IF (SELECT efectivo FROM _ctx) IS NULL THEN
     INSERT INTO public.cuentas (id, household_id, tipo, nombre, moneda, saldo_inicial, fecha_inicial, orden)
     VALUES ('da7a0000-0000-4000-8000-ffffffffffff', v_hogar, 'efectivo', 'Efectivo', 'ARS', 900000, '${INICIO}', 0);
-    UPDATE _ctx SET efectivo = 'da7a0000-0000-4000-8000-ffffffffffff';
+    UPDATE _ctx SET efectivo = 'da7a0000-0000-4000-8000-ffffffffffff' WHERE hogar = v_hogar;
   END IF;
 END $$;
 

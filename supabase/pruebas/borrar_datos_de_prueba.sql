@@ -15,6 +15,7 @@ SELECT m.household_id AS hogar
 FROM public.household_members m
 JOIN auth.users u ON u.id = m.user_id
 WHERE lower(u.email) = lower('PONÉ_ACÁ_EL_MAIL');
+ALTER TABLE _ctx ENABLE ROW LEVEL SECURITY;
 
 DO $$
 BEGIN
@@ -26,6 +27,7 @@ END $$;
 CREATE TEMP TABLE _prueba ON COMMIT DROP AS
 SELECT id FROM public.cuentas
 WHERE household_id = (SELECT hogar FROM _ctx) AND id::text LIKE 'da7a0000-%';
+ALTER TABLE _prueba ENABLE ROW LEVEL SECURITY;
 
 DELETE FROM public.movimientos
 WHERE household_id = (SELECT hogar FROM _ctx)
