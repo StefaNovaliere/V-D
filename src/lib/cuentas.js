@@ -167,11 +167,10 @@ export function repartoValido(partesReparto) {
  */
 export function categoriaEquivalente(categoria, area, categorias) {
   const delArea = categorias.filter((c) => c.area === area && c.tipo === 'gasto' && c.activa && c.clave !== 'mis_cargas')
-  if (!categoria) return delArea.find((c) => c.clave === 'otros') ?? delArea[0] ?? null
+  if (!categoria) return delArea.find((c) => c.clave === 'otros') ?? null
   return (categoria.clave && delArea.find((c) => c.clave === categoria.clave))
     ?? delArea.find((c) => c.nombre.toLowerCase() === categoria.nombre.toLowerCase())
     ?? delArea.find((c) => c.clave === 'otros')
-    ?? delArea[0]
     ?? null
 }
 
@@ -405,50 +404,50 @@ export function notaDeNegativo(cuenta, saldo, plata) {
 // Dónde está la plata de los camiones
 // ---------------------------------------------------------------------------
 
+/** De qué mes de viajes es una anotación de los camiones (un pase o un cheque). */
+export function mesDeAnotacion(x) {
+  return x.mes_camiones ?? String(x.fecha ?? x.fecha_emision ?? x.fecha_pago ?? '').slice(0, 7)
+}
+
 /**
- * Lo que dejaron los camiones (según Mis Cargas) contra lo que anotaron que
- * entró a sus cuentas o salió de ellas por los camiones. La diferencia es lo
- * que falta anotar (o plata que todavía no cobraron).
- *   movimientos: los de Camiones que vinieron de Mis Cargas.
+ * Lo que dejaron los camiones en un mes (según Mis Cargas) contra lo que
+ * anotaron que entró a sus cuentas o salió de ellas por los viajes de ese
+ * mes. La diferencia es lo que falta anotar (o plata que todavía no cobraron).
+ *   movimientos: los de Camiones que vinieron de Mis Cargas (de cualquier mes).
  *   pases: transferencias de tipo cobro_camiones y pago_camiones.
  *   cheques: todos; se usan los marcados de_camiones.
  * Un cheque que les dieron cuenta desde que lo reciben, salvo que venga
  * rechazado o lo anulen; uno propio, salvo que lo anulen o lo rechacen.
- * `desde`: el día en que cargaron los saldos de sus cuentas. Lo de antes ya
- * está adentro de esos saldos.
  */
-export function inicioDeSaldos(cuentas) {
-  const fechas = cuentas.filter((c) => !esTarjeta(c) && c.moneda === 'ARS').map((c) => c.fecha_inicial).filter(Boolean).sort()
-  return fechas[0] ?? null
-}
-
-export function plataDeCamiones(movimientos, pases, cheques, desde = '0000-01-01') {
+export function plataDeCamiones(movimientos, pases, cheques, mes) {
   let dejaron = 0
-  let primerMes = null
   for (const m of movimientos) {
-    if (m.area !== 'camiones' || m.origen !== 'mis_cargas' || m.fecha < desde) continue
+    if (m.area !== 'camiones' || m.origen !== 'mis_cargas' || !m.fecha.startsWith(mes)) continue
     dejaron += aCentavos(m.monto) * (m.tipo === 'ingreso' ? 1 : -1)
-    const mes = m.fecha.slice(0, 7)
-    if (!primerMes || mes < primerMes) primerMes = mes
   }
   let entro = 0
   let salio = 0
   for (const t of pases) {
-    if (t.fecha < desde) continue
+    if (mesDeAnotacion(t) !== mes) continue
     if (t.tipo === 'cobro_camiones') entro += aCentavos(t.monto_destino ?? t.monto)
     if (t.tipo === 'pago_camiones') salio += aCentavos(t.monto)
   }
   for (const q of cheques) {
     if (!q.de_camiones || q.estado === 'anulado' || q.estado === 'rechazado') continue
-    if ((q.fecha_emision ?? q.fecha_pago) < desde) continue
+    if (mesDeAnotacion(q) !== mes) continue
     if (q.tipo === 'recibido') entro += aCentavos(q.monto)
     else salio += aCentavos(q.monto)
   }
   return {
-    primerMes,
     dejaron: aPesos(dejaron),
     entro: aPesos(entro),
     salio: aPesos(salio),
     falta: aPesos(dejaron - entro + salio),
   }
+}
+
+/** El primer día en que cargaron saldos: lo de antes ya está adentro de esos saldos. */
+export function inicioDeSaldos(cuentas) {
+  const fechas = cuentas.filter((c) => !esTarjeta(c) && c.moneda === 'ARS').map((c) => c.fecha_inicial).filter(Boolean).sort()
+  return fechas[0] ?? null
 }

@@ -833,14 +833,16 @@ export const useStore = create((set, get) => ({
    *              la cuenta del cheque; en uno que les dieron, ninguna todavía)
    *   cheque: { numero, banco, fecha_pago, contraparte } si es con cheque
    */
-  async anotarPlataCamiones({ sentido, medio, cuenta_id, monto, fecha, nota, cheque }) {
+  async anotarPlataCamiones({ sentido, medio, cuenta_id, monto, fecha, nota, cheque, mes }) {
     if (!(monto > 0)) throw new Error('Escribí el monto.')
+    const mes_camiones = /^\d{4}-(0[1-9]|1[0-2])$/.test(mes ?? '') ? mes : String(fecha).slice(0, 7)
     if (medio === 'cheque') {
       if (!cheque?.fecha_pago) throw new Error(sentido === 'entro' ? 'Poné la fecha de cobro del cheque.' : 'Poné para qué fecha es el cheque.')
       if (sentido === 'salio' && !cuenta_id) throw new Error('Elegí de qué cuenta es el cheque.')
       const guardado = await db.insertar('cheques', {
         tipo: sentido === 'entro' ? 'recibido' : 'emitido',
         de_camiones: true,
+        mes_camiones,
         cuenta_id: sentido === 'entro' ? null : cuenta_id,
         banco: cheque.banco?.trim() || null,
         numero: cheque.numero?.trim() || null,
@@ -863,6 +865,7 @@ export const useStore = create((set, get) => ({
       destino_id: sentido === 'entro' ? cuenta_id : null,
       monto,
       monto_destino: monto,
+      mes_camiones,
       nota: nota?.trim() || null,
     })
     await get().cargarSaldos()

@@ -321,14 +321,14 @@ export function crearSemilla() {
   // Cheques: uno entregado que se debita el mes que viene y uno recibido en cartera.
   const cheque = (o) => ({
     id: nuevoId(), household_id: HOGAR, cuenta_id: null, banco: null, numero: null, fecha_emision: hoyIso,
-    contraparte: null, estado: 'pendiente', fecha_estado: null, nota: null, de_camiones: false, creado_por: LAURA, created_at: ahora, ...o,
+    contraparte: null, estado: 'pendiente', fecha_estado: null, nota: null, de_camiones: false, mes_camiones: null, creado_por: LAURA, created_at: ahora, ...o,
   })
   const chRepuestos = cheque({ tipo: 'emitido', cuenta_id: galicia.id, numero: '00412', monto: 280000,
     fecha_pago: `${siguiente}-12`, contraparte: 'Herrería Sosa', creado_por: MARTIN })
   const chHonorarios = cheque({ tipo: 'recibido', banco: 'Banco Macro', numero: '88107', monto: 600000,
     fecha_pago: `${siguiente}-05`, contraparte: 'Sucesión Ramírez' })
   // Un cheque que les dio un transporte por los viajes: está en cartera.
-  const chFlete = cheque({ tipo: 'recibido', de_camiones: true, banco: 'Banco Santa Fe', numero: '30215', monto: 900000,
+  const chFlete = cheque({ tipo: 'recibido', de_camiones: true, banco: 'Banco Santa Fe', numero: '30215', monto: 900000, mes_camiones: mes,
     fecha_pago: `${siguiente}-20`, contraparte: 'Transportes del Sur', creado_por: MARTIN })
   tablas.cheques = [chRepuestos, chHonorarios, chFlete]
   m({ categoria: cat('casa', 'gasto', 'otros'), monto: 280000, fecha: chRepuestos.fecha_pago, fecha_compra: hoyIso,
@@ -344,7 +344,7 @@ export function crearSemilla() {
   tablas.transferencias = [
     pase({ fecha: f(mes, 3), origen_id: galicia.id, destino_id: efectivo.id, monto: 300000, monto_destino: 300000, nota: 'Extracción' }),
     // Plata de los camiones que entró a Galicia por transferencia.
-    pase({ tipo: 'cobro_camiones', fecha: f(mes, 2), origen_id: null, destino_id: galicia.id, monto: 1200000, monto_destino: 1200000, nota: 'Viajes del mes pasado', creado_por: MARTIN }),
+    pase({ tipo: 'cobro_camiones', fecha: f(mes, 2), origen_id: null, destino_id: galicia.id, monto: 1200000, monto_destino: 1200000, mes_camiones: anterior, nota: 'Viajes del mes pasado', creado_por: MARTIN }),
   ]
   if (diaHoy >= 8) {
     tablas.transferencias.push(pase({

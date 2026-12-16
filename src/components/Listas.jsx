@@ -99,9 +99,9 @@ export function ListaMovimientos({ movimientos, pendientes = [], limite, porDia 
           <tr className="border-b border-borde text-chico text-suave">
             <th className="w-20 px-4 py-2 font-normal">Fecha</th>
             <th className="px-3 py-2 font-normal">Concepto</th>
-            {!sinArea && <th className="w-28 px-3 py-2 font-normal">Área</th>}
-            <th className="w-40 px-3 py-2 font-normal">Cuenta</th>
-            <th className="w-32 px-3 py-2 font-normal">Cargó</th>
+            {!sinArea && <th className="w-28 px-3 whitespace-nowrap py-2 font-normal">Área</th>}
+            <th className="w-40 px-3 whitespace-nowrap py-2 font-normal">Cuenta</th>
+            <th className="w-32 px-3 whitespace-nowrap py-2 font-normal">Cargó</th>
             <th className="w-36 px-4 py-2 text-right font-normal">Importe</th>
           </tr>
         </thead>
@@ -117,9 +117,9 @@ export function ListaMovimientos({ movimientos, pendientes = [], limite, porDia 
                   {d.extras.length > 0 && <span className="block text-chico text-suave">{d.extras.join(', ')}</span>}
                   {f.clase === 'pendiente' && <span className="block text-chico text-acento">{avisoPendiente(f.mov)}</span>}
                 </td>
-                {!sinArea && <td className="px-3 py-2">{area(f)}</td>}
-                <td className="px-3 py-2">{d.medio}</td>
-                <td className="px-3 py-2 text-suave">{d.quien}</td>
+                {!sinArea && <td className="min-w-[6rem] px-3 py-2">{area(f)}</td>}
+                <td className="min-w-[8rem] px-3 py-2">{d.medio}</td>
+                <td className="min-w-[6.5rem] px-3 py-2 text-suave">{d.quien}</td>
                 <td className="whitespace-nowrap px-4 py-2 text-right">{monto(f, '')}</td>
               </tr>
             )

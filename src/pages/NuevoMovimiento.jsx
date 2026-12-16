@@ -383,6 +383,7 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
   const resumenOpciones = [
     fecha === hoy() ? 'Hoy' : fechaCorta(fecha),
     repetir ? 'todos los meses' : null,
+    reparto.activo ? 'repartido con otra área' : null,
   ].filter(Boolean).join(' · ')
 
   return (
@@ -677,10 +678,6 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
             <input className="campo" value={nota} onChange={(e) => setNota(e.target.value)} placeholder={tipo === 'ingreso' ? 'Ej.: Sucesión Ramírez' : 'Ej.: compra del mes'} maxLength={140} />
           </label>
 
-          {tipo === 'gasto' && !editando && (
-            <Reparto area={area} categoriaId={categoriaId} monto={monto} valor={reparto} onCambio={setReparto} />
-          )}
-
           <div className="border-y border-control">
             <button
               type="button"
@@ -696,6 +693,9 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
             </button>
             {masOpciones && (
               <div className="space-y-5 border-t border-borde py-4">
+          {tipo === 'gasto' && !editando && (
+            <Reparto area={area} categoriaId={categoriaId} monto={monto} valor={reparto} onCambio={setReparto} />
+          )}
           {!(editando && existente.cheque_id) && !(editando && existente.resumen) && (
             <label className="block">
               <Rotulo className="mb-2">{tarjeta ? 'Fecha de la compra' : medio.cheque ? (tipo === 'ingreso' ? 'Fecha en que lo recibieron' : 'Fecha en que lo entregaron') : 'Fecha'}</Rotulo>
