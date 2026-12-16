@@ -4,9 +4,9 @@ import { Trash2 } from 'lucide-react'
 import { useStore } from '../store/useStore.js'
 import { Campo, Hoja, Monto, Renglon, Segmentado, Seccion } from './ui.jsx'
 import { CampoMonto } from './Pagos.jsx'
-import { esTarjeta, inicioDeSaldos, plataDeCamiones } from '../lib/cuentas.js'
-import { leerMonto } from '../lib/formato.js'
-import { diaMes, fechaCorta, hoy } from '../lib/fechas.js'
+import { esTarjeta, inicioDeSaldos, mesDeAnotacion, plataDeCamiones } from '../lib/cuentas.js'
+import { leerMonto, plata } from '../lib/formato.js'
+import { diaMes, hoy, mesActual, nombreMes, sumarMeses, tituloMes } from '../lib/fechas.js'
 
 const enlace = 'text-acento hover:text-acento-oscuro'
 
@@ -26,7 +26,7 @@ function ErrorForm({ children }) {
 }
 
 /** Anotar plata de los camiones que entró a una cuenta o salió de una. */
-function FormPlata({ sentido, onCerrar }) {
+function FormPlata({ sentido, mes: mesVisto, onCerrar }) {
   const cuentas = useStore((s) => s.cuentas)
   const anotar = useStore((s) => s.anotarPlataCamiones)
   const avisar = useStore((s) => s.avisar)
@@ -38,8 +38,11 @@ function FormPlata({ sentido, onCerrar }) {
   const [banco, setBanco] = useState('')
   const [contraparte, setContraparte] = useState('')
   const [fechaPago, setFechaPago] = useState('')
+  const [mes, setMes] = useState(mesVisto)
   const [error, setError] = useState(null)
   const [guardando, setGuardando] = useState(false)
+  // Los viajes pueden ser del mes que miran o de alguno anterior (un cheque a 45 días).
+  const meses = [...new Set([mesVisto, ...Array.from({ length: 6 }, (_, i) => sumarMeses(mesActual(), -i))])].sort().reverse()
 
   const conCheque = medio === 'cheque'
   // Un cheque propio sale de una cuenta de banco; lo demás, de cualquier cuenta en pesos.
@@ -55,7 +58,7 @@ function FormPlata({ sentido, onCerrar }) {
     setGuardando(true)
     try {
       await anotar({
-        sentido, medio, monto: leerMonto(monto) ?? 0, fecha, nota,
+        sentido, medio, mes, monto: leerMonto(monto) ?? 0, fecha, nota,
         cuenta_id: pideCuenta ? cuentaId || null : null,
         cheque: conCheque ? { numero, banco, contraparte, fecha_pago: fechaPago } : null,
       })
@@ -71,6 +74,11 @@ function FormPlata({ sentido, onCerrar }) {
     <form onSubmit={guardar} className="space-y-4">
       <Segmentado opciones={MEDIOS[sentido]} valor={medio} onCambio={setMedio} etiqueta="Cómo" />
       <CampoMonto valor={monto} onCambio={setMonto} etiqueta="Cuánto" />
+      <Campo etiqueta={sentido === 'entro' ? 'Es plata de los viajes de' : 'Es por los viajes de'}>
+        <select className="campo" value={mes} onChange={(e) => setMes(e.target.value)}>
+          {meses.map((m) => <option key={m} value={m}>{tituloMes(m)}</option>)}
+        </select>
+      </Campo>
       {pideCuenta && (
         <Campo etiqueta={conCheque ? 'De qué cuenta es el cheque' : sentido === 'entro' ? 'A dónde entró' : 'De dónde salió'}>
           <select className="campo" value={cuentaId} onChange={(e) => setCuentaId(e.target.value)}>
@@ -169,6 +177,8 @@ export default function PlataCamiones() {
   const cuentas = useStore((s) => s.cuentas)
   const cheques = useStore((s) => s.cheques)
   const saldos = useStore((s) => s.saldos)
+  const mes = useStore((s) => s.mes)
+  const setMes = useStore((s) => s.setMes)
   const consultar = useStore((s) => s.consultarPlataCamiones)
   const borrarTransferencia = useStore((s) => s.borrarTransferencia)
   const avisar = useStore((s) => s.avisar)
@@ -185,13 +195,19 @@ export default function PlataCamiones() {
 
   if (!datos) return null
   const deCamiones = cheques.filter((q) => q.de_camiones)
-  const desde = inicioDeSaldos(cuentas)
-  const r = plataDeCamiones(datos.movs, datos.pases, deCamiones, desde ?? undefined)
   if (!datos.movs.length && !datos.pases.length && !deCamiones.length) return null
+  const r = plataDeCamiones(datos.movs, datos.pases, deCamiones, mes)
+  // Meses anteriores (desde que cargaron los saldos) en los que todavía falta ubicar plata.
+  const inicio = inicioDeSaldos(cuentas)?.slice(0, 7) ?? mes
+  const pendientes = []
+  for (let m = sumarMeses(mes, -1), i = 0; m >= inicio && i < 6; m = sumarMeses(m, -1), i++) {
+    const x = plataDeCamiones(datos.movs, datos.pases, deCamiones, m)
+    if (Math.abs(x.falta) >= 1) pendientes.push({ mes: m, falta: x.falta })
+  }
 
   const filas = [
-    ...datos.pases.map((p) => ({ clase: 'pase', fecha: p.fecha, p })),
-    ...deCamiones.map((q) => ({ clase: 'cheque', fecha: q.fecha_emision ?? q.fecha_pago, q })),
+    ...datos.pases.filter((p) => mesDeAnotacion(p) === mes).map((p) => ({ clase: 'pase', fecha: p.fecha, p })),
+    ...deCamiones.filter((q) => mesDeAnotacion(q) === mes).map((q) => ({ clase: 'cheque', fecha: q.fecha_emision ?? q.fecha_pago, q })),
   ].sort((a, b) => (a.fecha < b.fecha ? 1 : -1))
   const visibles = verTodo ? filas : filas.slice(0, 6)
 
@@ -207,14 +223,14 @@ export default function PlataCamiones() {
   }
 
   return (
-    <Seccion titulo="Dónde está la plata de los camiones">
+    <Seccion titulo={`Dónde está la plata de ${nombreMes(mes)}`}>
       <div className="space-y-3 py-3">
         <p className="text-chico text-suave">
-          Lo que dejaron los camiones ya suma en el balance. Acá anotan a qué cuenta entró (o de cuál salió para algo del camión),
-          así el saldo de cada banco y del efectivo da igual que en la realidad.
+          Lo que dejaron los camiones en {nombreMes(mes)} ya suma en el balance. Acá anotan cómo se los pagaron y a qué cuenta entró
+          (o de cuál salió algo del camión), así el saldo de cada banco y del efectivo da igual que en la realidad.
         </p>
         <div className="max-w-md border-t border-borde">
-          <Renglon nombre="Dejaron los camiones" detalle={desde ? `Desde el ${fechaCorta(desde)}, cuando cargaron los saldos. Según Mis Cargas` : 'Según Mis Cargas'}>
+          <Renglon nombre={`Les quedó en ${nombreMes(mes)}`} detalle="Según Mis Cargas: fletes menos gastos">
             <Monto valor={r.dejaron} />
           </Renglon>
           <Renglon nombre="Anotaron que entró" detalle="Transferencias, efectivo y cheques que les dieron" className="border-t border-borde">
@@ -227,13 +243,25 @@ export default function PlataCamiones() {
           )}
           <Renglon
             nombre={r.falta >= 0 ? 'Falta anotar' : 'Anotaron de más'}
-            detalle={r.falta > 0 ? 'Puede ser plata que todavía no les pagaron' : r.falta < 0 ? 'Revisen si algo quedó anotado dos veces' : 'Está todo ubicado'}
+            detalle={r.falta > 0 ? 'Plata que todavía no les pagaron, o que no anotaron' : r.falta < 0 ? `Anotaron más de lo que dejaron los viajes de ${nombreMes(mes)}: revisen si algo es de otro mes o quedó dos veces` : 'Está todo ubicado'}
             fuerte
             className="border-t border-borde"
           >
             <Monto valor={Math.abs(r.falta)} className={r.falta < 0 ? 'text-aviso' : ''} />
           </Renglon>
         </div>
+        {pendientes.length > 0 && (
+          <p className="text-chico text-suave">
+            {pendientes.map((p, i) => (
+              <span key={p.mes}>
+                {i > 0 && ' · '}
+                <button type="button" className={enlace} onClick={() => setMes(p.mes)}>
+                  {p.falta > 0 ? 'Falta anotar' : 'Anotaron de más'} en {nombreMes(p.mes)}: {plata(Math.abs(p.falta))}
+                </button>
+              </span>
+            ))}
+          </p>
+        )}
         <div className="flex flex-wrap gap-3">
           <button type="button" className="boton-primario" onClick={() => setAnotando('entro')}>Entró plata</button>
           <button type="button" className="boton-secundario" onClick={() => setAnotando('salio')}>Salió plata</button>
@@ -246,14 +274,14 @@ export default function PlataCamiones() {
                 : <FilaCheque key={`q-${f.q.id}`} cheque={f.q} cuentas={cuentas} />))}
             </ul>
             {filas.length > visibles.length && (
-              <button type="button" className={enlace} onClick={() => setVerTodo(true)}>Ver todo lo anotado ({filas.length})</button>
+              <button type="button" className={enlace} onClick={() => setVerTodo(true)}>Ver todo lo de {nombreMes(mes)} ({filas.length})</button>
             )}
           </>
         )}
       </div>
 
       <Hoja abierta={Boolean(anotando)} onCerrar={() => setAnotando(null)} titulo={anotando === 'entro' ? 'Entró plata de los camiones' : 'Salió plata por los camiones'}>
-        {anotando && <FormPlata key={anotando} sentido={anotando} onCerrar={() => { setAnotando(null); recargar() }} />}
+        {anotando && <FormPlata key={anotando} sentido={anotando} mes={mes} onCerrar={() => { setAnotando(null); recargar() }} />}
       </Hoja>
       <Hoja abierta={Boolean(aBorrar)} onCerrar={() => setABorrar(null)} titulo="¿Borrar lo anotado?">
         {aBorrar && (
