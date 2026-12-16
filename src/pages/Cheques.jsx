@@ -6,7 +6,9 @@ import Encabezado from '../components/Encabezado.jsx'
 import { Campo, Hoja, Monto, Segmentado, Tarjeta, Vacio } from '../components/ui.jsx'
 import { ESTADOS_CHEQUE, esTarjeta } from '../lib/cuentas.js'
 import { textoDias } from '../lib/calculos.js'
-import { diasEntre, fechaLarga, hoy } from '../lib/fechas.js'
+import { diasEntre, fechaLarga, hoy, mesActual, sumarMeses, tituloMes } from '../lib/fechas.js'
+import { leerMonto, montoAEntrada } from '../lib/formato.js'
+import { CampoMonto } from '../components/Pagos.jsx'
 
 const TIPOS = [
   { valor: 'emitido', nombre: 'Los que dimos' },
@@ -67,6 +69,8 @@ function AccionesCheque({ cheque, onCerrar }) {
   const [banco, setBanco] = useState(cheque.banco ?? '')
   const [contraparte, setContraparte] = useState(cheque.contraparte ?? '')
   const [fechaPago, setFechaPago] = useState(cheque.fecha_pago)
+  const [montoTexto, setMontoTexto] = useState(montoAEntrada(cheque.monto))
+  const [mesViajes, setMesViajes] = useState(cheque.mes_camiones ?? String(cheque.fecha_emision ?? cheque.fecha_pago).slice(0, 7))
   const [ocupado, setOcupado] = useState(false)
   const [error, setError] = useState(null)
   const cuenta = cuentas.find((c) => c.id === cheque.cuenta_id)
@@ -134,8 +138,22 @@ function AccionesCheque({ cheque, onCerrar }) {
     return (
       <form
         className="space-y-4"
-        onSubmit={(e) => { e.preventDefault(); hacer(() => guardarCheque(cheque, { numero, banco, contraparte, fecha_pago: fechaPago }), 'Cambios guardados') }}
+        onSubmit={(e) => { e.preventDefault(); hacer(() => guardarCheque(cheque, {
+          numero, banco, contraparte, fecha_pago: fechaPago,
+          ...(cheque.de_camiones ? { monto: leerMonto(montoTexto) ?? 0, mes_camiones: mesViajes } : {}),
+        }), 'Cambios guardados') }}
       >
+        {cheque.de_camiones && (
+          <div className="grid grid-cols-2 gap-3">
+            <CampoMonto valor={montoTexto} onCambio={setMontoTexto} etiqueta="Monto" />
+            <Campo etiqueta="De los viajes de">
+              <select className="campo" value={mesViajes} onChange={(e) => setMesViajes(e.target.value)}>
+                {[...new Set([mesViajes, ...Array.from({ length: 6 }, (_, i) => sumarMeses(mesActual(), -i))])].sort().reverse()
+                  .map((m) => <option key={m} value={m}>{tituloMes(m)}</option>)}
+              </select>
+            </Campo>
+          </div>
+        )}
         <Campo etiqueta={emitido ? 'A quién se lo dieron' : 'Quién se lo dio'}>
           <input className="campo" value={contraparte} onChange={(e) => setContraparte(e.target.value)} maxLength={80} />
         </Campo>
@@ -152,7 +170,7 @@ function AccionesCheque({ cheque, onCerrar }) {
             <input className="campo" value={banco} onChange={(e) => setBanco(e.target.value)} maxLength={60} />
           </Campo>
         )}
-        <p className="text-chico text-suave">{cheque.de_camiones ? 'Para cambiar el monto, bórrenlo y anótenlo de nuevo en Camiones.' : 'El monto se cambia desde el gasto o el ingreso del cheque, en Movimientos.'}</p>
+        <p className="text-chico text-suave">{cheque.de_camiones ? 'Es de los camiones: no es un gasto ni un ingreso, solo dice dónde quedó la plata.' : 'El monto se cambia desde el gasto o el ingreso del cheque, en Movimientos.'}</p>
         <ErrorForm>{error}</ErrorForm>
         <button type="submit" className="boton-primario w-full py-3.5" disabled={ocupado}>Guardar</button>
         <button type="button" className="boton-fantasma w-full" onClick={() => setPaso('menu')}>Volver</button>
@@ -207,7 +225,7 @@ function AccionesCheque({ cheque, onCerrar }) {
             {emitido ? 'Ya se debitó' : 'Ya lo cobramos o depositamos'}
           </button>
           {!emitido && <button type="button" className="boton-secundario w-full" onClick={() => setPaso('confirmar:endosado')}>Lo entregamos a un tercero</button>}
-          <button type="button" className="boton-secundario w-full" onClick={() => setPaso('editar')}>Cambiar fecha o datos</button>
+          <button type="button" className="boton-secundario w-full" onClick={() => setPaso('editar')}>{cheque.de_camiones ? 'Cambiar monto, fecha o datos' : 'Cambiar fecha o datos'}</button>
           <button type="button" className="boton-secundario w-full" onClick={() => setPaso('confirmar:rechazado')}>Vino rechazado</button>
           <button type="button" className="boton-secundario w-full" onClick={() => setPaso('confirmar:anulado')}>Anularlo</button>
         </>
@@ -218,7 +236,7 @@ function AccionesCheque({ cheque, onCerrar }) {
               Me equivoqué: todavía no se {emitido ? 'debitó' : 'cobró'}
             </button>
           )}
-          <button type="button" className="boton-secundario w-full" onClick={() => setPaso('editar')}>Cambiar datos</button>
+          <button type="button" className="boton-secundario w-full" onClick={() => setPaso('editar')}>{cheque.de_camiones ? 'Cambiar monto o datos' : 'Cambiar datos'}</button>
         </>
       )}
       <button type="button" className="boton-peligro w-full" onClick={() => setPaso('borrar')}>Borrar</button>
