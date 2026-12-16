@@ -825,6 +825,61 @@ export const useStore = create((set, get) => ({
   },
 
   /**
+   * Dónde quedó la plata de los camiones. No es un gasto ni un ingreso (eso
+   * ya lo trae Mis Cargas): solo mueve el saldo de una cuenta.
+   *   sentido: 'entro' (les pagaron un flete) o 'salio' (pagaron algo del camión)
+   *   medio:   'cuenta' (transferencia, depósito o efectivo) o 'cheque'
+   *   cuenta_id: la cuenta donde entró o de la que salió (en un cheque propio,
+   *              la cuenta del cheque; en uno que les dieron, ninguna todavía)
+   *   cheque: { numero, banco, fecha_pago, contraparte } si es con cheque
+   */
+  async anotarPlataCamiones({ sentido, medio, cuenta_id, monto, fecha, nota, cheque }) {
+    if (!(monto > 0)) throw new Error('Escribí el monto.')
+    if (medio === 'cheque') {
+      if (!cheque?.fecha_pago) throw new Error(sentido === 'entro' ? 'Poné la fecha de cobro del cheque.' : 'Poné para qué fecha es el cheque.')
+      if (sentido === 'salio' && !cuenta_id) throw new Error('Elegí de qué cuenta es el cheque.')
+      const guardado = await db.insertar('cheques', {
+        tipo: sentido === 'entro' ? 'recibido' : 'emitido',
+        de_camiones: true,
+        cuenta_id: sentido === 'entro' ? null : cuenta_id,
+        banco: cheque.banco?.trim() || null,
+        numero: cheque.numero?.trim() || null,
+        monto,
+        fecha_emision: fecha,
+        fecha_pago: cheque.fecha_pago,
+        contraparte: cheque.contraparte?.trim() || null,
+        nota: nota?.trim() || null,
+      })
+      set({ cheques: ordenarCheques([...get().cheques, guardado]) })
+      await get().cargarSaldos()
+      return guardado
+    }
+    if (!cuenta_id) throw new Error(sentido === 'entro' ? 'Elegí a qué cuenta entró.' : 'Elegí de qué cuenta salió.')
+    if (fecha > hoy()) throw new Error('Esa fecha todavía no llegó. Anotalo el día que se mueva la plata.')
+    const guardada = await db.insertar('transferencias', {
+      tipo: sentido === 'entro' ? 'cobro_camiones' : 'pago_camiones',
+      fecha,
+      origen_id: sentido === 'entro' ? null : cuenta_id,
+      destino_id: sentido === 'entro' ? cuenta_id : null,
+      monto,
+      monto_destino: monto,
+      nota: nota?.trim() || null,
+    })
+    await get().cargarSaldos()
+    return guardada
+  },
+
+  /** Lo anotado de la plata de los camiones, y lo que dejaron según Mis Cargas. */
+  async consultarPlataCamiones() {
+    const [entran, salen, movs] = await Promise.all([
+      db.listar('transferencias', { eq: { tipo: 'cobro_camiones' }, orden: 'fecha', asc: false }),
+      db.listar('transferencias', { eq: { tipo: 'pago_camiones' }, orden: 'fecha', asc: false }),
+      db.listar('movimientos', { eq: { area: 'camiones', origen: 'mis_cargas' }, orden: 'fecha', asc: false }),
+    ])
+    return { pases: [...entran, ...salen].sort((a, b) => (a.fecha < b.fecha ? 1 : -1)), movs }
+  },
+
+  /**
    * Pagar el resumen de una tarjeta. El pago no es un gasto (los gastos ya
    * se cargaron compra por compra): es plata que pasa de una cuenta a la
    * tarjeta. Si pagan menos que el total, el resto queda como deuda para el
