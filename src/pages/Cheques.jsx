@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Plus } from 'lucide-react'
 import { useStore } from '../store/useStore.js'
 import Encabezado from '../components/Encabezado.jsx'
@@ -105,7 +105,7 @@ function AccionesCheque({ cheque, onCerrar }) {
       <div className="space-y-4">
         {cabecera}
         <Campo etiqueta={emitido ? 'Se debitó el' : 'Entró el'}>
-          <input type="date" className="campo" value={fecha} onChange={(e) => setFecha(e.target.value)} />
+          <input type="date" className="campo" value={fecha} max={hoy()} onChange={(e) => setFecha(e.target.value)} />
         </Campo>
         {!emitido && (
           <Campo etiqueta="Dónde entró la plata" ayuda="Depositado en una cuenta o cobrado por ventanilla (efectivo).">
@@ -222,8 +222,11 @@ function AccionesCheque({ cheque, onCerrar }) {
 export default function Cheques() {
   const cheques = useStore((s) => s.cheques)
   const cuentas = useStore((s) => s.cuentas)
-  const [tipo, setTipo] = useState('emitido')
-  const [elegido, setElegido] = useState(null)
+  // Desde Vencimientos se llega con el cheque ya abierto (?abrir=<id>).
+  const [params] = useSearchParams()
+  const pedido = cheques.find((q) => q.id === params.get('abrir')) ?? null
+  const [tipo, setTipo] = useState(pedido?.tipo ?? 'emitido')
+  const [elegido, setElegido] = useState(pedido)
   const [verTodos, setVerTodos] = useState(false)
 
   const delTipo = cheques.filter((q) => q.tipo === tipo)

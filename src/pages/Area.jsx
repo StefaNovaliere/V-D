@@ -105,8 +105,9 @@ function PorCamion({ mes, movimientos }) {
             <Link to={`/movimientos?area=camiones&q=${encodeURIComponent(p.patente)}`} className="block">
               <Renglon
                 nombre={p.patente}
-                detalle={p.detalle ? <>{p.nota ? `${p.nota}, ` : ''}fletes <Monto valor={p.entro} /></> : p.nota}
+                detalle={p.detalle ? <>Fletes <Monto valor={p.entro} />, gastos <Monto valor={p.salio} /> (con service, seguro y arreglos)</> : p.nota}
               >
+                <span className="block text-chico text-suave">Le quedó</span>
                 <Monto valor={p.monto} className={p.monto < 0 ? 'text-negativo' : ''} />
               </Renglon>
             </Link>

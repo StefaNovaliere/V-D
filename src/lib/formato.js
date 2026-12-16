@@ -35,14 +35,15 @@ export function plataExacta(valor, { moneda = 'ARS' } = {}) {
 }
 
 /**
- * Algunos teclados y los resúmenes del banco usan el punto para los decimales
- * ("1500.50", "1,500.50"). Acá se pasa a la forma de Argentina, con coma,
- * para que no se lea cien veces más grande. Solo cuando no hay duda:
- *   · un punto al final: alguien empezando a escribir los centavos;
- *   · una coma antes del último punto: formato "1,500.50";
- *   · un solo punto con más de tres cifras adelante ("1500.50"): no puede
- *     ser separador de miles.
- * "1.50" se deja como está: es lo que queda al borrar una cifra de "1.500".
+ * El punto en un campo de monto puede ser dos cosas: el separador de miles
+ * de Argentina ("65.000") o los decimales de un teclado o de un resumen del
+ * banco ("1500.50", "1,500.50"). Se decide por lo que viene después del
+ * último punto:
+ *   · tres cifras: son miles ("65.000", "1.500.000");
+ *   · una o dos cifras, o ninguna todavía: son centavos ("12.50"), o alguien
+ *     que está a mitad de escribir los miles ("65.0" camino a "65.000").
+ * Mientras se escribe, ese punto dudoso se deja a la vista tal cual
+ * (ver formatearEntrada) y recién se decide con la tercera cifra.
  */
 function conComaDecimal(texto) {
   const t = String(texto ?? '').trim()
@@ -50,10 +51,7 @@ function conComaDecimal(texto) {
   if (corte === -1 || t.indexOf(',', corte) !== -1) return t
   const antes = t.slice(0, corte)
   const despues = t.slice(corte + 1)
-  const esDecimal = despues === ''
-    || (antes.includes(',') && /^\d{1,2}$/.test(despues))
-    || (!antes.includes('.') && antes.replace(/\D/g, '').length > 3 && /^\d{1,2}$/.test(despues))
-  return esDecimal ? `${antes.replace(/[.,]/g, '')},${despues}` : t
+  return /^\d{0,2}$/.test(despues) ? `${antes.replace(/[.,]/g, '')},${despues}` : t
 }
 
 /**
@@ -70,16 +68,42 @@ export function leerMonto(texto) {
   return Number.isFinite(n) ? n : null
 }
 
-/** Reescribe lo tipeado con puntos de miles mientras se escribe. */
-export function formatearEntrada(texto) {
-  const limpio = conComaDecimal(texto).replace(/[^\d,]/g, '')
+// Doce cifras alcanzan para cualquier monto real y evitan números que ya no se pueden sumar bien.
+const enteros = (cifras) => cifras.replace(/^0+(?=\d)/, '').slice(0, 12)
+// Un punto seguido de menos de tres cifras al final, sin coma: todavía no se sabe qué es.
+const DUDOSO = /^[\d.]*\.\d{0,2}$/
+
+/**
+ * Reescribe lo tipeado con puntos de miles mientras se escribe.
+ * `anterior` es lo que había en el campo antes de esta tecla: hace falta para
+ * distinguir "1.50" recién escrito (queda a la espera de la tercera cifra) de
+ * "1.50" que quedó al borrar una cifra de "1.500" (es ciento cincuenta).
+ */
+export function formatearEntrada(texto, anterior = '') {
+  const t = String(texto ?? '').trim().replace(/[^\d.,]/g, '')
+  if (!t) return ''
+  if (!t.includes(',') && DUDOSO.test(t)) {
+    const corte = t.lastIndexOf('.')
+    const antes = t.slice(0, corte).replace(/\D/g, '')
+    const despues = t.slice(corte + 1)
+    const borrando = t.length < String(anterior ?? '').length && !DUDOSO.test(String(anterior))
+    // "1500.50" pegado o un punto sin nada adelante no pueden ser miles.
+    const sinDuda = !t.slice(0, corte).includes('.') && antes.length > 3
+    if (borrando) return miles(enteros(antes + despues))
+    if (!antes) return `0,${despues}`
+    if (sinDuda) return `${miles(enteros(antes))},${despues}`
+    return `${miles(enteros(antes))}.${despues}`
+  }
+  // Con coma, o con el último punto seguido de tres cifras o más.
+  const ultimaComa = t.lastIndexOf(',')
+  const ultimoPunto = t.lastIndexOf('.')
+  // "1,500.50": la coma eran los miles.
+  const limpio = (ultimaComa !== -1 && ultimoPunto > ultimaComa ? conComaDecimal(t) : t).replace(/[^\d,]/g, '')
   if (!limpio) return ''
   const coma = limpio.indexOf(',')
-  // Doce cifras alcanzan para cualquier monto real y evitan números que ya no se pueden sumar bien.
-  const enteros = (coma === -1 ? limpio : limpio.slice(0, coma)).replace(/^0+(?=\d)/, '').slice(0, 12)
-  if (coma === -1) return miles(enteros)
+  if (coma === -1) return miles(enteros(limpio))
   const decimales = limpio.slice(coma + 1).replace(/,/g, '').slice(0, 2)
-  return `${miles(enteros || '0')},${decimales}`
+  return `${miles(enteros(limpio.slice(0, coma)) || '0')},${decimales}`
 }
 
 /** Para poner un monto guardado en el campo de edición. */
