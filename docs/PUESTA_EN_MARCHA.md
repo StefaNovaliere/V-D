@@ -267,3 +267,7 @@ pases fija, datos según el tipo de cuenta y pago de tarjeta con resumen.
       en "INTEGRIDAD OK".
 - Desde este script, volver a correr cualquiera de los anteriores no pisa las
   versiones nuevas de las funciones.
+- [ ] Volver a desplegar la función de avisos, que ahora avisa del resumen de
+      tarjeta el mismo monto "a pagar" que muestra la app (con lo que quedó
+      sin pagar del resumen anterior):
+      `supabase functions deploy recordatorios-diarios --no-verify-jwt`

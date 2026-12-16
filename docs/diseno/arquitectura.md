@@ -162,7 +162,7 @@ flowchart TB
 | Componentes | `src/components/*.jsx` | Piezas reutilizables y "hojas" (diálogos) con su propio formulario, por ejemplo `HojaPagarTarjeta` (`Cuentas.jsx`, línea 400) o `HojaPagar` (`Pagos.jsx`, línea 32). | Store, lógica pura. |
 | Estado | `src/store/useStore.js` | Único store de Zustand. Guarda lo que se muestra y expone los **casos de uso** (acciones asíncronas) que coordinan lógica pura y persistencia. Mantiene el estado de la sesión (`estado`: `cargando`, `sin_sesion`, `sin_hogar`, `elegir_perfil`, `listo`, `error`). | Lógica pura, servicios, `db`. |
 | Lógica pura | `src/lib/cuentas.js`, `calculos.js`, `fechas.js`, `formato.js`, `areas.js`, `textos.js`, `guia.js`, `funciones.js` | Reglas de dominio sin efectos: en qué resumen cae una compra, cómo se parten las cuotas, cómo se reparte entre áreas, saldos, estado de una tarjeta, totales del mes, vencimientos. | Solo otros módulos puros. **No importan React, Zustand ni `db`.** |
-| Servicios del navegador | `src/lib/avisos.js`, `inflacion.js`, `archivos.js`, `ultimos.js`, `perfiles.js`, `carpetaContador.js` | Envoltorios de APIs del navegador (Push, `fetch`, `localStorage`, canvas para comprimir imágenes, generación de XLSX/ZIP). | Lógica pura y, en el caso de `avisos.js`, `db`. |
+| Servicios del navegador | `src/lib/avisos.js`, `inflacion.js`, `archivos.js`, `ultimos.js`, `perfiles.js`, `carpetaContador.js` | Envoltorios de APIs del navegador (Push, `fetch`, `localStorage`, canvas para comprimir imágenes, generación de XLSX/ZIP). | Lógica pura (no usan `db`). |
 | Adaptador de datos | `src/lib/db/` | Implementa la interfaz `db`. `supabase.js` traduce a supabase-js, pagina de a 1000 filas y traduce errores; `demo.js` imita la base (defaults, validaciones, `ON DELETE`, RPCs) sobre `localStorage`. | Lógica pura (solo `demo.js`). |
 | Backend | `supabase/*.sql`, `supabase/functions/*` | Esquema, RLS, funciones SQL, Edge Functions y cron. | — |
 
@@ -182,11 +182,12 @@ los módulos puros importa `react`, `zustand` ni `./db`. Eso permite:
    `vencimientoDeResumen` para responder las RPC que en producción resuelve
    Postgres (`demo.js`, líneas 289-344).
 
-Hay excepciones puntuales en las que la presentación usa `db` sin pasar por
-el store: `App.jsx` (línea 50, `db.alCambiarSesion`), `Ajustes.jsx` (líneas
-368 y 371, `db.reiniciar` de la demo) y `CarpetaContador.jsx` (línea 21,
-`db.bajarArchivo`). Son operaciones de infraestructura (sesión, reinicio de la
-demo, descarga de un archivo) que no modifican el estado de dominio.
+No hay excepciones: el store es el único módulo que importa `db`. Las
+operaciones de infraestructura que antes la presentación hacía directo
+(escuchar la sesión, reiniciar la demo, bajar un archivo, guardar la
+suscripción a los avisos) son acciones del store: `escucharSesion()`,
+`reiniciarDemo()`, `bajarArchivo()`, `activarAvisos()` y `desactivarAvisos()`.
+`avisos.js` quedó solo con lo del navegador (permiso y suscripción Web Push).
 
 ### Una sola regla de saldos, en dos lenguajes
 
@@ -384,7 +385,7 @@ Dos disparadores llegan a la misma acción `sincronizarMisCargas()`
 (`useStore.js`, línea 1065): el botón "Actualizar últimos 6 meses" de
 `Ajustes.jsx` (también "Actualizar" en `Area.jsx`, con 3 meses) y la apertura
 de la app, que solo sincroniza si la última vez fue hace más de 3 horas
-(`SYNC_AUTOMATICA_MS`, línea 14).
+(`SYNC_AUTOMATICA_MS` en `useStore.js`).
 
 ```mermaid
 sequenceDiagram
@@ -713,12 +714,11 @@ Cómo se calcula cada estado en el código:
 - Los intereses y cargos que trae un resumen se cargan como un gasto en ese
   resumen al pagarlo (sección 4.d).
 
-> **Diferencia conocida.** La Edge Function `recordatorios-diarios` no usa
-> esta regla: para avisar cuánto falta pagar de un resumen resta del total de
-> ese resumen solo los pagos imputados a ese mismo resumen
-> (`supabase/functions/recordatorios-diarios/index.ts`, líneas 101-107). Un
-> arrastre del resumen anterior o un pago adelantado no se reflejan en el
-> monto del aviso, aunque sí en la pantalla.
+> **Misma regla en el aviso.** La Edge Function `recordatorios-diarios`
+> avisa el mismo "a pagar" que muestra la pantalla: deuda de la tarjeta
+> (saldo inicial + consumos + pases salientes − pagos) menos las cuotas de
+> los resúmenes posteriores. Así un arrastre del resumen anterior o un pago
+> adelantado se reflejan igual en el aviso y en la app.
 
 ---
 
@@ -1069,19 +1069,22 @@ tres recursos:
    funciones `SECURITY DEFINER` que hacen varias escrituras en una sola
    transacción (`cargar_fijos_vencidos_de`, `guardar_conexion_mis_cargas`).
 
-Operaciones de dos pasos **sin compensación** (riesgo aceptado, se listan
-para que se tengan en cuenta):
+Operaciones de dos pasos **con compensación**: si falla el segundo paso, se
+deshace el primero y la acción devuelve el error, para que se pueda volver a
+intentar sin datos a medias.
 
 | Acción | Pasos | Si falla el segundo |
 |---|---|---|
-| `cobrarCheque` / `reabrirCheque` (líneas 980-1015) | actualizar el cheque → mover la fecha del movimiento | El cheque queda cobrado pero el movimiento con la fecha anterior. Para un emitido el saldo igual es correcto (depende del estado del cheque); el balance puede quedar en otro mes. Repetir la acción lo corrige. |
-| `cerrarCheque` (línea 1018) | borrar movimientos → actualizar el cheque | El movimiento ya no está y el cheque sigue pendiente. |
-| `pagarTarjeta` (línea 913) | gasto de cargos → transferencia de pago | Quedan los cargos sin el pago; se vuelve a anotar el pago con "Nada" en cargos. |
-| `pagarGastoFijo` (línea 505) | movimientos → correr `proximo_vencimiento` | El período queda pagado sin avanzar; un segundo intento choca con el índice único y avisa "ya figura pagado". |
+| `cobrarCheque` / `reabrirCheque` | actualizar el cheque → mover la fecha (y la cuenta) del movimiento | El cheque vuelve a su estado, fecha y cuenta anteriores (`estadoDeCheque()`). |
+| `cerrarCheque` | actualizar el cheque → borrar sus movimientos (salvo endosado) | El cheque vuelve a como estaba; los movimientos no se tocaron. |
+| `pagarTarjeta` | gasto de cargos → transferencia de pago | Se borra el gasto de cargos recién cargado. |
+| `pagarGastoFijo` | movimientos → correr `proximo_vencimiento` | Se borran los movimientos recién cargados. |
 
-Una alternativa más robusta para estos casos sería moverlos a funciones SQL
-(`rpc`) que hagan los dos pasos en una transacción, como ya se hace con los
-gastos fijos automáticos.
+La compensación cubre una falla de la base o de la red entre los dos pasos;
+si se corta justo durante la compensación, puede quedar el primer paso hecho.
+La alternativa sin ese hueco sería moverlas a funciones SQL (`rpc`) que hagan
+los dos pasos en una transacción, como ya se hace con los gastos fijos
+automáticos.
 
 ---
 

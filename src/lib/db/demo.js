@@ -294,47 +294,51 @@ export function crearDemo() {
         return calcularResumenes(t.cuentas, t.movimientos, args.p_desde)
       }
       if (nombre === 'cargar_fijos_vencidos') {
-        // Lo mismo que cargar_fijos_vencidos_de() en 08_cuentas.sql
+        // Lo mismo que cargar_fijos_vencidos_de() en 11_integridad.sql
         const hoyIso = hoy()
         let cargados = 0
         for (const g of t.gastos_fijos) {
           if (!g.activo || !g.automatico || !(Number(g.monto) > 0)) continue
+          // Una cuenta de otra moneda no sirve: se carga sin cuenta.
+          const deLaCuenta = t.cuentas.find((c) => c.id === g.cuenta_id)
+          const cuenta = deLaCuenta && (deLaCuenta.tipo === 'tarjeta' || deLaCuenta.moneda === 'ARS') ? deLaCuenta : null
           let vueltas = 0
           while (g.proximo_vencimiento <= hoyIso && vueltas < 24) {
-            const ya = t.movimientos.some((m) => m.gasto_fijo_id === g.id && m.periodo === g.proximo_vencimiento)
-            if (!ya) {
-              const cuenta = t.cuentas.find((c) => c.id === g.cuenta_id)
-              // Con tarjeta cuenta el día en que vence el resumen, como cualquier compra.
-              const resumen = cuenta?.tipo === 'tarjeta' ? resumenDe(g.proximo_vencimiento, cuenta) : null
-              const comun = {
-                tipo: 'gasto', fecha: resumen ? vencimientoDeResumen(resumen, cuenta) : g.proximo_vencimiento,
-                fecha_compra: resumen ? g.proximo_vencimiento : null,
-                nota: g.concepto, creado_por: null, origen: 'fijo',
-                gasto_fijo_id: g.id, periodo: g.proximo_vencimiento, cuenta_id: g.cuenta_id ?? null, resumen,
-              }
-              if (Array.isArray(g.reparto) && g.reparto.length > 1) {
-                const grupo = nuevoId()
-                const montos = repartir(g.monto, g.reparto)
-                const areaPersona = t.personas.find((x) => x.id === g.persona_id)?.area
-                g.reparto.forEach((p, i) => {
-                  if (!(montos[i] > 0)) return
-                  t.movimientos.push(completar('movimientos', {
-                    ...comun, area: p.area, categoria_id: p.categoria_id, monto: montos[i], grupo_id: grupo,
-                    patente: p.area === 'camiones' ? g.patente : null,
-                    persona_id: p.area === areaPersona ? g.persona_id : null,
-                    concepto_deducible_id: t.categorias.find((c) => c.id === p.categoria_id)?.concepto_deducible_id ?? null,
-                  }))
-                })
-              } else {
-                const cat = t.categorias.find((c) => c.id === g.categoria_id)
-                t.movimientos.push(completar('movimientos', {
-                  ...comun, area: g.area, categoria_id: g.categoria_id, monto: g.monto,
-                  persona_id: g.persona_id, patente: g.patente,
-                  concepto_deducible_id: cat?.concepto_deducible_id ?? null,
-                }))
-              }
-              cargados++
+            // Como el índice único de la base: un pago por período y por área.
+            const ya = (area) => t.movimientos.some((m) => m.gasto_fijo_id === g.id && m.periodo === g.proximo_vencimiento && m.area === area)
+            // Con tarjeta cuenta el día en que vence el resumen, como cualquier compra.
+            const resumen = cuenta?.tipo === 'tarjeta' ? resumenDe(g.proximo_vencimiento, cuenta) : null
+            const comun = {
+              tipo: 'gasto', fecha: resumen ? vencimientoDeResumen(resumen, cuenta) : g.proximo_vencimiento,
+              fecha_compra: resumen ? g.proximo_vencimiento : null,
+              nota: g.concepto, creado_por: null, origen: 'fijo',
+              gasto_fijo_id: g.id, periodo: g.proximo_vencimiento, cuenta_id: cuenta?.id ?? null, resumen,
             }
+            let nuevo = false
+            if (Array.isArray(g.reparto) && g.reparto.length > 1) {
+              const grupo = nuevoId()
+              const montos = repartir(g.monto, g.reparto)
+              const areaPersona = t.personas.find((x) => x.id === g.persona_id)?.area
+              g.reparto.forEach((p, i) => {
+                if (!(montos[i] > 0) || ya(p.area)) return
+                t.movimientos.push(completar('movimientos', {
+                  ...comun, area: p.area, categoria_id: p.categoria_id, monto: montos[i], grupo_id: grupo,
+                  patente: p.area === 'camiones' ? g.patente : null,
+                  persona_id: p.area === areaPersona ? g.persona_id : null,
+                  concepto_deducible_id: t.categorias.find((c) => c.id === p.categoria_id)?.concepto_deducible_id ?? null,
+                }))
+                nuevo = true
+              })
+            } else if (!ya(g.area)) {
+              const cat = t.categorias.find((c) => c.id === g.categoria_id)
+              t.movimientos.push(completar('movimientos', {
+                ...comun, area: g.area, categoria_id: g.categoria_id, monto: g.monto,
+                persona_id: g.persona_id, patente: g.patente,
+                concepto_deducible_id: cat?.concepto_deducible_id ?? null,
+              }))
+              nuevo = true
+            }
+            if (nuevo) cargados++
             g.proximo_vencimiento = siguienteVencimiento(g.proximo_vencimiento, g.frecuencia, g.dia_del_mes)
             vueltas++
           }

@@ -1,8 +1,10 @@
 # Integración con Mis Cargas (opción B)
 
-Esta app trae de Mis Cargas **el ingreso limpio de cada camión por mes** (el
-saldo del dueño) y lo guarda como movimientos de Camiones con origen
-`mis_cargas`. Mis Cargas no se toca desde acá: lo que hay que agregarle está
+Esta app trae de Mis Cargas **lo que dejó cada camión por mes** y lo guarda
+como movimientos de Camiones con origen `mis_cargas`. Acepta dos formas de
+respuesta: el **detalle** (cada flete y cada gasto) o, en la versión vieja del
+endpoint, **un número por camión** (el saldo del dueño). El contrato completo,
+campo por campo, está en `docs/mis-cargas/CONTRATO.md`. Mis Cargas no se toca desde acá: lo que hay que agregarle está
 en `docs/mis-cargas/`, listo para copiar en otra sesión.
 
 ```
@@ -17,8 +19,23 @@ Edge Function ingreso-mensual          ← proyecto Supabase de MIS CARGAS
    │  hash del token → tokens_integracion → user_id
    │  saldo_mensual_por_patente(user_id, desde, hasta)
    ▼
-{ meses: [ { mes, patentes: [ { patente, saldo_dueno, viajes, viajes_sin_saldo } ] } ] }
+{ meses: [ { mes,
+             patentes:    [ { patente, saldo_dueno, viajes, viajes_sin_saldo } ],
+             movimientos: [ { id, fecha, patente, tipo, concepto, monto, detalle, afecta_saldo } ] } ],
+  por_cobrar: [ { dador, monto, viajes } ] }        ← opcional
 ```
+
+## Cómo se guarda cada forma
+
+| Viene en el mes | Qué se guarda | `ref_externa` |
+|---|---|---|
+| `movimientos` (el detalle) | Un ingreso o gasto por elemento, con la fecha del viaje (dentro del mes), la patente y la categoría que coincide con el `concepto` (Fletes, Combustible, Peajes, comisiones…). Si el concepto no existe acá, se crea una categoría de Camiones con ese nombre. Un monto negativo se guarda con el tipo contrario. | `mis_cargas:mov:<id>` |
+| `movimientos` + `patentes` | Además, si el detalle de un camión no suma lo mismo que su `saldo_dueno` (diferencia de $1 o más), una fila de ajuste con la diferencia, el último día del mes. Los elementos con `afecta_saldo: false` no cuentan para esa suma. | `mis_cargas:ajuste:<aaaa-mm>:<PATENTE>` |
+| Solo `patentes` (versión vieja) | Un movimiento por camión y mes con el saldo del dueño, el último día del mes, en "Ingreso limpio (Mis Cargas)" o, si dio negativo, "Resultado negativo (Mis Cargas)". | `mis_cargas:<aaaa-mm>:<PATENTE>` |
+| `por_cobrar` (en la raíz) | Lo que debe cada dador, como "plata por cobrar" de Camiones. Es una foto: se reemplaza entera en cada sincronización. | `mis_cargas:dador:<dador>` |
+
+Las patentes se comparan sin espacios ni guiones (`AE 412 KT` = `AE412KT`), y
+un mismo camión que viene dos veces se suma.
 
 ## Qué agregar en Mis Cargas
 
@@ -64,7 +81,7 @@ Edge Function ingreso-mensual          ← proyecto Supabase de MIS CARGAS
   anterior.
 - A mano, con "Actualizar" en Camiones (últimos 3 meses) o en Ajustes
   (últimos 6 meses).
-- Cada mes y patente es un único movimiento (`ref_externa` =
-  `mis_cargas:2026-10:AE412KT`), así que sincronizar de nuevo actualiza en
-  vez de duplicar. Si en Mis Cargas borran todos los viajes de un camión en
-  un mes, la sincronización también lo borra acá.
+- Cada fila tiene su `ref_externa` (tabla de arriba), así que sincronizar de
+  nuevo actualiza en vez de duplicar. Lo que ya no viene en el período pedido
+  (un viaje borrado en Mis Cargas, o el número único del mes cuando empieza a
+  llegar el detalle) se borra acá.

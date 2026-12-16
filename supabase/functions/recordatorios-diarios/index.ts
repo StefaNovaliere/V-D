@@ -88,9 +88,12 @@ Deno.serve(async (req) => {
       });
     }
     // Resúmenes de tarjeta que vencen en esos días. El resumen se nombra por
-    // el mes en que vence; se avisa lo que falta pagar de ese resumen.
+    // el mes en que vence. Se avisa lo mismo que muestra la app como "a pagar"
+    // (estadoTarjeta() en src/lib/cuentas.js): la deuda de la tarjeta menos
+    // las cuotas de los resúmenes que vienen. Así lo que quedó sin pagar del
+    // resumen anterior también aparece.
     const { data: tarjetas } = await admin
-      .from("cuentas").select("id, nombre, dia_vencimiento")
+      .from("cuentas").select("id, nombre, dia_vencimiento, saldo_inicial")
       .eq("household_id", hogar).eq("tipo", "tarjeta").eq("activa", true).not("dia_vencimiento", "is", null);
     for (const t of tarjetas ?? []) {
       for (const mes of new Set([hoy.slice(0, 7), limite.slice(0, 7)])) {
@@ -98,12 +101,21 @@ Deno.serve(async (req) => {
         const dia = Math.min(t.dia_vencimiento, new Date(Date.UTC(a, m, 0)).getUTCDate());
         const vence = `${mes}-${String(dia).padStart(2, "0")}`;
         if (vence < hoy || vence > limite) continue;
-        const [{ data: consumos }, { data: pagos }] = await Promise.all([
-          admin.from("movimientos").select("tipo, monto").eq("cuenta_id", t.id).eq("resumen", mes),
-          admin.from("transferencias").select("monto_destino").eq("destino_id", t.id).eq("resumen", mes),
+        const [{ data: consumos }, { data: salen }, { data: pagos }] = await Promise.all([
+          admin.from("movimientos").select("tipo, monto, resumen").eq("cuenta_id", t.id),
+          admin.from("transferencias").select("monto").eq("origen_id", t.id),
+          admin.from("transferencias").select("monto_destino").eq("destino_id", t.id),
         ]);
-        const total = (consumos ?? []).reduce((x, c) => x + (c.tipo === "gasto" ? 1 : -1) * Number(c.monto), 0);
-        const falta = total - (pagos ?? []).reduce((x, c) => x + Number(c.monto_destino), 0);
+        // En centavos, como en la app, para no arrastrar errores de redondeo.
+        const c = (n: unknown) => Math.round(Number(n) * 100);
+        const signo = (x: { tipo: string }) => (x.tipo === "gasto" ? 1 : -1);
+        const deuda = c(t.saldo_inicial)
+          + (consumos ?? []).reduce((x, m) => x + signo(m) * c(m.monto), 0)
+          + (salen ?? []).reduce((x, q) => x + c(q.monto), 0)
+          - (pagos ?? []).reduce((x, q) => x + c(q.monto_destino), 0);
+        const futuros = (consumos ?? []).filter((m) => m.resumen && m.resumen > mes)
+          .reduce((x, m) => x + signo(m) * c(m.monto), 0);
+        const falta = (deuda - futuros) / 100;
         if (falta < 1) continue;
         avisos.push({
           title: `Vence ${vence === hoy ? "hoy" : `el ${diaMes(vence)}`}: resumen ${t.nombre}`,

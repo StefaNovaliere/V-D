@@ -6,6 +6,7 @@ import { traerIpc } from '../lib/inflacion.js'
 import { hoy, mesActual, mesDe, primerDia, sumarMeses, ultimoDia } from '../lib/fechas.js'
 import { esTarjeta, planDeCuotas, repartir, repartoValido, resumenDe, vencimientoDeResumen } from '../lib/cuentas.js'
 import { FUNCIONES } from '../lib/funciones.js'
+import { pedirSuscripcion, suscripcionActual } from '../lib/avisos.js'
 
 const redondear = (n) => Math.round(Number(n) * 100) / 100
 const nuevoUuid = () => crypto.randomUUID()
@@ -14,6 +15,9 @@ const nuevoUuid = () => crypto.randomUUID()
 const SYNC_AUTOMATICA_MS = 3 * 60 * 60 * 1000
 
 let avisoTimer = null
+
+/** Cómo estaba un cheque antes de cambiarle el estado, para volver atrás si algo falla. */
+const estadoDeCheque = (q) => ({ estado: q.estado, fecha_estado: q.fecha_estado ?? null, cuenta_id: q.cuenta_id ?? null })
 
 // Quién eligió ser en este celular, por cuenta.
 const clavePerfil = (usuarioId) => `cuentas-familia-perfil-${usuarioId ?? 'nadie'}`
@@ -100,6 +104,22 @@ export const useStore = create((set, get) => ({
     await db.entrar(email, contrasena)
     set({ estado: 'cargando' })
     await get().iniciar()
+  },
+
+  /**
+   * Si la sesión se cierra o vence (por ejemplo, desde otra pestaña), volver
+   * a la pantalla de entrada. Devuelve la función para dejar de escuchar.
+   */
+  escucharSesion() {
+    return db.alCambiarSesion((sesion) => {
+      if (!sesion && get().usuario) set({ estado: 'sin_sesion', usuario: null })
+    })
+  },
+
+  /** Solo en la demostración: vuelve a los datos de ejemplo o a cero. */
+  reiniciarDemo(opciones) {
+    db.reiniciar(opciones)
+    location.assign('/')
   },
 
   async salir() {
@@ -537,10 +557,18 @@ export const useStore = create((set, get) => ({
         periodo: fijo.proximo_vencimiento,
       })
     })
-    await db.insertarVarios('movimientos', filas.map(get().conPerfil))
-    const actualizado = await db.actualizar('gastos_fijos', fijo.id, {
-      proximo_vencimiento: siguienteVencimiento(fijo.proximo_vencimiento, fijo.frecuencia, fijo.dia_del_mes),
-    })
+    const cargadas = await db.insertarVarios('movimientos', filas.map(get().conPerfil))
+    let actualizado
+    try {
+      actualizado = await db.actualizar('gastos_fijos', fijo.id, {
+        proximo_vencimiento: siguienteVencimiento(fijo.proximo_vencimiento, fijo.frecuencia, fijo.dia_del_mes),
+      })
+    } catch (e) {
+      // Sin correr el vencimiento, el pago quedaría cargado y el fijo seguiría
+      // "por pagar": se deshace el pago para que se pueda volver a intentar.
+      await Promise.all(cargadas.map((m) => db.borrar('movimientos', m.id).catch(() => {})))
+      throw e
+    }
     set({ gastosFijos: ordenarFijos(get().gastosFijos.map((g) => (g.id === fijo.id ? actualizado : g))) })
     // Sin cambiar de mes: quien paga un vencimiento sigue mirando el mes en que estaba.
     await get().despuesDeCambiarMovimientos()
@@ -911,8 +939,9 @@ export const useStore = create((set, get) => ({
    * resumen sí son un gasto nuevo, y se cargan acá.
    */
   async pagarTarjeta(tarjeta, { resumen, fecha, monto, origen_id, cargos }) {
+    let cargosCargados = null
     if (cargos?.monto > 0) {
-      await db.insertar('movimientos', get().conPerfil({
+      cargosCargados = await db.insertar('movimientos', get().conPerfil({
         tipo: 'gasto',
         area: cargos.area,
         categoria_id: cargos.categoria_id,
@@ -925,9 +954,15 @@ export const useStore = create((set, get) => ({
       }))
     }
     if (monto > 0) {
-      await db.insertar('transferencias', {
-        tipo: 'pago_tarjeta', fecha, origen_id, destino_id: tarjeta.id, monto, monto_destino: monto, resumen,
-      })
+      try {
+        await db.insertar('transferencias', {
+          tipo: 'pago_tarjeta', fecha, origen_id, destino_id: tarjeta.id, monto, monto_destino: monto, resumen,
+        })
+      } catch (e) {
+        // Que no queden los intereses cargados sin el pago: se vuelve a intentar todo junto.
+        if (cargosCargados) await db.borrar('movimientos', cargosCargados.id).catch(() => {})
+        throw e
+      }
     }
     await Promise.all([get().cargarMovimientos(), get().cargarSaldos()])
   },
@@ -991,7 +1026,13 @@ export const useStore = create((set, get) => ({
       enMovs.cuenta_id = cuenta_id ?? null
     }
     const guardado = await db.actualizar('cheques', cheque.id, cambios)
-    await db.actualizarDonde('movimientos', { cheque_id: cheque.id }, enMovs)
+    try {
+      await db.actualizarDonde('movimientos', { cheque_id: cheque.id }, enMovs)
+    } catch (e) {
+      // El cheque y su gasto o ingreso cambian juntos o no cambia ninguno.
+      await db.actualizar('cheques', cheque.id, estadoDeCheque(cheque)).catch(() => {})
+      throw e
+    }
     set({ cheques: get().cheques.map((q) => (q.id === guardado.id ? guardado : q)) })
     await get().despuesDeCambiarMovimientos()
   },
@@ -1005,7 +1046,13 @@ export const useStore = create((set, get) => ({
       enMovs.cuenta_id = null
     }
     const guardado = await db.actualizar('cheques', cheque.id, cambios)
-    await db.actualizarDonde('movimientos', { cheque_id: cheque.id }, enMovs)
+    try {
+      await db.actualizarDonde('movimientos', { cheque_id: cheque.id }, enMovs)
+    } catch (e) {
+      // El cheque y su gasto o ingreso cambian juntos o no cambia ninguno.
+      await db.actualizar('cheques', cheque.id, estadoDeCheque(cheque)).catch(() => {})
+      throw e
+    }
     set({ cheques: get().cheques.map((q) => (q.id === guardado.id ? guardado : q)) })
     await get().despuesDeCambiarMovimientos()
   },
@@ -1016,8 +1063,17 @@ export const useStore = create((set, get) => ({
    * 'endosado' (recibido que se entregó a un tercero): el ingreso queda.
    */
   async cerrarCheque(cheque, estado, fecha = hoy()) {
-    if (estado !== 'endosado') await db.borrarDonde('movimientos', { cheque_id: cheque.id })
+    // Primero el cheque: si falla, no se borró nada. Si después falla el
+    // borrado, el cheque vuelve a como estaba.
     const guardado = await db.actualizar('cheques', cheque.id, { estado, fecha_estado: fecha })
+    if (estado !== 'endosado') {
+      try {
+        await db.borrarDonde('movimientos', { cheque_id: cheque.id })
+      } catch (e) {
+        await db.actualizar('cheques', cheque.id, estadoDeCheque(cheque)).catch(() => {})
+        throw e
+      }
+    }
     set({ cheques: get().cheques.map((q) => (q.id === guardado.id ? guardado : q)) })
     await get().despuesDeCambiarMovimientos()
   },
@@ -1148,6 +1204,26 @@ export const useStore = create((set, get) => ({
       filas.push(...await db.listar('comprobantes', { en: { movimiento_id: ids.slice(i, i + 100) } }))
     }
     return filas
+  },
+
+  bajarArchivo(ruta) {
+    return db.bajarArchivo(ruta)
+  },
+
+  // Avisos al celular: el navegador da la suscripción (lib/avisos.js) y acá
+  // se guarda o se borra en push_suscripciones.
+  async activarAvisos() {
+    const sub = await pedirSuscripcion()
+    const previas = await db.listar('push_suscripciones', { eq: { endpoint: sub.endpoint } })
+    if (!previas.length) await db.insertar('push_suscripciones', sub)
+  },
+
+  async desactivarAvisos() {
+    const sub = await suscripcionActual(db.demo)
+    if (!sub) return
+    const previas = await db.listar('push_suscripciones', { eq: { endpoint: sub.endpoint } })
+    for (const p of previas) await db.borrar('push_suscripciones', p.id)
+    await sub.unsubscribe()
   },
 
   async listarComprobantes(movimientoId) {

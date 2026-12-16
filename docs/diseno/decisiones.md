@@ -316,7 +316,7 @@ de acceso a Mis Cargas es un secreto que no puede quedar en el navegador.
   (`src/components/Pagos.jsx`, línea 166, conserva `camiones` si el gasto ya
   era de esa área), así que "nunca a mano" vale para lo nuevo.
 - (−) La sincronización automática al abrir la app corre como mucho cada 3
-  horas (`SYNC_AUTOMATICA_MS`, `useStore.js`, línea 14).
+  horas (`SYNC_AUTOMATICA_MS` en `useStore.js`).
 
 ---
 
