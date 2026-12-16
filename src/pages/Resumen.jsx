@@ -220,6 +220,17 @@ function SeAnotaronSolos() {
   )
 }
 
+/** Una línea para "Lo que viene" cerrado: lo vencido primero, después lo próximo a pagar. */
+function resumenLoQueViene(vencimientos) {
+  const aPagar = vencimientos.filter((v) => !v.entra)
+  const vencidos = aPagar.filter((v) => v.dias < 0).length
+  const proxima = aPagar.find((v) => v.dias >= 0)
+  const partes = []
+  if (vencidos) partes.push(`${vencidos === 1 ? '1 vencido' : `${vencidos} vencidos`} sin pagar`)
+  if (proxima) partes.push(`lo próximo: ${proxima.concepto}, el ${diaMes(proxima.proximo_vencimiento)}`)
+  return partes.length ? partes.join(' · ') : 'Nada por pagar'
+}
+
 export default function Resumen() {
   const navegar = useNavigate()
   const mes = useStore((s) => s.mes)
@@ -263,7 +274,7 @@ export default function Resumen() {
           <Seccion
             titulo="Lo que viene"
             plegable="lo-que-viene"
-            resumen={vencimientos.length ? `${vencimientos.length === 1 ? '1 cosa' : `${vencimientos.length} cosas`} por pagar · la próxima, ${vencimientos[0].concepto} el ${diaMes(vencimientos[0].proximo_vencimiento)}` : 'Nada por vencer'}
+            resumen={resumenLoQueViene(vencimientos)}
             accion={<Link to="/vencimientos" className={enlace}>Ver todo</Link>}
           >
             <ListaVencimientos vencimientos={vencimientos.slice(0, 5)} onElegir={() => navegar('/vencimientos')} vacio="No hay nada por vencer." />
