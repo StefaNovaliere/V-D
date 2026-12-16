@@ -79,3 +79,11 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION public.saldos_cuentas() FROM anon, public;
 GRANT  EXECUTE ON FUNCTION public.saldos_cuentas() TO authenticated, service_role;
+
+-- De qué mes de viajes es cada anotación ('aaaa-mm'). Un cheque a 45 días que
+-- llega en enero puede ser de los viajes de diciembre: cuenta para diciembre.
+-- Vacío en lo anotado antes de este cambio: se toma el mes de la fecha.
+ALTER TABLE public.transferencias
+  ADD COLUMN IF NOT EXISTS mes_camiones text CHECK (mes_camiones IS NULL OR mes_camiones ~ '^\d{4}-(0[1-9]|1[0-2])$');
+ALTER TABLE public.cheques
+  ADD COLUMN IF NOT EXISTS mes_camiones text CHECK (mes_camiones IS NULL OR mes_camiones ~ '^\d{4}-(0[1-9]|1[0-2])$');

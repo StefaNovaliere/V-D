@@ -1,6 +1,6 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { X } from 'lucide-react'
+import { ChevronDown, X } from 'lucide-react'
 import { AREA } from '../lib/areas.js'
 import { MENOS, plata } from '../lib/formato.js'
 
@@ -40,14 +40,34 @@ export function Tarjeta({ children, className = '', ...resto }) {
 }
 
 /** Una sección de la pantalla: un panel con el título en una banda arriba. */
-export function Seccion({ titulo, accion, children, className = '' }) {
+/**
+ * Un panel con su banda de título. Con `plegable` (una clave), en el celular
+ * arranca cerrado: se ve el título y una línea de resumen, y se abre tocando
+ * la banda. Se acuerda de cómo lo dejaron. En la computadora, siempre abierto.
+ */
+export function Seccion({ titulo, accion, children, className = '', plegable, resumen }) {
+  const clave = plegable ? `cuentas-familia-abierta:${plegable}` : null
+  const [abierta, setAbierta] = useState(() => !clave || localStorage.getItem(clave) === '1')
+  function alternar() {
+    const nueva = !abierta
+    setAbierta(nueva)
+    try { localStorage.setItem(clave, nueva ? '1' : '0') } catch { /* sin almacenamiento: no se recuerda */ }
+  }
   return (
     <section className={`panel overflow-hidden ${className}`}>
-      <div className="flex min-h-[2.75rem] items-center justify-between gap-3 border-b border-borde bg-banda px-4">
-        <h2 className="font-semibold">{titulo}</h2>
+      <div className={`flex min-h-[2.75rem] items-center justify-between gap-3 bg-banda px-4 ${abierta ? 'border-b border-borde' : 'border-b border-borde max-md:border-b-0'}`}>
+        {plegable ? (
+          <button type="button" onClick={alternar} aria-expanded={abierta} className="flex min-h-[2.75rem] min-w-0 flex-1 items-center gap-2 text-left md:pointer-events-none">
+            <ChevronDown size={18} aria-hidden="true" className={`shrink-0 text-suave transition-transform md:hidden ${abierta ? '' : '-rotate-90'}`} />
+            <span className="min-w-0">
+              <h2 className="font-semibold">{titulo}</h2>
+              {!abierta && resumen && <span className="block break-words pb-1 text-chico text-suave md:hidden">{resumen}</span>}
+            </span>
+          </button>
+        ) : <h2 className="font-semibold">{titulo}</h2>}
         {accion}
       </div>
-      <div className="px-4 py-1">{children}</div>
+      <div className={`px-4 py-1 ${abierta ? '' : 'max-md:hidden'}`}>{children}</div>
     </section>
   )
 }

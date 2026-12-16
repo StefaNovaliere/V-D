@@ -174,11 +174,19 @@ test('plata de los camiones: mueve saldos sin tocar el balance', async () => {
   const s = calcularSaldos([banco, caja], [], pases, cheques, '2027-02-15')
   assert.equal(s.b.saldo, 100000 + 500000 - 50000)
   assert.equal(s.e.saldo, 700000 - 100000)
-  const r = plataDeCamiones(movs, pases, cheques)
-  assert.equal(r.primerMes, '2027-01')
-  assert.equal(r.dejaron, 1600000)
-  assert.equal(r.entro, 500000 + 700000 + 300000)
-  assert.equal(r.salio, 100000 + 50000)
-  // 1.600.000 − 1.500.000 + 150.000
-  assert.equal(r.falta, 250000)
+  // Enero: dejaron 1.700.000. Entró la transferencia (500.000) y el cheque en
+  // cartera de marzo, que es por los viajes de enero (300.000).
+  const ene = plataDeCamiones(movs, pases, [...cheques.slice(0, 1), { ...cheques[1], mes_camiones: '2027-01' }, ...cheques.slice(2)], '2027-01')
+  assert.equal(ene.dejaron, 1700000)
+  assert.equal(ene.entro, 500000 + 300000)
+  assert.equal(ene.salio, 0)
+  assert.equal(ene.falta, 900000)
+  // Febrero: dejaron −100.000; entró el cheque cambiado (700.000); salieron 100.000 + 50.000.
+  const feb = plataDeCamiones(movs, pases, cheques, '2027-02')
+  assert.equal(feb.dejaron, -100000)
+  assert.equal(feb.entro, 700000)
+  assert.equal(feb.salio, 150000)
+  assert.equal(feb.falta, -100000 - 700000 + 150000)
+  // Sin mes_camiones, un cheque cuenta en el mes en que lo anotaron (o el de cobro).
+  assert.equal(plataDeCamiones(movs, pases, cheques, '2027-03').entro, 300000)
 })
