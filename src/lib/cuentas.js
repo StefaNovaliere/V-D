@@ -212,6 +212,15 @@ export function calcularSaldos(cuentas, movimientos, transferencias, cheques, ho
       if (t.origen_id === c.id) centavos += aCentavos(t.monto) * (tarjeta ? 1 : -1)
       if (t.destino_id === c.id) centavos += aCentavos(t.monto_destino) * (tarjeta ? -1 : 1)
     }
+    // Los cheques de los camiones no tienen gasto ni ingreso atado: mueven el
+    // saldo solos, cuando se cobran o se debitan.
+    if (!tarjeta) {
+      for (const q of cheques) {
+        if (!q.de_camiones || q.cuenta_id !== c.id || q.estado !== 'cobrado') continue
+        if ((q.fecha_estado ?? q.fecha_pago) < c.fecha_inicial) continue
+        centavos += aCentavos(q.monto) * (q.tipo === 'recibido' ? 1 : -1)
+      }
+    }
     const pendientes = cheques
       .filter((q) => q.cuenta_id === c.id && q.tipo === 'emitido' && q.estado === 'pendiente')
       .reduce((t, q) => t + aCentavos(q.monto), 0)
@@ -390,4 +399,56 @@ export function notaDeNegativo(cuenta, saldo, plata) {
   return usado <= acordado
     ? `En descubierto: les quedan ${plata(acordado - usado)} de los ${plata(acordado)} acordados.`
     : `Pasaron el descubierto acordado (${plata(acordado)}) por ${plata(usado - acordado)}.`
+}
+
+// ---------------------------------------------------------------------------
+// Dónde está la plata de los camiones
+// ---------------------------------------------------------------------------
+
+/**
+ * Lo que dejaron los camiones (según Mis Cargas) contra lo que anotaron que
+ * entró a sus cuentas o salió de ellas por los camiones. La diferencia es lo
+ * que falta anotar (o plata que todavía no cobraron).
+ *   movimientos: los de Camiones que vinieron de Mis Cargas.
+ *   pases: transferencias de tipo cobro_camiones y pago_camiones.
+ *   cheques: todos; se usan los marcados de_camiones.
+ * Un cheque que les dieron cuenta desde que lo reciben, salvo que venga
+ * rechazado o lo anulen; uno propio, salvo que lo anulen o lo rechacen.
+ * `desde`: el día en que cargaron los saldos de sus cuentas. Lo de antes ya
+ * está adentro de esos saldos.
+ */
+export function inicioDeSaldos(cuentas) {
+  const fechas = cuentas.filter((c) => !esTarjeta(c) && c.moneda === 'ARS').map((c) => c.fecha_inicial).filter(Boolean).sort()
+  return fechas[0] ?? null
+}
+
+export function plataDeCamiones(movimientos, pases, cheques, desde = '0000-01-01') {
+  let dejaron = 0
+  let primerMes = null
+  for (const m of movimientos) {
+    if (m.area !== 'camiones' || m.origen !== 'mis_cargas' || m.fecha < desde) continue
+    dejaron += aCentavos(m.monto) * (m.tipo === 'ingreso' ? 1 : -1)
+    const mes = m.fecha.slice(0, 7)
+    if (!primerMes || mes < primerMes) primerMes = mes
+  }
+  let entro = 0
+  let salio = 0
+  for (const t of pases) {
+    if (t.fecha < desde) continue
+    if (t.tipo === 'cobro_camiones') entro += aCentavos(t.monto_destino ?? t.monto)
+    if (t.tipo === 'pago_camiones') salio += aCentavos(t.monto)
+  }
+  for (const q of cheques) {
+    if (!q.de_camiones || q.estado === 'anulado' || q.estado === 'rechazado') continue
+    if ((q.fecha_emision ?? q.fecha_pago) < desde) continue
+    if (q.tipo === 'recibido') entro += aCentavos(q.monto)
+    else salio += aCentavos(q.monto)
+  }
+  return {
+    primerMes,
+    dejaron: aPesos(dejaron),
+    entro: aPesos(entro),
+    salio: aPesos(salio),
+    falta: aPesos(dejaron - entro + salio),
+  }
 }

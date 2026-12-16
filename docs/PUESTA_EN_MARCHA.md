@@ -230,3 +230,23 @@ La forma recomendada de que entren los clientes. Reemplaza a la de
   Ajustes → "Cambiar de persona en este dispositivo".
 - Tu cuenta no tiene nombres cargados, así que a vos no te pregunta nada y no
   aparecés en esa lista.
+
+# Dónde está la plata de los camiones
+
+Lo que dejan los camiones (de Mis Cargas) ya suma en el balance, pero la plata
+cae en las mismas cuentas de la familia, casi siempre en cheques a 30-45 días.
+En Camiones → "Dónde está la plata de los camiones" anotan a qué cuenta entró
+o de cuál salió (transferencia, efectivo o cheque). Eso mueve solo los saldos:
+no es un gasto ni un ingreso nuevo.
+
+- [ ] SQL Editor: correr `supabase/10_plata_camiones.sql` ANTES de publicar
+      esta versión. Si después se vuelve a correr `08_cuentas.sql`, correr
+      `10_plata_camiones.sql` otra vez (las dos definen los saldos).
+- [ ] Prueba opcional: `supabase/tests/plata_camiones_test.sql` tiene que
+      terminar en "PLATA CAMIONES OK".
+- Un cheque de los camiones se maneja en Cheques como cualquier otro: si lo
+  depositan, eligen el banco; si lo cambian por efectivo, eligen Efectivo; si
+  lo entregan a otro, "Lo entregamos a un tercero".
+- "Falta anotar" compara lo que dejaron los camiones desde que cargaron los
+  saldos con lo que anotaron. Que no dé cero no es un error: puede ser plata
+  que todavía no les pagaron.

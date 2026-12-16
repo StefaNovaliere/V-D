@@ -67,7 +67,9 @@ function FilaMov({ mov, cuenta, categorias, comoCompra = false }) {
 function FilaPase({ pase, cuenta, cuentas, onBorrar }) {
   const sale = pase.origen_id === cuenta.id
   const otra = cuentas.find((c) => c.id === (sale ? pase.destino_id : pase.origen_id))
-  const titulo = pase.tipo === 'pago_tarjeta'
+  const titulo = pase.tipo === 'cobro_camiones' ? 'Entró de los camiones'
+    : pase.tipo === 'pago_camiones' ? 'Salió por los camiones'
+    : pase.tipo === 'pago_tarjeta'
     ? (sale ? `Pago de ${otra?.nombre ?? 'tarjeta'}` : `Pago desde ${otra?.nombre ?? 'otra cuenta'}`)
     : (sale ? `Pase a ${otra?.nombre ?? 'otra cuenta'}` : `Pase desde ${otra?.nombre ?? 'otra cuenta'}`)
   const tarjeta = esTarjeta(cuenta)
@@ -132,6 +134,10 @@ export default function Cuenta() {
       .filter((m) => tarjeta || m.fecha <= hoy())
       .map((m) => ({ clase: 'mov', fecha: m.fecha_compra && tarjeta ? m.fecha_compra : m.fecha, mov: m })),
     ...historia.pases.map((p) => ({ clase: 'pase', fecha: p.fecha, pase: p })),
+    // Los cheques de los camiones no tienen movimiento: se muestran solos, el día que se movió la plata.
+    ...(tarjeta ? [] : cheques
+      .filter((q) => q.de_camiones && q.cuenta_id === cuenta.id && q.estado === 'cobrado')
+      .map((q) => ({ clase: 'cheque', fecha: q.fecha_estado ?? q.fecha_pago, cheque: q }))),
   ].sort((a, b) => (a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0)) : []
   // En una tarjeta, la historia muestra cada compra una sola vez (la cuota más cercana).
   const vistas = new Set()
@@ -274,8 +280,16 @@ export default function Cuenta() {
           {!historia ? <Vacio>Cargando…</Vacio> : filasUnicas.length === 0 ? <Vacio>Todavía no hay nada cargado con esta cuenta.</Vacio> : (
             <ul className="mt-1 divide-y divide-borde">
               {filasUnicas.map((f) => (
-                <li key={f.clase === 'mov' ? f.mov.id : `p-${f.pase.id}`}>
-                  {f.clase === 'mov'
+                <li key={f.clase === 'mov' ? f.mov.id : f.clase === 'cheque' ? `q-${f.cheque.id}` : `p-${f.pase.id}`}>
+                  {f.clase === 'cheque' ? (
+                    <Link to={`/cheques?abrir=${f.cheque.id}`} className="flex items-center gap-3 py-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="break-words text-base">{f.cheque.tipo === 'recibido' ? 'Cheque de los camiones' : 'Cheque por los camiones'}{f.cheque.contraparte ? `: ${f.cheque.contraparte}` : ''}</div>
+                        <div className="break-words text-chico text-suave">{diaMes(f.fecha)} · {f.cheque.tipo === 'recibido' ? 'cobrado' : 'debitado'}</div>
+                      </div>
+                      <Monto valor={f.cheque.monto} tipo={f.cheque.tipo === 'recibido' ? 'ingreso' : 'gasto'} moneda={cuenta.moneda} className="text-base" />
+                    </Link>
+                  ) : f.clase === 'mov'
                     ? <FilaMov mov={f.mov} cuenta={cuenta} categorias={categorias} comoCompra={tarjeta} />
                     : <FilaPase pase={f.pase} cuenta={cuenta} cuentas={cuentas} onBorrar={setABorrar} />}
                 </li>

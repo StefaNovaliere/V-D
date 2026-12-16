@@ -27,6 +27,7 @@ function Etiqueta({ cheque }) {
 function FilaCheque({ cheque, cuentas, onElegir }) {
   const cuenta = cuentas.find((c) => c.id === cheque.cuenta_id)
   const detalle = [
+    cheque.de_camiones && 'Camiones',
     cheque.numero && `N.º ${cheque.numero}`,
     cheque.tipo === 'emitido' ? cuenta?.nombre : cheque.banco,
     cheque.tipo === 'recibido' && cheque.estado === 'cobrado' && cuenta && `entró en ${cuenta.nombre}`,
@@ -108,7 +109,7 @@ function AccionesCheque({ cheque, onCerrar }) {
           <input type="date" className="campo" value={fecha} max={hoy()} onChange={(e) => setFecha(e.target.value)} />
         </Campo>
         {!emitido && (
-          <Campo etiqueta="Dónde entró la plata" ayuda="Depositado en una cuenta o cobrado por ventanilla (efectivo).">
+          <Campo etiqueta="Dónde entró la plata" ayuda="Depositado en una cuenta, cobrado por ventanilla o cambiado por efectivo: elijan Efectivo.">
             <select className="campo" value={destino} onChange={(e) => setDestino(e.target.value)}>
               <option value="">Sin anotar la cuenta</option>
               {destinos.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
@@ -151,7 +152,7 @@ function AccionesCheque({ cheque, onCerrar }) {
             <input className="campo" value={banco} onChange={(e) => setBanco(e.target.value)} maxLength={60} />
           </Campo>
         )}
-        <p className="text-chico text-suave">El monto se cambia desde el gasto o el ingreso del cheque, en Movimientos.</p>
+        <p className="text-chico text-suave">{cheque.de_camiones ? 'Para cambiar el monto, bórrenlo y anótenlo de nuevo en Camiones.' : 'El monto se cambia desde el gasto o el ingreso del cheque, en Movimientos.'}</p>
         <ErrorForm>{error}</ErrorForm>
         <button type="submit" className="boton-primario w-full py-3.5" disabled={ocupado}>Guardar</button>
         <button type="button" className="boton-fantasma w-full" onClick={() => setPaso('menu')}>Volver</button>
@@ -161,7 +162,13 @@ function AccionesCheque({ cheque, onCerrar }) {
 
   if (paso.startsWith('confirmar:') || paso === 'borrar') {
     const estado = paso.split(':')[1]
-    const textos = {
+    // Los de los camiones no tienen gasto ni ingreso atado: lo que dejaron los camiones viene de Mis Cargas.
+    const textos = cheque.de_camiones ? {
+      anulado: ['¿Anular el cheque?', 'Queda en la lista como anulado y deja de contar en lo anotado de los camiones.', 'Sí, anular', 'Cheque anulado'],
+      rechazado: ['¿Vino rechazado?', 'Queda en la lista como rechazado y deja de contar en lo anotado de los camiones. Si después les pagan de otra forma, anótenlo en Camiones.', 'Sí, fue rechazado', 'Cheque rechazado'],
+      endosado: ['¿Lo entregaron a un tercero?', 'La plata no pasa por sus cuentas. Si con él pagaron algo de la casa o del estudio, cárguenlo como un gasto sin medio de pago.', 'Sí, lo entregamos', 'Cheque entregado'],
+      borrar: ['¿Borrar el cheque?', 'Se borra como si nunca se hubiera anotado.', 'Sí, borrar', 'Cheque borrado'],
+    }[estado ?? 'borrar'] : {
       anulado: ['¿Anular el cheque?', `El ${emitido ? 'gasto' : 'ingreso'} que se había anotado con este cheque se borra. El cheque queda en la lista como anulado.`, 'Sí, anular', 'Cheque anulado'],
       rechazado: ['¿Vino rechazado?', `El ${emitido ? 'gasto' : 'ingreso'} se borra, porque la plata no se movió. Si después lo cobran de otra forma, cárguenlo como un ${emitido ? 'gasto' : 'ingreso'} nuevo.`, 'Sí, fue rechazado', 'Cheque rechazado'],
       endosado: ['¿Lo entregaron a un tercero?', 'El ingreso queda anotado (el cheque se cobró, aunque no pasó por sus cuentas). Lo que pagaron con él cárguenlo como un gasto, sin medio de pago.', 'Sí, lo entregamos', 'Cheque entregado'],

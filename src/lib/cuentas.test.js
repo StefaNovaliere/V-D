@@ -147,3 +147,38 @@ test('perfiles de entrada: nombre y email interno', async () => {
   assert.deepEqual(leerPerfiles(undefined), [])
   assert.deepEqual(leerPerfiles('Laura, :x@y, Joel:sin-arroba'), [])
 })
+
+test('plata de los camiones: mueve saldos sin tocar el balance', async () => {
+  const { calcularSaldos, plataDeCamiones } = await import('./cuentas.js')
+  const banco = { id: 'b', tipo: 'banco', moneda: 'ARS', saldo_inicial: 100000, fecha_inicial: '2027-01-01' }
+  const caja = { id: 'e', tipo: 'efectivo', moneda: 'ARS', saldo_inicial: 0, fecha_inicial: '2027-01-01' }
+  const movs = [
+    { area: 'camiones', origen: 'mis_cargas', tipo: 'ingreso', monto: 2000000, fecha: '2027-01-14' },
+    { area: 'camiones', origen: 'mis_cargas', tipo: 'gasto', monto: 300000, fecha: '2027-01-14' },
+    { area: 'camiones', origen: 'mis_cargas', tipo: 'gasto', monto: 100000, fecha: '2027-02-03' },
+  ]
+  const pases = [
+    { tipo: 'cobro_camiones', fecha: '2027-01-20', origen_id: null, destino_id: 'b', monto: 500000, monto_destino: 500000 },
+    { tipo: 'pago_camiones', fecha: '2027-02-04', origen_id: 'e', destino_id: null, monto: 100000, monto_destino: 100000 },
+  ]
+  const cheques = [
+    // Cambiado por efectivo.
+    { id: 'q1', tipo: 'recibido', de_camiones: true, estado: 'cobrado', cuenta_id: 'e', monto: 700000, fecha_pago: '2027-02-28', fecha_estado: '2027-02-01' },
+    // En cartera: cuenta como anotado pero todavía no está en ninguna cuenta.
+    { id: 'q2', tipo: 'recibido', de_camiones: true, estado: 'pendiente', cuenta_id: null, monto: 300000, fecha_pago: '2027-03-10' },
+    // Rechazado: no cuenta.
+    { id: 'q3', tipo: 'recibido', de_camiones: true, estado: 'rechazado', cuenta_id: null, monto: 999, fecha_pago: '2027-03-10' },
+    // Cheque propio por un service, ya debitado.
+    { id: 'q4', tipo: 'emitido', de_camiones: true, estado: 'cobrado', cuenta_id: 'b', monto: 50000, fecha_pago: '2027-02-10', fecha_estado: '2027-02-10' },
+  ]
+  const s = calcularSaldos([banco, caja], [], pases, cheques, '2027-02-15')
+  assert.equal(s.b.saldo, 100000 + 500000 - 50000)
+  assert.equal(s.e.saldo, 700000 - 100000)
+  const r = plataDeCamiones(movs, pases, cheques)
+  assert.equal(r.primerMes, '2027-01')
+  assert.equal(r.dejaron, 1600000)
+  assert.equal(r.entro, 500000 + 700000 + 300000)
+  assert.equal(r.salio, 100000 + 50000)
+  // 1.600.000 − 1.500.000 + 150.000
+  assert.equal(r.falta, 250000)
+})

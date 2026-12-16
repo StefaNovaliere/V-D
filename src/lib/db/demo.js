@@ -8,7 +8,7 @@ import { calcularResumenes, calcularSaldos, repartir, resumenDe, vencimientoDeRe
 import { crearSemilla, DADORES_DEMO, detalleDemoMisCargas, HOGAR, LAURA, nuevoId, PATENTES_DEMO } from './semilla.js'
 
 // v3: suma cuentas, tarjetas, cheques y pases entre cuentas.
-const CLAVE = 'cuentas-familia-demo-v9'
+const CLAVE = 'cuentas-familia-demo-v10'
 const CLAVE_VACIA = 'cuentas-familia-demo-vacia'
 const CLAVE_ARCHIVOS = 'cuentas-familia-demo-archivos'
 
@@ -109,7 +109,7 @@ export function crearDemo() {
     if (tabla === 'cheques') {
       return {
         cuenta_id: null, banco: null, numero: null, fecha_emision: null, contraparte: null,
-        estado: 'pendiente', fecha_estado: null, nota: null, creado_por: LAURA, ...base,
+        estado: 'pendiente', fecha_estado: null, nota: null, de_camiones: false, creado_por: LAURA, ...base,
       }
     }
     if (tabla === 'transferencias') {
@@ -156,7 +156,7 @@ export function crearDemo() {
         throw new Error('Ya hay una categoría con ese nombre en esa área.')
       }
     }
-    if (tabla === 'transferencias' && fila.origen_id === fila.destino_id) {
+    if (tabla === 'transferencias' && fila.origen_id && fila.origen_id === fila.destino_id) {
       throw new Error('Elegí dos cuentas distintas.')
     }
   }
