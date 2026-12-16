@@ -13,7 +13,7 @@
 //
 // Deploy (con verificación de JWT, que es lo normal):
 //   supabase functions deploy sincronizar-mis-cargas
-// SUPABASE_URL, SUPABASE_ANON_KEY y SUPABASE_SERVICE_ROLE_KEY ya vienen.
+// SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY ya vienen.
 
 import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 
@@ -86,12 +86,20 @@ Deno.serve(async (req) => {
   const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
   // 1. Quién llama y de qué hogar es
-  const auth = req.headers.get("Authorization") ?? "";
-  const comoUsuario = createClient(url, Deno.env.get("SUPABASE_ANON_KEY")!, {
-    global: { headers: { Authorization: auth } },
-  });
-  const { data: { user } } = await comoUsuario.auth.getUser();
-  if (!user) return responder({ error: "La sesión venció. Volvé a entrar." }, 401);
+  // Se comprueba el token con la clave de servicio: no depende de la clave
+  // anónima, que en los proyectos con claves nuevas puede no servir.
+  const jwt = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+  if (!jwt) return responder({ error: "La sesión venció. Volvé a entrar." }, 401);
+  const { data: { user }, error: errorSesion } = await admin.auth.getUser(jwt);
+  if (!user) {
+    const motivo = errorSesion?.message ?? "";
+    console.error("sesión rechazada:", errorSesion?.status, motivo);
+    // Un token vencido o inválido es la sesión; cualquier otra cosa, que Supabase no respondió.
+    if (!errorSesion || errorSesion.status === 401 || errorSesion.status === 403 || /expired|invalid|jwt/i.test(motivo)) {
+      return responder({ error: "La sesión venció. Volvé a entrar." }, 401);
+    }
+    return responder({ error: `No se pudo comprobar la sesión (${motivo}). Probá de nuevo en un rato.` }, 503);
+  }
 
   const { data: miembro } = await admin
     .from("household_members").select("household_id").eq("user_id", user.id).maybeSingle();
