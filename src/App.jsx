@@ -22,7 +22,6 @@ import Cheques from './pages/Cheques.jsx'
 import Categorias from './pages/Categorias.jsx'
 import PrimerosPasos from './pages/PrimerosPasos.jsx'
 import { FUNCIONES } from './lib/funciones.js'
-import { db } from './lib/db/index.js'
 
 function Pantalla({ titulo, children }) {
   return (
@@ -45,11 +44,9 @@ export default function App() {
     iniciar()
   }, [iniciar])
 
-  // Si la sesión se cierra o vence (por ejemplo, desde otra pestaña),
-  // volver a la pantalla de entrada.
-  useEffect(() => db.alCambiarSesion((sesion) => {
-    if (!sesion && useStore.getState().usuario) useStore.setState({ estado: 'sin_sesion', usuario: null })
-  }), [])
+  // Si la sesión se cierra o vence, volver a la pantalla de entrada.
+  const escucharSesion = useStore((s) => s.escucharSesion)
+  useEffect(() => escucharSesion(), [escucharSesion])
 
   if (estado === 'cargando') return <Cargando />
   if (estado === 'error') {

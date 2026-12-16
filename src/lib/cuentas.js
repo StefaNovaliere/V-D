@@ -1,6 +1,7 @@
 // Cuentas, tarjetas, cuotas, cheques y reparto: cuentas puras, sin React ni
 // base de datos. Lo que acá se calcula para la demostración, en Supabase lo
-// calcula supabase/08_cuentas.sql; los dos tienen que dar lo mismo.
+// calcula la base (saldos_cuentas() en supabase/10_plata_camiones.sql, el
+// resto en 08_cuentas.sql); los dos tienen que dar lo mismo.
 
 import { aCentavos, aPesos } from './calculos.js'
 import { armarFecha, diasDelMes, diasEntre, mesDe, partes, sumarMeses } from './fechas.js'
@@ -187,7 +188,7 @@ function efectoEnCuenta(mov, cuenta) {
 }
 
 /**
- * Saldo de cada cuenta. Mismo cálculo que saldos_cuentas() en 08_cuentas.sql.
+ * Saldo de cada cuenta. Mismo cálculo que saldos_cuentas() en 10_plata_camiones.sql.
  * Devuelve { [cuenta_id]: { saldo, cheques_pendientes } }.
  */
 export function calcularSaldos(cuentas, movimientos, transferencias, cheques, hoyIso) {

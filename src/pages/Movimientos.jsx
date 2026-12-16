@@ -137,7 +137,6 @@ export default function Movimientos() {
       porMes.set(clave, [...(porMes.get(clave) ?? []), m])
     }
     return [...porMes.entries()].sort((a, b) => (a[0] < b[0] ? 1 : -1))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [otrosDelMes, f.q, f.area, f.tipo, f.categoria, f.cuenta, f.quien, categorias])
   // Solo las categorías que tienen algo este mes: la lista completa son más de sesenta.
   const usadas = new Set([...movsMes, ...pendientes].map((m) => m.categoria_id))

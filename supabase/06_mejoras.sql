@@ -45,6 +45,11 @@ $$;
 -- uno por período, con tope de 24 por si hubiera una fecha mal cargada.
 -- Devuelve cuántos cargó.
 -- ---------------------------------------------------------------------------
+-- 08_cuentas.sql (y después 11_integridad.sql) la reemplazan: si ya se corrieron, no se vuelve a la versión vieja.
+DO $guarda$
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'gastos_fijos' AND column_name = 'reparto') THEN RETURN; END IF;
+  EXECUTE $fn$
 CREATE OR REPLACE FUNCTION public.cargar_fijos_vencidos_de(p_household uuid)
 RETURNS int
 LANGUAGE plpgsql SECURITY DEFINER
@@ -84,6 +89,9 @@ BEGIN
   RETURN v_cargados;
 END;
 $$;
+  $fn$;
+END;
+$guarda$;
 
 -- La llama la app al abrir: solo para el hogar de quien la abre.
 CREATE OR REPLACE FUNCTION public.cargar_fijos_vencidos()

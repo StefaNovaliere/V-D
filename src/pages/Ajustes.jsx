@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { ChevronRight, LogOut, Plus } from 'lucide-react'
 import { useStore } from '../store/useStore.js'
-import { db } from '../lib/db/index.js'
 import Encabezado from '../components/Encabezado.jsx'
 import { Interruptor, Rotulo, Tarjeta } from '../components/ui.jsx'
 import { BotonCarpetaContador } from '../components/CarpetaContador.jsx'
@@ -10,7 +9,7 @@ import { CampoMonto } from '../components/Pagos.jsx'
 import { FUNCIONES } from '../lib/funciones.js'
 import { PERFILES } from '../lib/perfiles.js'
 import { leerMonto, montoAEntrada } from '../lib/formato.js'
-import { activarAvisos, avisoDePrueba, desactivarAvisos, estadoSoporte, suscripcionActual } from '../lib/avisos.js'
+import { avisoDePrueba, estadoSoporte, suscripcionActual } from '../lib/avisos.js'
 
 function Seccion({ id, titulo, children }) {
   return (
@@ -60,8 +59,8 @@ function MisCargas() {
   return (
     <Seccion id="mis-cargas" titulo="Mis Cargas">
       <p className="text-base text-suave">
-        Trae lo de los camiones (fletes y gastos), así no hay que cargarlo a mano. Se actualiza solo cada vez que
-        abren la app, y también con el botón de abajo. Para conectarla: en Mis Cargas, entrá a Ajustes →
+        Trae lo de los camiones (fletes y gastos), así no hay que cargarlo a mano. Se actualiza sola al abrir la app
+        (si pasaron más de 3 horas desde la última vez), y también con el botón de abajo. Para conectarla: en Mis Cargas, entrá a Ajustes →
         "Token para la app familiar", generá el código de conexión y pegalo acá.
       </p>
       {misCargas?.conectado && !editando ? (
@@ -97,15 +96,18 @@ function Avisos() {
   const configuracion = useStore((s) => s.configuracion)
   const guardarConfiguracion = useStore((s) => s.guardarConfiguracion)
   const avisar = useStore((s) => s.avisar)
+  const demo = useStore((s) => s.demo)
+  const activarAvisos = useStore((s) => s.activarAvisos)
+  const desactivarAvisos = useStore((s) => s.desactivarAvisos)
   const [activos, setActivos] = useState(null)
   const [ocupado, setOcupado] = useState(false)
-  const soporte = estadoSoporte()
+  const soporte = estadoSoporte(demo)
 
   useEffect(() => {
     let vigente = true
-    suscripcionActual().then((s) => vigente && setActivos(Boolean(s))).catch(() => vigente && setActivos(false))
+    suscripcionActual(demo).then((s) => vigente && setActivos(Boolean(s))).catch(() => vigente && setActivos(false))
     return () => { vigente = false }
-  }, [])
+  }, [demo])
 
   async function cambiar(valor) {
     setOcupado(true)
@@ -316,6 +318,7 @@ export default function Ajustes() {
   const demo = useStore((s) => s.demo)
   const salir = useStore((s) => s.salir)
   const { hash } = useLocation()
+  const reiniciarDemo = useStore((s) => s.reiniciarDemo)
 
   useEffect(() => {
     if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth' })
@@ -365,10 +368,10 @@ export default function Ajustes() {
             {demo ? (
               <div className="mt-4 border-l border-control pl-3 text-chico text-suave">
                 Modo demostración: los datos son de ejemplo y quedan solo en este navegador.
-                <button type="button" className="mt-2 block font-semibold text-acento" onClick={() => { db.reiniciar(); location.assign('/') }}>
+                <button type="button" className="mt-2 block font-semibold text-acento" onClick={() => reiniciarDemo()}>
                   Volver a los datos de ejemplo
                 </button>
-                <button type="button" className="mt-2 block font-semibold text-acento" onClick={() => { db.reiniciar({ vacia: true }); location.assign('/') }}>
+                <button type="button" className="mt-2 block font-semibold text-acento" onClick={() => reiniciarDemo({ vacia: true })}>
                   Empezar de cero, como el primer día
                 </button>
               </div>
