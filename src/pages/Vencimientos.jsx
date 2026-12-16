@@ -61,7 +61,7 @@ export default function Vencimientos() {
 
   const inactivos = gastosFijos.filter((g) => !g.activo)
   const totalProximos30 = aPagar.filter((v) => v.dias <= 30).reduce((t, v) => t + Number(v.monto), 0)
-  const totalACobrar = lista.filter((v) => v.entra).reduce((t, v) => t + Number(v.monto), 0)
+  const totalACobrar = lista.filter((v) => v.entra && v.dias <= 30).reduce((t, v) => t + Number(v.monto), 0)
 
   function pagar(v) {
     if (v.clase === 'tarjeta') setPagarTarjeta(v)
@@ -76,7 +76,7 @@ export default function Vencimientos() {
       <div className="space-y-4 px-3 py-3 md:max-w-3xl md:px-10 md:py-0">
         <div className="panel divide-y divide-borde px-4 py-1">
           <Renglon nombre="A pagar en 30 días" fuerte><Monto valor={totalProximos30} /></Renglon>
-          {totalACobrar > 0 && <Renglon nombre="A cobrar"><Monto valor={totalACobrar} tipo="ingreso" /></Renglon>}
+          {totalACobrar > 0 && <Renglon nombre="A cobrar en 30 días"><Monto valor={totalACobrar} tipo="ingreso" /></Renglon>}
         </div>
 
         <div className="grid grid-cols-2 gap-1.5 md:flex" role="radiogroup" aria-label="Qué vencimientos ver">
@@ -116,7 +116,7 @@ export default function Vencimientos() {
         {inactivos.length > 0 && (
           <div>
             <button type="button" className="boton-fantasma" onClick={() => setVerInactivos(!verInactivos)}>
-              {verInactivos ? 'Ocultar' : 'Ver'} los {inactivos.length} pausados
+              {verInactivos ? 'Ocultar' : 'Ver'} {inactivos.length === 1 ? 'el pausado' : `los ${inactivos.length} pausados`}
             </button>
             {verInactivos && (
               <ul className="divide-y divide-borde border-t border-borde">

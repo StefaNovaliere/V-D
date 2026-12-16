@@ -63,6 +63,13 @@ test('repartir un gasto entre áreas', () => {
   ]
   assert.equal(categoriaEquivalente(cats[0], 'estudio', cats).id, 'ei')
   assert.equal(categoriaEquivalente(cats[0], 'camiones', cats).id, 'co')
+  // El sueldo de la secretaria no es el de la niñera: va a Otros.
+  const sueldos = [
+    { id: 'es', area: 'estudio', tipo: 'gasto', nombre: 'Sueldo secretaria', clave: 'sueldo', activa: true },
+    { id: 'cs', area: 'casa', tipo: 'gasto', nombre: 'Sueldo niñera', clave: 'sueldo', activa: true },
+    { id: 'cx', area: 'casa', tipo: 'gasto', nombre: 'Otros', clave: 'otros', activa: true },
+  ]
+  assert.equal(categoriaEquivalente(sueldos[0], 'casa', sueldos).id, 'cx')
 })
 
 test('saldos de cuentas, tarjetas y cheques', () => {
