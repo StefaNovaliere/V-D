@@ -315,11 +315,14 @@ export function crearDemo() {
               if (Array.isArray(g.reparto) && g.reparto.length > 1) {
                 const grupo = nuevoId()
                 const montos = repartir(g.monto, g.reparto)
+                const areaPersona = t.personas.find((x) => x.id === g.persona_id)?.area
                 g.reparto.forEach((p, i) => {
                   if (!(montos[i] > 0)) return
                   t.movimientos.push(completar('movimientos', {
                     ...comun, area: p.area, categoria_id: p.categoria_id, monto: montos[i], grupo_id: grupo,
                     patente: p.area === 'camiones' ? g.patente : null,
+                    persona_id: p.area === areaPersona ? g.persona_id : null,
+                    concepto_deducible_id: t.categorias.find((c) => c.id === p.categoria_id)?.concepto_deducible_id ?? null,
                   }))
                 })
               } else {

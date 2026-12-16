@@ -511,6 +511,8 @@ export const useStore = create((set, get) => ({
       : [{ area: fijo.area, categoria_id: fijo.categoria_id, pct: 100 }]
     const montos = repartir(monto, partes)
     const grupo = partes.length > 1 ? nuevoUuid() : null
+    // Repartido, el sueldo de alguien queda en la parte de su área.
+    const areaPersona = get().personas.find((x) => x.id === fijo.persona_id)?.area ?? fijo.area
     const filas = []
     partes.forEach((p, i) => {
       if (!(montos[i] > 0)) return
@@ -527,7 +529,7 @@ export const useStore = create((set, get) => ({
         nota: nota?.trim() || fijo.concepto,
         origen: 'fijo',
         gasto_fijo_id: fijo.id,
-        persona_id: partes.length > 1 ? null : fijo.persona_id,
+        persona_id: partes.length > 1 && p.area !== areaPersona ? null : fijo.persona_id,
         patente: p.area === 'camiones' ? fijo.patente : null,
         concepto_deducible_id: cat?.concepto_deducible_id ?? null,
         grupo_id: grupo,

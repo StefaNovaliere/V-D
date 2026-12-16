@@ -1,6 +1,6 @@
 # Modelo de datos — Cuentas de la familia
 
-> Fuente de verdad: los scripts de `supabase/` ejecutados en orden (`01_esquema.sql` … `10_plata_camiones.sql`).
+> Fuente de verdad: los scripts de `supabase/` ejecutados en orden (`01_esquema.sql` … `11_integridad.sql`).
 > Muchas columnas se agregan con `ALTER TABLE` en scripts posteriores; este documento describe el
 > **modelo final**, es decir, la suma de todos los scripts. Entre paréntesis se indica, cuando es útil,
 > el script que introduce cada elemento.
@@ -282,7 +282,7 @@ erDiagram
         uuid household_id PK, FK
         boolean monotributo_activo
         text monotributo_categoria
-        numeric monotributo_tope "numeric(16,2)"
+        numeric monotributo_tope "numeric(14,2)"
         smallint monotributo_aviso_pct
         smallint aviso_dias
         boolean usa_dolares
@@ -499,7 +499,7 @@ Cada ingreso o gasto de un área. Es la tabla central del sistema.
 | cuotas_total | smallint | Sí | — | (08) CHECK `movimientos_cuotas_ok` | Cantidad total de cuotas (máx. 120). |
 | grupo_id | uuid | Sí | — | (08) sin FK | Agrupa las partes de un gasto repartido entre áreas. |
 | cheque_id | uuid | Sí | — | (08) FK `movimientos_cheque_fk`: (cheque_id, household_id) → cheques(id, household_id) ON DELETE CASCADE | Cheque con que se pagó o cobró. |
-| perfil_id | uuid | Sí | — | (09) FK → perfiles(id) ON DELETE SET NULL | Persona que lo cargó cuando el usuario es compartido. |
+| perfil_id | uuid | Sí | — | (09, 11) FK compuesta (perfil_id, household_id) → perfiles ON DELETE SET NULL (perfil_id) | Persona que lo cargó cuando el usuario es compartido. |
 
 Restricciones de tabla: `UNIQUE (household_id, ref_externa)`; CHECKs `movimientos_moneda_ok`,
 `movimientos_resumen_ok`, `movimientos_cuotas_ok` (sección 4.2).
@@ -526,7 +526,7 @@ se cobra; al cobrarla se carga el ingreso y se marca la fila.
 | fecha_estimada | date | Sí | — | — | Cuándo se espera cobrar. |
 | origen | text | No | `'manual'` | CHECK `{manual, mis_cargas}` | Cómo se generó. |
 | ref_externa | text | Sí | — | UNIQUE con household_id | Identificador estable de lo sincronizado. |
-| movimiento_id | uuid | Sí | — | FK → movimientos(id) ON DELETE SET NULL | Ingreso que la saldó. |
+| movimiento_id | uuid | Sí | — | (11) FK compuesta (movimiento_id, household_id) → movimientos ON DELETE SET NULL (movimiento_id) | Ingreso que la saldó. |
 | cobrado_el | date | Sí | — | — | Día en que se cobró. |
 | created_at | timestamptz | No | `now()` | — | Alta. |
 
@@ -541,7 +541,7 @@ Metadatos de los archivos (fotos o PDF) que respaldan un movimiento. El archivo 
 |---|---|---|---|---|---|
 | id | uuid | No | `gen_random_uuid()` | PK | Identificador. |
 | household_id | uuid | No | `mi_hogar()` | FK → households(id) ON DELETE CASCADE | Hogar. |
-| movimiento_id | uuid | No | — | FK → movimientos(id) ON DELETE CASCADE | Movimiento que respalda. |
+| movimiento_id | uuid | No | — | (11) FK compuesta (movimiento_id, household_id) → movimientos ON DELETE CASCADE | Movimiento que respalda. |
 | ruta | text | No | — | UNIQUE | Ruta del objeto en Storage. |
 | tipo | text | No | — | — | Tipo MIME del archivo. |
 | tamano | int | Sí | — | — | Tamaño en bytes. |
@@ -596,7 +596,7 @@ Cheques emitidos (los que entrega la familia) y recibidos.
 | estado | text | No | `'pendiente'` | CHECK `{pendiente, cobrado, anulado, rechazado, endosado}` | Estado del cheque. |
 | fecha_estado | date | Sí | — | — | Fecha del último cambio de estado. |
 | nota | text | Sí | — | — | Texto libre. |
-| creado_por | uuid | Sí | `auth.uid()` | FK → auth.users(id) ON DELETE SET NULL | Usuario que lo cargó. |
+| creado_por | uuid | Sí | `auth.uid()` | FK → auth.users(id) ON DELETE SET NULL | Usuario que lo cargó. Lo fija la base al insertar y no se puede cambiar (trigger `autoria_fija`, 11). |
 | created_at | timestamptz | No | `now()` | — | Alta. |
 | de_camiones | boolean | No | false | (10) — | Cheque de los camiones: no tiene gasto ni ingreso atado (ya lo cuenta Mis Cargas); solo mueve el saldo al cobrarse o debitarse. |
 | mes_camiones | text | Sí | — | (10) CHECK `IS NULL OR` formato `aaaa-mm` | Mes de viajes al que corresponde. |
@@ -622,7 +622,7 @@ gastos ni ingresos: la plata cambia de lugar.
 | monto_destino | numeric(14,2) | No | — | CHECK `> 0` | Importe en la moneda de la cuenta de destino (difiere de `monto` solo en cambios ARS↔USD). |
 | resumen | text | Sí | — | CHECK `IS NULL OR` formato `aaaa-mm` | `pago_tarjeta`: resumen pagado. |
 | nota | text | Sí | — | — | Texto libre. |
-| creado_por | uuid | Sí | `auth.uid()` | FK → auth.users(id) ON DELETE SET NULL | Usuario que lo cargó. |
+| creado_por | uuid | Sí | `auth.uid()` | FK → auth.users(id) ON DELETE SET NULL | Usuario que lo cargó. Lo fija la base al insertar y no se puede cambiar (trigger `autoria_fija`, 11). |
 | created_at | timestamptz | No | `now()` | — | Alta. |
 | mes_camiones | text | Sí | — | (10) CHECK `IS NULL OR` formato `aaaa-mm` | Mes de viajes al que corresponde la anotación. |
 
@@ -638,13 +638,13 @@ Una fila por hogar con sus parámetros.
 | household_id | uuid | No | `mi_hogar()` | PK; FK → households(id) ON DELETE CASCADE | Hogar. |
 | monotributo_activo | boolean | No | false | — | Si se controla el tope del monotributo. |
 | monotributo_categoria | text | Sí | — | — | Categoría del monotributo. |
-| monotributo_tope | numeric(16,2) | Sí | — | CHECK `IS NULL OR > 0` | Tope anual de facturación (se carga a mano porque ARCA lo actualiza seguido). |
+| monotributo_tope | numeric(14,2) | Sí | — | CHECK `IS NULL OR > 0` | Tope anual de facturación (se carga a mano porque ARCA lo actualiza seguido). |
 | monotributo_aviso_pct | smallint | No | 80 | CHECK `BETWEEN 1 AND 100` | Porcentaje del tope a partir del cual se avisa. |
 | updated_at | timestamptz | No | `now()` | — | Última modificación. |
 | aviso_dias | smallint | No | 2 | (06) CHECK `BETWEEN 0 AND 15` | Días de anticipación para avisar un vencimiento. |
 | usa_dolares | boolean | No | false | (08) — | Si el hogar opera en dólares. |
 | cotizacion_usd | numeric(14,2) | Sí | — | (08) CHECK `IS NULL OR > 0` | Cotización de referencia del dólar. |
-| pasos_omitidos | jsonb | No | `'[]'::jsonb` | (08) — | Pasos de la guía de primeros pasos marcados como "listo" o "no lo usamos" (la app lo usa como arreglo). |
+| pasos_omitidos | jsonb | No | `'[]'::jsonb` | (08) CHECK `jsonb_typeof = 'array'` (11) | Lista de claves de los pasos de la guía marcados como "listo" o "no lo usamos", p. ej. `["cheques"]`. |
 | guia_cerrada | boolean | No | false | (08) — | Si se cerró la guía de primeros pasos. |
 
 ### 3.15 `mis_cargas_conexion` (04)
@@ -746,9 +746,12 @@ FK compuestas existentes:
 | cheques | (cuenta_id, household_id) | cuentas |
 | transferencias | (origen_id, household_id) | cuentas |
 | transferencias | (destino_id, household_id) | cuentas |
+| por_cobrar (11) | (movimiento_id, household_id) | movimientos |
+| comprobantes (11) | (movimiento_id, household_id) | movimientos |
+| movimientos (11) | (perfil_id, household_id) | perfiles |
 
-Excepciones (FK simples, sin `household_id`): `por_cobrar.movimiento_id`, `comprobantes.movimiento_id` y
-`movimientos.perfil_id` (ver observaciones en la sección 8).
+Desde `11_integridad.sql` no hay excepciones: las tres últimas eran FK simples hasta ese script
+(`movimientos` y `perfiles` suman `UNIQUE (id, household_id)` para poder referenciarlas así).
 
 ### 4.2 Restricciones CHECK relevantes
 
@@ -768,6 +771,10 @@ Excepciones (FK simples, sin `household_id`): `por_cobrar.movimiento_id`, `compr
 | Gasto fijo es gasto | `gastos_fijos.tipo` | `tipo = 'gasto'`. |
 | Configuración | `configuracion` | `monotributo_tope > 0`, `monotributo_aviso_pct` 1–100, `aviso_dias` 0–15, `cotizacion_usd > 0`. |
 | Perfil | `perfiles.nombre` | Entre 1 y 40 caracteres sin contar espacios de los bordes. |
+| Datos según el tipo de cuenta (11) | `cuentas_datos_de_banco`, `cuentas_datos_de_tarjeta` | `clase` y `descubierto` solo en bancos; `limite`, `dia_cierre` y `dia_vencimiento` solo en tarjetas. |
+| Meses de Mis Cargas (11) | `mis_cargas_sync_meses` | `desde` y `hasta` con formato `aaaa-mm` y `desde <= hasta` (NOT VALID: no revisa el historial anterior). |
+| Pago de tarjeta con resumen (11) | `transferencias_pago_tarjeta_con_resumen` | `tipo = 'pago_tarjeta'` ⇒ `resumen` presente (NOT VALID). |
+| Pasos omitidos (11) | `configuracion_pasos_omitidos_lista` | `pasos_omitidos` es un arreglo JSON. |
 
 ### 4.3 Índices únicos con semántica de negocio
 
@@ -778,7 +785,8 @@ Excepciones (FK simples, sin `household_id`): `por_cobrar.movimiento_id`, `compr
 | `UNIQUE (household_id, ref_externa)` | movimientos, por_cobrar | Idempotencia de la sincronización con Mis Cargas: re-sincronizar actualiza en lugar de duplicar. |
 | `UNIQUE (household_id, nombre)` | conceptos_deducibles, cuentas | Sin nombres repetidos dentro de un hogar. |
 | `UNIQUE (household_id, area, tipo, nombre)` | categorias | Sin categorías repetidas; permite el `ON CONFLICT DO NOTHING` de la siembra. |
-| `UNIQUE (user_id, nombre)` | perfiles | Sin perfiles repetidos para una misma cuenta. |
+| `UNIQUE (user_id, nombre)` y (11) `UNIQUE (household_id, nombre)` | perfiles | Sin perfiles repetidos en la cuenta ni en el hogar ("Cargó Joel" es una sola persona). |
+| (11) `categorias_clave_unica (household_id, area, tipo, clave) WHERE clave IS NOT NULL` | categorias | La app busca categorías por área, tipo y clave ("Otros" de la casa, "sueldo" del estudio): esa búsqueda da siempre una sola. Las dos `mis_cargas` de camiones no chocan porque tienen distinto `tipo`. |
 | `UNIQUE (ruta)` | comprobantes | Un registro por objeto de Storage. |
 | `UNIQUE (endpoint)` | push_suscripciones | Una suscripción por navegador. |
 
@@ -790,7 +798,7 @@ Excepciones (FK simples, sin `household_id`): `por_cobrar.movimiento_id`, `compr
 | CASCADE desde `auth.users` | `household_members.user_id`, `perfiles.user_id`, `push_suscripciones.user_id` | Si se elimina el usuario, se van su membresía, sus perfiles y sus suscripciones. |
 | SET NULL desde `auth.users` | `movimientos.creado_por`, `cheques.creado_por`, `transferencias.creado_por` | Los datos económicos se conservan aunque se borre el usuario que los cargó. |
 | SET NULL (solo la columna propia) | `movimientos.persona_id`, `gasto_fijo_id`, `concepto_deducible_id`, `cuenta_id`; `categorias.concepto_deducible_id`; `gastos_fijos.cuenta_id`; `cuentas.cuenta_pago_id`; `cheques.cuenta_id` | Borrar el dato referenciado no borra el movimiento: solo se pierde el vínculo. Se usa la sintaxis `ON DELETE SET NULL (columna)` de PostgreSQL 15+; sin la lista de columnas, Postgres intentaría poner también `household_id` en NULL (que es parte de la FK compuesta y es NOT NULL). |
-| SET NULL simple | `movimientos.perfil_id`, `por_cobrar.movimiento_id` | Si se borra el perfil, el movimiento vuelve a mostrar el nombre del usuario; si se borra el ingreso, la deuda por cobrar queda sin vínculo. |
+| SET NULL (solo la columna propia, 11) | `movimientos.perfil_id`, `por_cobrar.movimiento_id` | Si se borra el perfil, el movimiento vuelve a mostrar el nombre del usuario; si se borra el ingreso, la deuda por cobrar queda sin vínculo. |
 | CASCADE | `movimientos.cheque_id` → cheques | Borrar un cheque borra el gasto o ingreso que representaba. |
 | CASCADE | `comprobantes.movimiento_id` → movimientos | Borrar un movimiento borra los metadatos de sus comprobantes (el objeto en Storage lo borra la app). |
 | CASCADE | `gastos_fijos.persona_id` → personas | Borrar una persona borra sus gastos fijos (sueldo, aportes); a su vez, los movimientos de esos fijos quedan con `gasto_fijo_id` en NULL. |
@@ -802,6 +810,12 @@ Excepciones (FK simples, sin `household_id`): `por_cobrar.movimiento_id`, `compr
 | Trigger | Tabla / momento | Función | Efecto |
 |---|---|---|---|
 | `movimientos_antes_de_actualizar` | movimientos, BEFORE UPDATE, por fila | `movimientos_antes_de_actualizar()` | Restaura `household_id`, `creado_por` y `created_at` con los valores anteriores (inmutables) y fija `updated_at = now()`. Impide mover un movimiento a otro hogar o cambiar quién lo cargó. |
+| `perfiles_validar` (11) | perfiles, BEFORE INSERT OR UPDATE | `perfiles_validar()` (SECURITY DEFINER) | Exige que `user_id` sea miembro de `household_id`; en UPDATE mantiene hogar, cuenta y alta. |
+| `gastos_fijos_validar` (11) | gastos_fijos, BEFORE INSERT OR UPDATE OF reparto, household_id | `gastos_fijos_validar()` | Valida el JSON `reparto`: al menos dos partes, áreas distintas, porcentajes `> 0` que suman 100 y categorías de gastos del hogar y del área de cada parte. Mismas reglas que `repartoValido()`. |
+| `movimientos_moneda_de_cuenta` (11) | movimientos, BEFORE INSERT OR UPDATE OF cuenta_id, moneda | `movimientos_moneda_de_cuenta()` | Un movimiento en efectivo o banco va en la moneda de la cuenta (las tarjetas son en pesos y aceptan compras en dólares). |
+| `cuentas_antes_de_actualizar` (11) | cuentas, BEFORE UPDATE | `cuentas_antes_de_actualizar()` | Mantiene hogar y alta, y no deja cambiar la moneda de una cuenta que ya tiene movimientos, pases o cheques. |
+| `cheques_autoria`, `transferencias_autoria` (11) | cheques / transferencias, BEFORE INSERT OR UPDATE | `autoria_fija()` | Al insertar, `creado_por = auth.uid()` (si hay usuario); al actualizar, mantiene hogar, autor y alta. |
+| `transferencias_validar` (11) | transferencias, BEFORE INSERT OR UPDATE OF tipo, origen_id, destino_id | `transferencias_validar()` | `pago_tarjeta` va de una cuenta (no tarjeta) a una tarjeta; los demás pases no tocan tarjetas. |
 | `households_despues_de_crear` | households, AFTER INSERT, por fila | `households_despues_de_crear()` (SECURITY DEFINER) | Llama a `sembrar_hogar(NEW.id)`: crea la fila de `configuracion`, los conceptos deducibles de ejemplo y las categorías por defecto de las tres áreas, y vincula categorías con conceptos deducibles sugeridos. |
 
 ---
@@ -883,7 +897,7 @@ el permiso de ejecución a `PUBLIC`/`anon`, otorgándolo solo a quien correspond
 | `estado_mis_cargas()` | 04 | — | tabla (conectado boolean, url text, ultima_sync timestamptz, ultima_ok boolean, ultimo_detalle text) | Estado de la conexión y de la última sincronización, sin exponer el token. |
 | `hoy_argentina()` | 06 | — | date | Fecha actual en `America/Argentina/Buenos_Aires` (el servidor está en UTC). |
 | `siguiente_vencimiento(p_fecha, p_frecuencia)` | 06 | date, text | date | Suma 1, 2, 3, 4, 6 o 12 meses según la frecuencia (por omisión, 1). Si el mes destino es más corto, queda en su último día. Espejo de `siguienteVencimiento()` en `src/lib/calculos.js`. |
-| `cargar_fijos_vencidos_de(p_household)` | 06, reemplazada en 08 | uuid | int | Genera los movimientos de los gastos fijos automáticos vencidos de un hogar (uno por período atrasado, tope 24), con medio de pago, resumen de tarjeta y reparto entre áreas; avanza `proximo_vencimiento`. Bloquea con `FOR UPDATE SKIP LOCKED` y usa el índice único para no duplicar. Devuelve cuántos períodos cargó. |
+| `cargar_fijos_vencidos_de(p_household)` | 06, reemplazada en 08 y en 11 | uuid | int | Genera los movimientos de los gastos fijos automáticos vencidos de un hogar (uno por período atrasado, tope 24), con medio de pago, resumen de tarjeta y reparto entre áreas; avanza `proximo_vencimiento`. Bloquea con `FOR UPDATE SKIP LOCKED` y usa el índice único para no duplicar. Devuelve cuántos períodos cargó. Desde 11, en un fijo repartido cada parte lleva el concepto deducible de su categoría y la persona queda en la parte de su área; si la cuenta es de otra moneda, se carga sin cuenta. |
 | `cargar_fijos_vencidos()` | 06 | — | int | Lo anterior, para el hogar de quien llama. La invoca la app al abrir. |
 | `cargar_fijos_vencidos_todos()` | 06 | — | int | Lo anterior, para todos los hogares. La invoca el cron diario. |
 | `es_miembro_de_ruta(p_ruta)` | 06 | text | boolean | Autorización sobre objetos de Storage según el primer tramo de la ruta. |
@@ -891,6 +905,7 @@ el permiso de ejecución a `PUBLIC`/`anon`, otorgándolo solo a quien correspond
 | `ajustar_dia(p_fecha, p_dia)` | 08 | date, smallint | date | Lleva la fecha al día `p_dia` de su mes (o al último día si el mes es más corto). Con `p_dia` nulo, devuelve la fecha tal cual. |
 | `vencimiento_de_resumen(p_resumen, p_dia)` | 08 | text, smallint | date | Día en que vence un resumen `aaaa-mm` (día 10 si no se indica). Espejo de `vencimientoDeResumen()`. |
 | `saldos_cuentas()` | 08, reemplazada en 10 | — | tabla (cuenta_id uuid, saldo numeric, cheques_pendientes numeric) | Saldo de cada cuenta visible. **Efectivo/banco**: saldo inicial + ingresos − gastos (desde `fecha_inicial` hasta hoy; lo pagado con cheque, solo si está cobrado; en cuentas USD se usa `monto_original`) − transferencias salientes + entrantes + cheques de camiones cobrados. **Tarjeta**: deuda total, incluidas cuotas futuras (saldo inicial + consumos − devoluciones + pases salientes − pagos recibidos). `cheques_pendientes`: emitidos no debitados. Espejo de `calcularSaldos()`. |
+| `version_esquema()` | 11 | — | int | Último script aplicado (11). 06 y 08 lo miran para no reinstalar versiones viejas de sus funciones si se vuelven a correr. |
 | `resumenes_tarjetas(p_desde)` | 08 | text `aaaa-mm` | tabla (cuenta_id uuid, resumen text, total numeric, cantidad int) | Total neto (gastos − devoluciones) y cantidad de movimientos por tarjeta y resumen, desde un mes en adelante. |
 
 No hay vistas (`CREATE VIEW`) en el esquema: los cálculos agregados se exponen como funciones que devuelven
@@ -911,7 +926,7 @@ tablas (`RETURNS TABLE`), invocables desde la app vía `rpc()`.
   hogar (`configuracion`, `mis_cargas_conexion`), cuya PK es `household_id`, y `household_members`, con PK
   compuesta `(household_id, user_id)`.
 - **Montos**: `numeric(14,2)` en la base (nunca `float`, para evitar errores de redondeo como 0,1 + 0,2 ≠ 0,3).
-  Excepciones: `movimientos.cotizacion` es `numeric(14,4)` y `configuracion.monotributo_tope` es `numeric(16,2)`.
+  Excepciones: `movimientos.cotizacion` es `numeric(14,4)` (`configuracion.monotributo_tope` pasó a `numeric(14,2)` en 11).
   En la app, toda suma se hace en **centavos enteros** (`aCentavos(monto) = Math.round(monto * 100)` y
   `aPesos(centavos) = centavos / 100`, en `src/lib/calculos.js`) para que los totales cierren exactos. En
   `movimientos`, `monto` es siempre en pesos; el importe en dólares y la cotización se guardan aparte.
@@ -933,38 +948,23 @@ tablas (`RETURNS TABLE`), invocables desde la app vía `rpc()`.
 
 ---
 
-## 8. Observaciones sobre el esquema
+## 8. Observaciones sobre el esquema y cómo se resolvieron
 
-Puntos detectados al relevar los scripts, útiles para una revisión de diseño:
+Al relevar los scripts para este documento aparecieron diez inconsistencias. Todas se corrigen en
+`11_integridad.sql`, con su prueba en `supabase/tests/integridad_test.sql` ("INTEGRIDAD OK").
 
-1. **FK simples que no aplican el aislamiento por hogar**: `por_cobrar.movimiento_id` (`06_mejoras.sql:134`),
-   `comprobantes.movimiento_id` (`06_mejoras.sql:155`) y `movimientos.perfil_id` (`09_perfiles.sql:33`) no usan
-   el patrón `(id, household_id)`. Como la verificación de FK no pasa por RLS, la base no impide que una fila
-   apunte a un movimiento o perfil de otro hogar (requeriría conocer el uuid). `movimientos` y `perfiles` no
-   tienen `UNIQUE (id, household_id)` para corregirlo con una FK compuesta.
-2. **`perfiles` es único por usuario, no por hogar** (`09_perfiles.sql:19`), y nada exige que `user_id` sea
-   miembro de `household_id`.
-3. **`pasos_omitidos`**: el comentario indica un objeto `{"cheques": true, …}` pero el default es un arreglo
-   `'[]'` (`08_cuentas.sql:215-216`), y la app lo trata como arreglo (`src/pages/PrimerosPasos.jsx:86`).
-4. **Reparto de gastos fijos**: en la rama de reparto, la carga automática no copia `persona_id` ni
-   `concepto_deducible_id` (`08_cuentas.sql:427-432`), a diferencia de la rama sin reparto (`08_cuentas.sql:406-410`).
-   Además, como el índice único es por `(gasto_fijo_id, periodo, area)`, dos partes del reparto con la misma
-   área harían que la segunda se descarte en silencio por el `ON CONFLICT DO NOTHING` (`08_cuentas.sql:205-207, 433-434`).
-   El JSON `reparto` (porcentajes que suman 100, categorías válidas) no se valida en la base.
-5. **Dependencia de orden al re-ejecutar**: si se vuelve a correr `06_mejoras.sql` después de `08`, el índice
-   de 3 columnas no se recrea (`IF NOT EXISTS`, `06_mejoras.sql:13`) pero se reinstala la versión vieja de
-   `cargar_fijos_vencidos_de` con `ON CONFLICT (gasto_fijo_id, periodo)` (`06_mejoras.sql:76`), que no coincide
-   con ningún índice único y falla en tiempo de ejecución. Igualmente, re-correr `08` después de `10` reinstala
-   un `saldos_cuentas()` sin los cheques de camiones.
-6. **Cuentas en USD**: `saldos_cuentas()` usa `coalesce(m.monto_original, 0)` (`10_plata_camiones.sql:56`): un
-   movimiento en pesos imputado a una cuenta en dólares no mueve el saldo, sin error.
-7. **Autoría en cheques y transferencias**: tienen `creado_por DEFAULT auth.uid()` (`08_cuentas.sql:78, 110`) pero,
-   a diferencia de `movimientos`, ni la política exige `creado_por = auth.uid()` ni hay trigger que lo haga inmutable.
-8. **Validaciones de formato ausentes**: `mis_cargas_sync.desde`/`hasta` tienen formato `aaaa-mm` solo por
-   comentario (`04_mis_cargas.sql:23-24`), sin el CHECK que sí tienen `resumen` y `mes_camiones`. Tampoco se
-   restringen por tipo de cuenta `clase`, `descubierto`, `limite` o los días de tarjeta, ni que
-   `transferencias` de tipo `pago_tarjeta` tengan destino tarjeta o `resumen`.
-9. **Precisión distinta**: `configuracion.monotributo_tope` es `numeric(16,2)` (`01_esquema.sql:229`), fuera de la
-   convención `numeric(14,2)`.
-10. **`clave` de categoría no es única**: en "camiones" hay dos categorías con `clave = 'mis_cargas'` (ingreso y
-    gasto, `03_datos_iniciales.sql:69, 73`); la app debe distinguirlas por `tipo`.
+| # | Observación | Corrección |
+|---|---|---|
+| 1 | `por_cobrar.movimiento_id`, `comprobantes.movimiento_id` y `movimientos.perfil_id` eran FK simples: la base no impedía apuntar a un movimiento o perfil de otro hogar (la verificación de FK no pasa por RLS). | FK compuestas `(…, household_id)`; `movimientos` y `perfiles` suman `UNIQUE (id, household_id)`. |
+| 2 | `perfiles` era único por usuario, no por hogar, y nada exigía que `user_id` fuera miembro del hogar. | `UNIQUE (household_id, nombre)` y trigger `perfiles_validar`. |
+| 3 | El comentario de `pasos_omitidos` describía un objeto, pero el default y la app usan un arreglo. | Comentario corregido y CHECK de arreglo. |
+| 4 | La carga automática de un fijo repartido no copiaba `persona_id` ni `concepto_deducible_id`; dos partes de la misma área se perdían en silencio; el JSON no se validaba. | `cargar_fijos_vencidos_de()` copia el concepto de cada categoría y la persona en la parte de su área (la app y el modo demo hacen lo mismo al pagar a mano); trigger `gastos_fijos_validar`. |
+| 5 | Volver a correr 06 después de 08 reinstalaba una función con un `ON CONFLICT` sin índice; volver a correr 08 después de 10 reinstalaba `saldos_cuentas()` sin los cheques de camiones. | 06 y 08 crean esas funciones dentro de un bloque que no hace nada si un script posterior ya se aplicó (columna `gastos_fijos.reparto`, columna `cheques.de_camiones`, función `version_esquema()`). Probado: correr 03, 06, 08, 09 y 10 después de 11 deja las versiones nuevas. |
+| 6 | Un movimiento en pesos imputado a una cuenta en dólares no movía el saldo y no daba error. | Trigger `movimientos_moneda_de_cuenta`; además, una cuenta con movimientos no puede cambiar de moneda. |
+| 7 | `cheques.creado_por` y `transferencias.creado_por` se podían falsear al insertar y cambiar después. | Trigger `autoria_fija` (mismo criterio que `movimientos`). |
+| 8 | Sin CHECK para los meses de `mis_cargas_sync`, los datos según el tipo de cuenta y el pago de tarjeta. | CHECK nuevos (sección 4.2) y trigger `transferencias_validar`. |
+| 9 | `monotributo_tope` era `numeric(16,2)`. | Pasa a `numeric(14,2)`. |
+| 10 | `categorias.clave` no era única y la app busca por área, tipo y clave. | Índice único parcial `categorias_clave_unica`; si un hogar tenía duplicadas, la clave queda en la más vieja. La siembra pasa a `ON CONFLICT DO NOTHING` sin destino para no chocar con el índice. |
+
+Queda una observación de diseño, sin cambio: los CHECK marcados NOT VALID no revisan las filas anteriores a
+11 (solo el historial de sincronizaciones y pagos de tarjeta viejos).
