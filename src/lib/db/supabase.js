@@ -171,7 +171,13 @@ export function crearSupabase(url, clave) {
     },
 
     async funcion(nombre, cuerpo = {}) {
-      const { data, error } = await cliente.functions.invoke(nombre, { body: cuerpo })
+      let { data, error } = await cliente.functions.invoke(nombre, { body: cuerpo })
+      // Con la pestaña abierta mucho tiempo (o la compu suspendida), el permiso
+      // de la sesión puede vencer justo antes: se renueva y se prueba otra vez.
+      if (error?.context?.status === 401) {
+        const { error: sinRenovar } = await cliente.auth.refreshSession()
+        if (!sinRenovar) ({ data, error } = await cliente.functions.invoke(nombre, { body: cuerpo }))
+      }
       if (error) {
         // El detalle útil viene en el cuerpo de la respuesta de la función.
         let detalle = error.message

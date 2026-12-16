@@ -5,7 +5,7 @@ import { useStore } from '../store/useStore.js'
 import { Campo, Hoja, Monto, Renglon, Segmentado, Seccion } from './ui.jsx'
 import { CampoMonto } from './Pagos.jsx'
 import { esTarjeta, inicioDeSaldos, mesDeAnotacion, plataDeCamiones } from '../lib/cuentas.js'
-import { leerMonto, plata } from '../lib/formato.js'
+import { leerMonto, montoAEntrada, plata } from '../lib/formato.js'
 import { diaMes, hoy, mesActual, nombreMes, sumarMeses, tituloMes } from '../lib/fechas.js'
 
 const enlace = 'text-acento hover:text-acento-oscuro'
@@ -26,28 +26,29 @@ function ErrorForm({ children }) {
 }
 
 /** Anotar plata de los camiones que entró a una cuenta o salió de una. */
-function FormPlata({ sentido, mes: mesVisto, onCerrar }) {
+function FormPlata({ sentido, mes: mesVisto, pase = null, onCerrar }) {
   const cuentas = useStore((s) => s.cuentas)
   const anotar = useStore((s) => s.anotarPlataCamiones)
+  const editar = useStore((s) => s.editarPlataCamiones)
   const avisar = useStore((s) => s.avisar)
-  const [medio, setMedio] = useState(sentido === 'entro' ? 'cheque' : 'cuenta')
-  const [monto, setMonto] = useState('')
-  const [fecha, setFecha] = useState(hoy())
-  const [nota, setNota] = useState('')
+  const [medio, setMedio] = useState(pase ? 'cuenta' : sentido === 'entro' ? 'cheque' : 'cuenta')
+  const [monto, setMonto] = useState(pase ? montoAEntrada(pase.monto) : '')
+  const [fecha, setFecha] = useState(pase?.fecha ?? hoy())
+  const [nota, setNota] = useState(pase?.nota ?? '')
   const [numero, setNumero] = useState('')
   const [banco, setBanco] = useState('')
   const [contraparte, setContraparte] = useState('')
   const [fechaPago, setFechaPago] = useState('')
-  const [mes, setMes] = useState(mesVisto)
+  const [mes, setMes] = useState(pase ? mesDeAnotacion(pase) : mesVisto)
   const [error, setError] = useState(null)
   const [guardando, setGuardando] = useState(false)
   // Los viajes pueden ser del mes que miran o de alguno anterior (un cheque a 45 días).
-  const meses = [...new Set([mesVisto, ...Array.from({ length: 6 }, (_, i) => sumarMeses(mesActual(), -i))])].sort().reverse()
+  const meses = [...new Set([mes, mesVisto, ...Array.from({ length: 6 }, (_, i) => sumarMeses(mesActual(), -i))])].sort().reverse()
 
   const conCheque = medio === 'cheque'
   // Un cheque propio sale de una cuenta de banco; lo demás, de cualquier cuenta en pesos.
   const opciones = cuentas.filter((c) => !esTarjeta(c) && c.moneda === 'ARS' && c.activa && (!conCheque || c.tipo === 'banco'))
-  const [elegida, setCuentaId] = useState(opciones.find((c) => c.tipo === 'banco')?.id ?? opciones[0]?.id ?? '')
+  const [elegida, setCuentaId] = useState((pase && (sentido === 'entro' ? pase.destino_id : pase.origen_id)) ?? opciones.find((c) => c.tipo === 'banco')?.id ?? opciones[0]?.id ?? '')
   // Al pasar a "cheque nuestro" solo sirven los bancos: si la elegida era el efectivo, se toma el primer banco.
   const cuentaId = opciones.some((c) => c.id === elegida) ? elegida : (opciones.find((c) => c.tipo === 'banco')?.id ?? opciones[0]?.id ?? '')
   const pideCuenta = !(conCheque && sentido === 'entro')
@@ -57,6 +58,12 @@ function FormPlata({ sentido, mes: mesVisto, onCerrar }) {
     setError(null)
     setGuardando(true)
     try {
+      if (pase) {
+        await editar(pase, { cuenta_id: cuentaId || null, monto: leerMonto(monto) ?? 0, fecha, nota, mes })
+        avisar('Cambios guardados')
+        onCerrar()
+        return
+      }
       await anotar({
         sentido, medio, mes, monto: leerMonto(monto) ?? 0, fecha, nota,
         cuenta_id: pideCuenta ? cuentaId || null : null,
@@ -72,7 +79,7 @@ function FormPlata({ sentido, mes: mesVisto, onCerrar }) {
 
   return (
     <form onSubmit={guardar} className="space-y-4">
-      <Segmentado opciones={MEDIOS[sentido]} valor={medio} onCambio={setMedio} etiqueta="Cómo" />
+      {!pase && <Segmentado opciones={MEDIOS[sentido]} valor={medio} onCambio={setMedio} etiqueta="Cómo" />}
       <CampoMonto valor={monto} onCambio={setMonto} etiqueta="Cuánto" />
       <Campo etiqueta={sentido === 'entro' ? 'Es plata de los viajes de' : 'Es por los viajes de'}>
         <select className="campo" value={mes} onChange={(e) => setMes(e.target.value)}>
@@ -119,25 +126,27 @@ function FormPlata({ sentido, mes: mesVisto, onCerrar }) {
       <Campo etiqueta="Nota (opcional)">
         <input className="campo" value={nota} onChange={(e) => setNota(e.target.value)} maxLength={140} placeholder={sentido === 'entro' ? 'Ej.: viajes de enero' : 'Ej.: service del AE 412 KT'} />
       </Campo>
-      <p className="text-chico text-suave">
+      {!pase && <p className="text-chico text-suave">
         No es un {sentido === 'entro' ? 'ingreso' : 'gasto'} nuevo: lo que dejaron los camiones ya viene de Mis Cargas. Esto solo dice dónde quedó la plata.
-      </p>
+      </p>}
       <ErrorForm>{error}</ErrorForm>
-      <button type="submit" className="boton-primario w-full py-3.5" disabled={guardando}>{guardando ? 'Guardando…' : 'Anotar'}</button>
+      <button type="submit" className="boton-primario w-full py-3.5" disabled={guardando}>{guardando ? 'Guardando…' : pase ? 'Guardar cambios' : 'Anotar'}</button>
     </form>
   )
 }
 
-function FilaPase({ pase, cuentas, onBorrar }) {
+function FilaPase({ pase, cuentas, onBorrar, onEditar }) {
   const entra = pase.tipo === 'cobro_camiones'
   const cuenta = cuentas.find((c) => c.id === (entra ? pase.destino_id : pase.origen_id))
   return (
     <li className="flex items-center gap-3 py-2.5">
-      <div className="min-w-0 flex-1">
+      <button type="button" className="min-w-0 flex-1 text-left" onClick={() => onEditar(pase)} aria-label={`Corregir: ${entra ? 'entró a' : 'salió de'} ${cuenta?.nombre ?? 'una cuenta'}`}>
         <div className="break-words">{entra ? `Entró a ${cuenta?.nombre ?? 'una cuenta'}` : `Salió de ${cuenta?.nombre ?? 'una cuenta'}`}</div>
         <div className="break-words text-chico text-suave">{diaMes(pase.fecha)}{pase.nota ? ` · ${pase.nota}` : ''}</div>
-      </div>
-      <Monto valor={pase.monto} tipo={entra ? 'ingreso' : 'gasto'} />
+      </button>
+      <button type="button" className="shrink-0" onClick={() => onEditar(pase)} tabIndex={-1} aria-hidden="true">
+        <Monto valor={pase.monto} tipo={entra ? 'ingreso' : 'gasto'} />
+      </button>
       <button type="button" className="rounded-lg p-1.5 text-suave hover:bg-fondo" aria-label="Borrar lo anotado" onClick={() => onBorrar(pase)}>
         <Trash2 size={17} />
       </button>
@@ -185,6 +194,7 @@ export default function PlataCamiones() {
   const [datos, setDatos] = useState(null)
   const [anotando, setAnotando] = useState(null) // 'entro' | 'salio' | null
   const [aBorrar, setABorrar] = useState(null)
+  const [corrigiendo, setCorrigiendo] = useState(null)
   const [verTodo, setVerTodo] = useState(false)
 
   const recargar = useCallback(() => {
@@ -270,7 +280,7 @@ export default function PlataCamiones() {
           <>
             <ul className="divide-y divide-borde border-t border-borde">
               {visibles.map((f) => (f.clase === 'pase'
-                ? <FilaPase key={`p-${f.p.id}`} pase={f.p} cuentas={cuentas} onBorrar={setABorrar} />
+                ? <FilaPase key={`p-${f.p.id}`} pase={f.p} cuentas={cuentas} onBorrar={setABorrar} onEditar={setCorrigiendo} />
                 : <FilaCheque key={`q-${f.q.id}`} cheque={f.q} cuentas={cuentas} />))}
             </ul>
             {filas.length > visibles.length && (
@@ -282,6 +292,17 @@ export default function PlataCamiones() {
 
       <Hoja abierta={Boolean(anotando)} onCerrar={() => setAnotando(null)} titulo={anotando === 'entro' ? 'Entró plata de los camiones' : 'Salió plata por los camiones'}>
         {anotando && <FormPlata key={anotando} sentido={anotando} mes={mes} onCerrar={() => { setAnotando(null); recargar() }} />}
+      </Hoja>
+      <Hoja abierta={Boolean(corrigiendo)} onCerrar={() => setCorrigiendo(null)} titulo="Corregir lo anotado">
+        {corrigiendo && (
+          <FormPlata
+            key={corrigiendo.id}
+            sentido={corrigiendo.tipo === 'cobro_camiones' ? 'entro' : 'salio'}
+            mes={mes}
+            pase={corrigiendo}
+            onCerrar={() => { setCorrigiendo(null); recargar() }}
+          />
+        )}
       </Hoja>
       <Hoja abierta={Boolean(aBorrar)} onCerrar={() => setABorrar(null)} titulo="¿Borrar lo anotado?">
         {aBorrar && (

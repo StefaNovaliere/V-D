@@ -872,6 +872,25 @@ export const useStore = create((set, get) => ({
     return guardada
   },
 
+  /** Corregir lo anotado de la plata de los camiones (una transferencia o efectivo). */
+  async editarPlataCamiones(pase, { cuenta_id, monto, fecha, nota, mes }) {
+    if (!(monto > 0)) throw new Error('Escribí el monto.')
+    if (!cuenta_id) throw new Error(pase.tipo === 'cobro_camiones' ? 'Elegí a qué cuenta entró.' : 'Elegí de qué cuenta salió.')
+    if (fecha > hoy()) throw new Error('Esa fecha todavía no llegó. Anotalo el día que se mueva la plata.')
+    const entra = pase.tipo === 'cobro_camiones'
+    const guardada = await db.actualizar('transferencias', pase.id, {
+      fecha,
+      origen_id: entra ? null : cuenta_id,
+      destino_id: entra ? cuenta_id : null,
+      monto,
+      monto_destino: monto,
+      mes_camiones: /^\d{4}-(0[1-9]|1[0-2])$/.test(mes ?? '') ? mes : String(fecha).slice(0, 7),
+      nota: nota?.trim() || null,
+    })
+    await get().cargarSaldos()
+    return guardada
+  },
+
   /** Lo anotado de la plata de los camiones, y lo que dejaron según Mis Cargas. */
   async consultarPlataCamiones() {
     const [entran, salen, movs] = await Promise.all([
@@ -933,6 +952,14 @@ export const useStore = create((set, get) => ({
       banco: cambios.banco?.trim() || null,
       contraparte: cambios.contraparte?.trim() || null,
       fecha_pago: cambios.fecha_pago,
+    }
+    // Uno de los camiones no tiene gasto ni ingreso atado: el monto y el mes se cambian acá.
+    if (cheque.de_camiones) {
+      if (cambios.monto !== undefined) {
+        if (!(cambios.monto > 0)) throw new Error('Escribí el monto.')
+        fila.monto = cambios.monto
+      }
+      if (/^\d{4}-(0[1-9]|1[0-2])$/.test(cambios.mes_camiones ?? '')) fila.mes_camiones = cambios.mes_camiones
     }
     const guardado = await db.actualizar('cheques', cheque.id, fila)
     // Mientras no se cobró, el gasto o el ingreso sigue a la fecha del cheque.
