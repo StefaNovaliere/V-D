@@ -1,0 +1,163 @@
+# Contexto para retomar el trabajo
+
+Nota para quien siga con este proyecto (una persona o una sesión de Claude
+nueva): qué es, qué se decidió, dónde está cada cosa y qué falta. El detalle
+está en los documentos que se citan; esto es el mapa. Actualizado al
+17/12/2026, con `main` en `c61a455`.
+
+## Qué es
+
+**Cuentas de la familia**: una PWA a medida para Laura Decoberti (abogada, con
+estudio propio) y Joel Viquendi (transportista, con camiones). Llevan en un
+solo lugar la plata de tres áreas —Casa, Estudio y Camiones— y ven de un
+vistazo cuánto les quedó en el mes y de dónde vino cada peso.
+
+- Presupuesto aprobado: 81 h, seña del 25 % pagada (`docs/analisis/ERS.md`, §1.4).
+- Arrancan a usarla de cero en enero de 2027.
+- Requerimientos: `docs/analisis/ERS.md` (39 funcionales, 11 no funcionales).
+
+## Dónde vive
+
+| Qué | Dónde |
+|---|---|
+| Código | `StefaNovaliere/V-D` (este repo). Rama de producción: `main` |
+| App publicada | Vercel, proyecto `cuentas-familia` (`cuentas-familia-gamma.vercel.app`) |
+| Base de datos | Supabase propio de esta app, ref `rpqfisbzmflrnftogxix` (plan gratuito) |
+| Mis Cargas | Otro repo (`StefaNovaliere/Mi-Camion`) y otro Supabase (ref `xdbcendpyolpuobxrigu`) |
+
+Las variables de entorno están en `README.md`. Sin `VITE_SUPABASE_URL` y
+`VITE_SUPABASE_ANON_KEY` la app arranca en **modo demostración** (datos de
+ejemplo en el navegador): sirve para probar todo sin base.
+
+## Decisiones de los clientes que hay que respetar
+
+- **Camiones solo desde Mis Cargas.** No se cargan a mano: al cargar un gasto,
+  un vencimiento o un reparto solo se elige Casa o Estudio
+  (`AREAS_DE_CARGA` en `src/lib/areas.js`; ADR-06).
+- **Ingresos solo en el Estudio.** La Casa no tiene ingresos.
+- **Un gasto nuevo arranca en Casa y en Efectivo.** El efectivo existe siempre
+  y no se puede borrar.
+- **Una cuenta compartida con perfiles**: entran con un mail y una contraseña y
+  cada celular pregunta "¿Quién sos?" (ADR-07, `supabase/09_perfiles.sql`).
+- **Fuera de alcance**: gráficos, topes y metas de gasto, app de tienda.
+- **Funciones apagadas** (construidas como extra, escondidas porque confundían):
+  monotributo, deducibles, resumen anual, inflación, plata por cobrar,
+  comprobantes y carpeta del contador. Se prenden en `src/lib/funciones.js`
+  (ADR-10). Su código y sus tablas siguen y tienen que seguir compilando.
+
+## Cómo está hecho
+
+Arquitectura completa en `docs/diseno/arquitectura.md`; decisiones en
+`docs/diseno/decisiones.md` (ADR-01 a ADR-11); tablas en
+`docs/diseno/modelo-de-datos.md`.
+
+```
+src/pages/        pantallas (una por ruta; las rutas están en src/App.jsx)
+src/components/   piezas compartidas (Cuentas, Medios, PlataCamiones, Listas…)
+src/store/        useStore.js: todo el estado y las acciones (Zustand). Solo el store usa db
+src/lib/          lógica pura, sin React ni base: cuentas.js (saldos, cuotas,
+                  resúmenes, cheques, reparto), calculos.js, fechas.js, formato.js
+src/lib/db/       adaptador intercambiable: supabase.js o demo.js (+ semilla.js)
+supabase/         SQL 01–11, Edge Functions, tests y datos de prueba
+docs/mis-cargas/  lo que se le pide a Mis Cargas (contrato, respuestas, SQL)
+scripts/          revisar-pantallas.cjs (textos recortados) y datos_de_prueba.mjs
+```
+
+Reglas de dominio que no se negocian:
+
+- **Plata**: `numeric(14,2)` en la base y centavos enteros en JS
+  (`aCentavos`/`aPesos`). Nunca `float` (ADR-01).
+- **Fechas de calendario**: `date` en la base y texto `aaaa-mm-dd` en JS. Nunca
+  `new Date('aaaa-mm-dd')` (corre el día en Argentina) ni `DEFAULT current_date`
+  (el servidor está en UTC). Ver `src/lib/fechas.js`.
+- **Tarjetas**: una fila por cuota, en el mes en que vence su resumen (ADR-02).
+- **Cheques**: el gasto cuenta en la fecha de pago y mueve el saldo recién al
+  cobrarse (ADR-03).
+- **Reparto**: un movimiento por área, unidos por `grupo_id` (ADR-04).
+- **Plata de los camiones**: pases de un solo lado y cheques `de_camiones`;
+  mueven saldos, no el balance (ADR-05).
+- **Saldos**: los calcula la base (`saldos_cuentas()`, versión vigente en
+  `10_plata_camiones.sql`) con un espejo en `src/lib/cuentas.js` que usa la
+  demo. Un cambio en la regla se hace en los dos lados y en las dos pruebas
+  (ADR-11).
+- **Aislamiento por hogar**: RLS en todas las tablas y FK compuestas
+  `(x_id, household_id)` (ADR-09). Toda tabla nueva sigue el mismo patrón.
+- **Operaciones de dos pasos** (cheque y movimiento, pago de tarjeta, pago de
+  gasto fijo): si falla el segundo, el store deshace el primero.
+
+## Base de datos
+
+Los SQL se corren **en orden**, a mano, en el SQL Editor de Supabase, y todos
+se pueden volver a correr:
+
+| Script | Qué agrega |
+|---|---|
+| `01_esquema` · `02_rls` · `03_datos_iniciales` | tablas base, políticas, categorías iniciales |
+| `04_mis_cargas` | conexión (token ilegible desde la app) e historial de sincronizaciones |
+| `05_crear_hogar` | una sola vez: crea el hogar y suma las cuentas (editar los mails antes) |
+| `06_mejoras` | gastos fijos automáticos, por cobrar, comprobantes, avisos |
+| `07_cron` | tareas diarias con pg_cron (reemplazar los `CAMBIAR` antes) |
+| `08_cuentas` | cuentas, tarjetas, cuotas, cheques, pases, reparto, dólares |
+| `09_perfiles` | perfiles de la cuenta compartida |
+| `10_plata_camiones` | dónde está la plata de los camiones |
+| `11_integridad` | FK compuestas que faltaban y otras reglas en la base |
+
+Tests (cada uno termina en `ROLLBACK` y avisa OK): `supabase/tests/`
+`rls_test`, `mejoras_test`, `cuentas_test`, `plata_camiones_test` e
+`integridad_test`.
+
+## Mis Cargas
+
+- La app familiar pide al endpoint `ingreso-mensual` de Mis Cargas (con un
+  token que genera el dueño de los camiones) y guarda lo que viene con la Edge
+  Function `sincronizar-mis-cargas`. Contrato: `docs/mis-cargas/CONTRATO.md`
+  y `docs/INTEGRACION_MIS_CARGAS.md`.
+- **Del lado de Mis Cargas ya está hecho el detalle por movimiento** (su
+  commit `c80c89d`, con `integracion_app_familiar_3.sql`, que hay que correr a
+  mano en su base). Los gastos del camión vienen con `afecta_saldo: false`.
+- Si se cambia el formato de la respuesta, se cambia en los dos repos: cada
+  uno tiene que seguir aceptando la versión anterior.
+
+## Cómo probar
+
+```bash
+npm ci
+npm test          # 27 tests de src/lib (cálculos, cuotas, saldos, fechas, formato)
+npm run lint
+npm run build
+npm run dev       # sin variables de entorno: modo demostración
+```
+
+Para los SQL, en un Postgres 16 local: correr `supabase/tests/stub_local.sql`
+(imita roles, `auth` y Storage de Supabase), después `01`–`11` salvo `07`
+(necesita pg_cron) y los cinco tests. El 17/12/2026 todo dio OK, incluso
+corriendo los scripts dos veces seguidas.
+
+## Forma de trabajar
+
+- Textos de la app en castellano rioplatense ("cargá", "elegí"), sin términos
+  contables. Plata como `$ 1.234.567` y fechas `dd/mm/aaaa`.
+- Commits chicos, en castellano, que expliquen el porqué. Pull request a `main`.
+- Estilo visual vigente: paneles rectos con título en banda, IBM Plex Sans
+  (servida con la app), un solo azul, cuatro tamaños de letra
+  (`tailwind.config.js`).
+- Antes de dar algo por terminado: lint, tests, build y probarlo en el
+  navegador, en celular y en computadora.
+- Un cambio en el esquema va en un SQL nuevo y re-ejecutable, con su test.
+
+## Pendientes conocidos
+
+- `README.md` está atrasado: lista los SQL solo hasta el `08` y describe como
+  visibles funciones que hoy están apagadas.
+- `docs/CALIDAD.md` es anterior a los documentos de análisis y diseño: marca
+  como faltantes el ERS, los casos de uso, la trazabilidad, el DER y los ADR,
+  que ya existen.
+- `docs/PUESTA_EN_MARCHA.md` está escrita por tandas; para instalar desde cero
+  falta una lista corrida.
+- Del plan de `docs/CALIDAD.md`: integración continua, pasar las pruebas de
+  Playwright al repo, tests del store, reemplazar `xlsx` (vulnerabilidades
+  conocidas), cabeceras de seguridad en `vercel.json`, `CHANGELOG` y versión
+  1.0.0, monitoreo y respaldo de la base, aviso de privacidad.
+- Técnicos: `useStore.js` pasa las 1.200 líneas y `NuevoMovimiento.jsx` las
+  800; el bundle principal supera los 500 kB; un comentario de
+  `src/lib/cuentas.js` remite a `08_cuentas.sql` en vez de `10_plata_camiones.sql`.
