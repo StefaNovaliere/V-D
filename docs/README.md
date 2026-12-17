@@ -29,5 +29,6 @@
 | [Puesta en marcha](PUESTA_EN_MARCHA.md) | Supabase, Vercel, avisos y Mis Cargas, paso a paso |
 | [Integración con Mis Cargas](INTEGRACION_MIS_CARGAS.md) | Contrato de la API y cómo se sincroniza |
 | [Datos de prueba](../supabase/pruebas/) | Cargar y borrar datos inventados en una cuenta real |
+| [Contexto para retomar](CONTEXTO.md) | Qué es, qué decidieron los clientes, dónde está cada cosa y qué falta |
 
 Los diagramas están en Mermaid: GitHub los dibuja solos y viven junto al código, así que se actualizan en el mismo commit que el cambio.

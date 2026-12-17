@@ -1,7 +1,7 @@
 -- =============================================================================
 -- 09 · Varias personas con una sola cuenta
 -- Para cuando la familia entra con un único mail y contraseña: después de
--- entrar, cada uno elige quién es ("Joel" o "Laura") y lo que carga queda a
+-- entrar, cada uno elige quién es ("Ana" o "Pablo") y lo que carga queda a
 -- su nombre. Los nombres se agregan desde Ajustes, con esa cuenta abierta.
 -- Las cuentas que no tienen nombres cargados siguen funcionando como siempre.
 -- Re-ejecutable.

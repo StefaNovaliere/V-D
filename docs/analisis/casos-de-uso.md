@@ -6,7 +6,7 @@ Salen de la [ERS](ERS.md). Cada caso de uso indica qué requerimientos cubre. La
 
 | Actor | Tipo | Descripción |
 |---|---|---|
-| Integrante de la familia | Primario (humano) | Laura o Joel, con el perfil elegido al entrar. Los dos pueden hacer todo |
+| Integrante de la familia | Primario (humano) | Cualquiera de los dos integrantes de la pareja, con el perfil elegido al entrar. Los dos pueden hacer todo |
 | Mis Cargas | Secundario (sistema) | Entrega los fletes y los gastos de los camiones |
 | Reloj del sistema | Secundario (tiempo) | Carga los gastos fijos automáticos y dispara los avisos diarios (cron de Supabase) |
 

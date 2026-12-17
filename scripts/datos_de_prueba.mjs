@@ -248,7 +248,7 @@ const M = MESES
 // Recibidos por honorarios.
 conCheque({ tipo: 'recibido', banco: 'Banco Macro', numero: '88107', monto: 800000, fecha_emision: fecha(M[0], 10), fecha_pago: fecha(M[1], 10), contraparte: 'Sucesión Ramírez', estado: 'cobrado', fecha_estado: fecha(M[1], 11), cuenta_id: galicia.id },
   { categoria: C('estudio', 'ingreso', 'honorarios'), monto: 800000, nota: 'Sucesión Ramírez' })
-conCheque({ tipo: 'recibido', banco: 'Banco Nación', numero: '55120', monto: 450000, fecha_emision: fecha(M[2], 3), fecha_pago: fecha(M[2], 25), contraparte: 'Daños Molina', estado: 'cobrado', fecha_estado: fecha(M[2], 27), cuenta_id: EFECTIVO, nota: 'Lo cambió la mamá de Laura' },
+conCheque({ tipo: 'recibido', banco: 'Banco Nación', numero: '55120', monto: 450000, fecha_emision: fecha(M[2], 3), fecha_pago: fecha(M[2], 25), contraparte: 'Daños Molina', estado: 'cobrado', fecha_estado: fecha(M[2], 27), cuenta_id: EFECTIVO, nota: 'Lo cambió la mamá de Ana' },
   { categoria: C('estudio', 'ingreso', 'honorarios'), monto: 450000, nota: 'Daños Molina' })
 conCheque({ tipo: 'recibido', banco: 'Banco Credicoop', numero: '10334', monto: 300000, fecha_emision: fecha(M[3], 5), fecha_pago: fecha(M[3], 30), contraparte: 'Alimentos Suárez', estado: 'rechazado', fecha_estado: fecha(M[4], 2), nota: 'Sin fondos' },
   { categoria: C('estudio', 'ingreso', 'honorarios'), monto: 300000 })

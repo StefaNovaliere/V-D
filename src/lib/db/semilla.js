@@ -9,8 +9,8 @@ import { armarFecha, hoy, mesActual, partes, sumarMeses, sumarMesesAFecha, ultim
 import { planDeCuotas, resumenDe } from '../cuentas.js'
 
 export const HOGAR = 'demo-hogar'
-export const LAURA = 'demo-laura'
-export const MARTIN = 'demo-martin'
+export const ANA = 'demo-ana'
+export const PABLO = 'demo-pablo'
 
 const CONCEPTOS = [
   'Cuota médico-asistencial (prepaga)',
@@ -142,8 +142,8 @@ export function crearSemilla() {
   const tablas = {
     households: [{ id: HOGAR, nombre: 'Familia (demostración)', created_at: ahora }],
     household_members: [
-      { household_id: HOGAR, user_id: LAURA, nombre: 'Laura' },
-      { household_id: HOGAR, user_id: MARTIN, nombre: 'Joel' },
+      { household_id: HOGAR, user_id: ANA, nombre: 'Ana' },
+      { household_id: HOGAR, user_id: PABLO, nombre: 'Pablo' },
     ],
     conceptos_deducibles: [],
     categorias: [],
@@ -252,7 +252,7 @@ export function crearSemilla() {
   // Movimientos
   const movs = []
   const m = (o) => movs.push({
-    id: nuevoId(), household_id: HOGAR, nota: null, origen: 'manual', creado_por: LAURA,
+    id: nuevoId(), household_id: HOGAR, nota: null, origen: 'manual', creado_por: ANA,
     persona_id: null, gasto_fijo_id: null, patente: null, concepto_deducible_id: null, ref_externa: null,
     cuenta_id: null, moneda: 'ARS', monto_original: null, cotizacion: null, fecha_compra: null,
     resumen: null, compra_id: null, cuota_numero: null, cuotas_total: null, grupo_id: null, cheque_id: null,
@@ -274,15 +274,15 @@ export function crearSemilla() {
   m({ categoria: cat('estudio', 'gasto', 'matricula'), monto: 50000, fecha: f(mes, 10), nota: 'Colegio de Abogados' })
 
   m({ categoria: cat('camiones', 'gasto', 'seguro'), monto: 540000, fecha: f(mes, 5), nota: 'Seguro de los camiones',
-    origen: 'fijo', gasto_fijo_id: fijoSeguro.id, creado_por: MARTIN })
+    origen: 'fijo', gasto_fijo_id: fijoSeguro.id, creado_por: PABLO })
   m({ categoria: cat('camiones', 'gasto', 'iibb'), monto: 210000, fecha: f(mes, 20), nota: 'Ingresos Brutos',
     origen: 'fijo', gasto_fijo_id: fijoIibb.id })
   m({ categoria: cat('camiones', 'gasto', 'contador'), monto: 180000, fecha: f(mes, 8), nota: 'Contador',
-    origen: 'fijo', gasto_fijo_id: fijoContador.id, creado_por: MARTIN })
+    origen: 'fijo', gasto_fijo_id: fijoContador.id, creado_por: PABLO })
   m({ categoria: cat('camiones', 'gasto', 'rto'), monto: 95000, fecha: f(mes, 14), nota: 'Técnica AF 087 RZ',
-    patente: 'AF 087 RZ', creado_por: MARTIN })
+    patente: 'AF 087 RZ', creado_por: PABLO })
 
-  m({ categoria: cat('casa', 'gasto', 'supermercado'), monto: 380000, fecha: f(mes, 4), creado_por: MARTIN })
+  m({ categoria: cat('casa', 'gasto', 'supermercado'), monto: 380000, fecha: f(mes, 4), creado_por: PABLO })
   m({ categoria: cat('casa', 'gasto', 'supermercado'), monto: 240000, fecha: f(mes, 18) })
   m({ categoria: cat('casa', 'gasto', 'sueldo'), monto: 520000, fecha: f(mes, 1), nota: 'Sueldo niñera',
     origen: 'fijo', persona_id: rosa.id, gasto_fijo_id: fijoNinera.id,
@@ -310,7 +310,7 @@ export function crearSemilla() {
   const compraAuto = nuevoId()
   for (const c of planDeCuotas({ monto: 1170000, cuotas: 3, primerResumen: mes, tarjeta: visa })) {
     m({ categoria: cat('casa', 'gasto', 'otros'), monto: c.monto, fecha: c.fecha, fecha_compra: f(anterior, 20),
-      nota: 'Arreglo del auto', creado_por: MARTIN, cuenta_id: visa.id, resumen: c.resumen,
+      nota: 'Arreglo del auto', creado_por: PABLO, cuenta_id: visa.id, resumen: c.resumen,
       compra_id: compraAuto, cuota_numero: c.numero, cuotas_total: c.total })
   }
   // Una compra en un pago que entra en el resumen que viene.
@@ -321,30 +321,30 @@ export function crearSemilla() {
   // Cheques: uno entregado que se debita el mes que viene y uno recibido en cartera.
   const cheque = (o) => ({
     id: nuevoId(), household_id: HOGAR, cuenta_id: null, banco: null, numero: null, fecha_emision: hoyIso,
-    contraparte: null, estado: 'pendiente', fecha_estado: null, nota: null, de_camiones: false, mes_camiones: null, creado_por: LAURA, created_at: ahora, ...o,
+    contraparte: null, estado: 'pendiente', fecha_estado: null, nota: null, de_camiones: false, mes_camiones: null, creado_por: ANA, created_at: ahora, ...o,
   })
   const chRepuestos = cheque({ tipo: 'emitido', cuenta_id: galicia.id, numero: '00412', monto: 280000,
-    fecha_pago: `${siguiente}-12`, contraparte: 'Herrería Sosa', creado_por: MARTIN })
+    fecha_pago: `${siguiente}-12`, contraparte: 'Herrería Sosa', creado_por: PABLO })
   const chHonorarios = cheque({ tipo: 'recibido', banco: 'Banco Macro', numero: '88107', monto: 600000,
     fecha_pago: `${siguiente}-05`, contraparte: 'Sucesión Ramírez' })
   // Un cheque que les dio un transporte por los viajes: está en cartera.
   const chFlete = cheque({ tipo: 'recibido', de_camiones: true, banco: 'Banco Santa Fe', numero: '30215', monto: 900000, mes_camiones: mes,
-    fecha_pago: `${siguiente}-20`, contraparte: 'Transportes del Sur', creado_por: MARTIN })
+    fecha_pago: `${siguiente}-20`, contraparte: 'Transportes del Sur', creado_por: PABLO })
   tablas.cheques = [chRepuestos, chHonorarios, chFlete]
   m({ categoria: cat('casa', 'gasto', 'otros'), monto: 280000, fecha: chRepuestos.fecha_pago, fecha_compra: hoyIso,
-    nota: 'Portón nuevo', creado_por: MARTIN, cuenta_id: galicia.id, cheque_id: chRepuestos.id })
+    nota: 'Portón nuevo', creado_por: PABLO, cuenta_id: galicia.id, cheque_id: chRepuestos.id })
   m({ categoria: hon, monto: 600000, fecha: chHonorarios.fecha_pago, fecha_compra: hoyIso,
     nota: 'Sucesión Ramírez (saldo)', cheque_id: chHonorarios.id })
 
   // Pases entre cuentas: una extracción y el pago del resumen de la tarjeta.
   const pase = (o) => ({
     id: nuevoId(), household_id: HOGAR, tipo: 'transferencia', resumen: null, nota: null,
-    creado_por: LAURA, created_at: ahora, ...o,
+    creado_por: ANA, created_at: ahora, ...o,
   })
   tablas.transferencias = [
     pase({ fecha: f(mes, 3), origen_id: galicia.id, destino_id: efectivo.id, monto: 300000, monto_destino: 300000, nota: 'Extracción' }),
     // Plata de los camiones que entró a Galicia por transferencia.
-    pase({ tipo: 'cobro_camiones', fecha: f(mes, 2), origen_id: null, destino_id: galicia.id, monto: 1200000, monto_destino: 1200000, mes_camiones: anterior, nota: 'Viajes del mes pasado', creado_por: MARTIN }),
+    pase({ tipo: 'cobro_camiones', fecha: f(mes, 2), origen_id: null, destino_id: galicia.id, monto: 1200000, monto_destino: 1200000, mes_camiones: anterior, nota: 'Viajes del mes pasado', creado_por: PABLO }),
   ]
   if (diaHoy >= 8) {
     tablas.transferencias.push(pase({
@@ -373,17 +373,17 @@ export function crearSemilla() {
   m({ categoria: cat('estudio', 'gasto', 'alquiler'), monto: 450000, fecha: f(anterior, 5) })
   m({ categoria: cat('estudio', 'gasto', 'servicios'), monto: 130000, fecha: f(anterior, 12) })
   m({ categoria: cat('camiones', 'gasto', 'seguro'), monto: 440000, fecha: f(anterior, 5), origen: 'fijo',
-    gasto_fijo_id: fijoSeguro.id, nota: 'Seguro de los camiones', creado_por: MARTIN })
+    gasto_fijo_id: fijoSeguro.id, nota: 'Seguro de los camiones', creado_por: PABLO })
   m({ categoria: cat('camiones', 'gasto', 'iibb'), monto: 200000, fecha: f(anterior, 15), origen: 'fijo',
     gasto_fijo_id: fijoIibb.id, nota: 'Ingresos Brutos' })
   m({ categoria: cat('camiones', 'gasto', 'contador'), monto: 180000, fecha: f(anterior, 8), origen: 'fijo',
-    gasto_fijo_id: fijoContador.id, nota: 'Contador', creado_por: MARTIN })
+    gasto_fijo_id: fijoContador.id, nota: 'Contador', creado_por: PABLO })
   m({ categoria: cat('casa', 'gasto', 'supermercado'), monto: 600000, fecha: f(anterior, 11) })
   m({ categoria: cat('casa', 'gasto', 'sueldo'), monto: 520000, fecha: f(anterior, 1), nota: 'Sueldo niñera',
     origen: 'fijo', persona_id: rosa.id, gasto_fijo_id: fijoNinera.id, concepto_deducible_id: conceptos[1].id })
   m({ categoria: cat('casa', 'gasto', 'colegio'), monto: 380000, fecha: f(anterior, 10), concepto_deducible_id: conceptos[5].id })
   m({ categoria: cat('casa', 'gasto', 'servicios'), monto: 200000, fecha: f(anterior, 13) })
-  m({ categoria: cat('casa', 'gasto', 'otros'), monto: 340000, fecha: f(anterior, 19), creado_por: MARTIN })
+  m({ categoria: cat('casa', 'gasto', 'otros'), monto: 340000, fecha: f(anterior, 19), creado_por: PABLO })
 
   // Meses anteriores: honorarios para el control del monotributo y sueldos
   // para el historial y el aguinaldo.

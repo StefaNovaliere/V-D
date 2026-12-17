@@ -3,7 +3,7 @@
 **Sistema:** Cuentas de la familia
 **Versión del documento:** 1.0 — 16/12/2026
 **Autor:** Stefano Novaliere
-**Clientes:** Laura Decoberti y Joel Viquendi
+**Clientes:** una abogada con estudio propio y su pareja, transportista (sin nombres, por privacidad)
 **Estructura:** basada en ISO/IEC/IEEE 29148:2018, la sucesora de IEEE 830, adaptada al tamaño del proyecto.
 
 ## 1. Introducción
@@ -26,9 +26,9 @@ Es la base de:
 
 Es una aplicación web instalable en el celular (PWA). Con ella la familia lleva en un solo lugar la plata de tres áreas:
 
-- el **estudio** jurídico de Laura, con ingresos y egresos;
+- el **estudio** jurídico de la clienta, con ingresos y egresos;
 - la **casa**, que solo tiene gastos;
-- los **camiones** de Joel, que no se cargan a mano: los trae el sistema Mis Cargas.
+- los **camiones** de su pareja, que no se cargan a mano: los trae el sistema Mis Cargas.
 
 El objetivo, en palabras de la clienta: *"a fin de mes […] el número, sentarte en el número y decir, a ver, entró esto, ¿en qué se me fue esto? ¿Cuánto me quedó?"*.
 
@@ -44,8 +44,8 @@ El objetivo, en palabras de la clienta: *"a fin de mes […] el número, sentart
 | Gasto fijo | Un gasto que se repite con una frecuencia (mensual, anual…) y tiene vencimiento |
 | Reparto | Dividir un gasto entre dos o más áreas (por ejemplo, internet mitad casa y mitad estudio) |
 | Pase | Movimiento de plata entre cuentas propias (extracción, depósito, compra de dólares), que no es ingreso ni gasto |
-| Perfil | Nombre de quien usa la cuenta compartida (Laura o Joel), para saber quién cargó cada cosa |
-| Mis Cargas | Sistema externo donde Joel registra viajes y gastos de cada camión |
+| Perfil | Nombre de quien usa la cuenta compartida (cada integrante de la pareja), para saber quién cargó cada cosa |
+| Mis Cargas | Sistema externo donde el dueño de los camiones registra viajes y gastos de cada camión |
 | Hogar | El grupo familiar dueño de los datos. Cada hogar ve solo lo suyo |
 
 ### 1.4 Fuentes
@@ -54,7 +54,7 @@ El objetivo, en palabras de la clienta: *"a fin de mes […] el número, sentart
 |---|---|
 | F1 | Reunión de relevamiento (audio transcripto) |
 | F2 | Presupuesto aprobado: 81 h, seña del 25 % pagada |
-| F3 | Respuestas de Laura por WhatsApp sobre la plata de los camiones |
+| F3 | Respuestas de la clienta por WhatsApp sobre la plata de los camiones |
 | F4 | Decisiones tomadas con el desarrollador durante la construcción |
 
 ## 2. Descripción general
@@ -69,8 +69,8 @@ Se integra con **Mis Cargas**, de donde recibe por API los fletes y los gastos d
 
 | Usuario | Características | Uso principal |
 |---|---|---|
-| Laura | Abogada. No le resulta cómoda la matemática ni las planillas; usa el celular y la computadora del estudio | Estudio y casa, cheques, cierre del mes |
-| Joel | Dueño de los camiones; ya usa Mis Cargas | Gastos de la casa sobre la marcha (*"si vos estás echando combustible"*), dónde quedó la plata de los camiones |
+| La clienta | Abogada. No le resulta cómoda la matemática ni las planillas; usa el celular y la computadora del estudio | Estudio y casa, cheques, cierre del mes |
+| Su pareja | Dueño de los camiones; ya usa Mis Cargas | Gastos de la casa sobre la marcha (*"si vos estás echando combustible"*), dónde quedó la plata de los camiones |
 
 Los dos manejan la plata en conjunto (*"nosotros manejamos de forma conjunta"*), con una cuenta bancaria compartida.
 

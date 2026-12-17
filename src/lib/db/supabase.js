@@ -32,6 +32,9 @@ function traducirError(error) {
     e.enUso = true
     return e
   }
+  if (/mis_cargas_conexion_url_check/i.test(msg)) {
+    return new Error('La dirección tiene que ser la de Mis Cargas: https://….supabase.co/functions/v1/ingreso-mensual')
+  }
   if (/movimientos_un_pago_por_periodo/i.test(msg)) {
     return new Error('Ese vencimiento ya figura pagado. Fijate en los movimientos del mes.')
   }

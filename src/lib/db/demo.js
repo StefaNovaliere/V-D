@@ -5,10 +5,10 @@
 import { hoy, sumarMeses } from '../fechas.js'
 import { siguienteVencimiento } from '../calculos.js'
 import { calcularResumenes, calcularSaldos, repartir, resumenDe, vencimientoDeResumen } from '../cuentas.js'
-import { crearSemilla, DADORES_DEMO, detalleDemoMisCargas, HOGAR, LAURA, nuevoId, PATENTES_DEMO } from './semilla.js'
+import { crearSemilla, DADORES_DEMO, detalleDemoMisCargas, HOGAR, ANA, nuevoId, PATENTES_DEMO } from './semilla.js'
 
 // v3: suma cuentas, tarjetas, cheques y pases entre cuentas.
-const CLAVE = 'cuentas-familia-demo-v11'
+const CLAVE = 'cuentas-familia-demo-v12'
 const CLAVE_VACIA = 'cuentas-familia-demo-vacia'
 const CLAVE_ARCHIVOS = 'cuentas-familia-demo-archivos'
 
@@ -89,10 +89,10 @@ export function crearDemo() {
         concepto_deducible_id: null, ref_externa: null, origen: 'manual', periodo: null,
         cuenta_id: null, moneda: 'ARS', monto_original: null, cotizacion: null, fecha_compra: null,
         resumen: null, compra_id: null, cuota_numero: null, cuotas_total: null, grupo_id: null,
-        cheque_id: null, creado_por: LAURA, updated_at: ahora, ...base,
+        cheque_id: null, creado_por: ANA, updated_at: ahora, ...base,
       }
     }
-    if (tabla === 'perfiles') return { user_id: LAURA, orden: 0, ...base }
+    if (tabla === 'perfiles') return { user_id: ANA, orden: 0, ...base }
     if (tabla === 'gastos_fijos') {
       return {
         tipo: 'gasto', detalle: null, patente: null, persona_id: null,
@@ -109,11 +109,11 @@ export function crearDemo() {
     if (tabla === 'cheques') {
       return {
         cuenta_id: null, banco: null, numero: null, fecha_emision: null, contraparte: null,
-        estado: 'pendiente', fecha_estado: null, nota: null, de_camiones: false, mes_camiones: null, creado_por: LAURA, ...base,
+        estado: 'pendiente', fecha_estado: null, nota: null, de_camiones: false, mes_camiones: null, creado_por: ANA, ...base,
       }
     }
     if (tabla === 'transferencias') {
-      return { tipo: 'transferencia', resumen: null, nota: null, mes_camiones: null, creado_por: LAURA, ...base }
+      return { tipo: 'transferencia', resumen: null, nota: null, mes_camiones: null, creado_por: ANA, ...base }
     }
     if (tabla === 'categorias') {
       return { clave: null, orden: 50, activa: true, cuenta_monotributo: false, concepto_deducible_id: null, ...base }
@@ -165,7 +165,7 @@ export function crearDemo() {
     demo: true,
 
     async sesion() {
-      return { usuario: { id: LAURA, email: 'laura@demo' } }
+      return { usuario: { id: ANA, email: 'ana@demo' } }
     },
     alCambiarSesion() {
       return () => {}

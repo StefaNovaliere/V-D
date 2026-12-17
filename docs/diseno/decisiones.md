@@ -392,7 +392,7 @@ el store no deberían saber si los datos vienen de una base real.
   (`src/lib/db/supabase.js`); sin ellas, `crearDemo()`
   (`src/lib/db/demo.js`).
 - La demo guarda las tablas en `localStorage` (clave
-  `cuentas-familia-demo-v11`) a partir de `semilla.js`, y **reproduce lo que
+  `cuentas-familia-demo-v12`) a partir de `semilla.js`, y **reproduce lo que
   en Supabase hace la base**: defaults (`completar()`), validaciones y sus
   mensajes (`validar()`), `ON DELETE CASCADE / SET NULL` (`borrar()`), las
   RPC `saldos_cuentas`, `resumenes_tarjetas`, `cargar_fijos_vencidos`,
