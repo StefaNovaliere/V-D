@@ -263,8 +263,8 @@ export default function Cheques() {
 
   return (
     <>
-      <Encabezado titulo="Cheques" volver="/cuentas" conMes={false} nuevoHref={hrefNuevo} />
-      <div className="space-y-4 px-4 py-4 md:px-10 md:py-0">
+      <Encabezado titulo="Cheques" conMes={false} nuevoHref={hrefNuevo} />
+      <div className="space-y-4 px-3 py-3 md:px-10 md:py-0">
         <div className="md:max-w-md">
           <Segmentado opciones={TIPOS} valor={tipo} onCambio={(v) => { setTipo(v); setVerTodos(false) }} etiqueta="Qué cheques ver" />
         </div>

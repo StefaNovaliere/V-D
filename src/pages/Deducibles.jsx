@@ -37,7 +37,7 @@ export default function Deducibles() {
   return (
     <>
       <Encabezado titulo="Gastos deducibles de Ganancias" tituloCelular="Deducibles" conMes={false} />
-      <div className="space-y-4 px-4 py-4 md:max-w-4xl md:px-10 md:py-0">
+      <div className="space-y-4 px-3 py-3 md:max-w-4xl md:px-10 md:py-0">
         <div className="flex gap-3 rounded-2xl border border-acento/20 bg-acento-claro px-4 py-3.5 text-base">
           <Info size={20} className="mt-0.5 shrink-0 text-acento" />
           <p>

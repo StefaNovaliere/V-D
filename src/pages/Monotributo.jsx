@@ -102,7 +102,7 @@ export default function Monotributo() {
   return (
     <>
       <Encabezado titulo="Control del monotributo" tituloCelular="Monotributo" conMes={false} />
-      <div className="space-y-4 px-4 py-4 md:max-w-3xl md:px-10 md:py-0">
+      <div className="space-y-4 px-3 py-3 md:max-w-3xl md:px-10 md:py-0">
         {activo && mono && !editando ? (
           <>
             <Tarjeta className="px-5 py-5 md:px-7 md:py-6">

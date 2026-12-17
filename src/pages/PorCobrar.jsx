@@ -169,7 +169,7 @@ export default function PorCobrar() {
         conMes={false}
         acciones={<button type="button" className="boton-secundario" onClick={() => setHoja('nuevo')}><Plus size={18} /> Agregar</button>}
       />
-      <div className="space-y-4 px-4 py-4 md:max-w-3xl md:px-10 md:py-0">
+      <div className="space-y-4 px-3 py-3 md:max-w-3xl md:px-10 md:py-0">
         <Tarjeta className="px-5 py-5 md:px-6">
           <Rotulo>Les deben</Rotulo>
           <Monto valor={total(porCobrar)} className="mt-2 block text-cifra font-semibold" />
