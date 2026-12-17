@@ -11,7 +11,7 @@ DECLARE
   v_nombre_hogar constant text := 'Familia';
   v_miembros constant text[][] := ARRAY[
     -- email,               nombre que se ve en "Cargó ..."
-    ARRAY['ella@ejemplo.com', 'Laura'],
+    ARRAY['ella@ejemplo.com', 'Ana'],
     ARRAY['el@ejemplo.com',   'Martín']
   ];
   v_hogar uuid;

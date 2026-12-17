@@ -84,7 +84,7 @@ CREATE INDEX IF NOT EXISTS por_cobrar_movimiento ON public.por_cobrar (movimient
 
 -- ---------------------------------------------------------------------------
 -- 2. Personas de una cuenta compartida
--- El nombre es único en el hogar ("Cargó Joel" no puede ser dos personas) y
+-- El nombre es único en el hogar ("Cargó Pablo" no puede ser dos personas) y
 -- la cuenta a la que pertenecen tiene que ser miembro del hogar.
 -- ---------------------------------------------------------------------------
 DO $$

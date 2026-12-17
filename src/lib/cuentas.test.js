@@ -147,12 +147,12 @@ test('plata en dólares', () => {
 
 test('perfiles de entrada: nombre y email interno', async () => {
   const { leerPerfiles } = await import('./perfiles.js')
-  assert.deepEqual(leerPerfiles(' Laura:Laura@Cuentas.familia , Joel:joel@cuentas.familia '), [
-    { nombre: 'Laura', email: 'laura@cuentas.familia' },
-    { nombre: 'Joel', email: 'joel@cuentas.familia' },
+  assert.deepEqual(leerPerfiles(' Ana:Ana@Cuentas.familia , Pablo:pablo@cuentas.familia '), [
+    { nombre: 'Ana', email: 'ana@cuentas.familia' },
+    { nombre: 'Pablo', email: 'pablo@cuentas.familia' },
   ])
   assert.deepEqual(leerPerfiles(undefined), [])
-  assert.deepEqual(leerPerfiles('Laura, :x@y, Joel:sin-arroba'), [])
+  assert.deepEqual(leerPerfiles('Ana, :x@y, Pablo:sin-arroba'), [])
 })
 
 test('plata de los camiones: mueve saldos sin tocar el balance', async () => {

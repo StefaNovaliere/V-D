@@ -360,7 +360,7 @@ Relación usuario–hogar. Cada usuario de Supabase Auth pertenece como máximo 
 |---|---|---|---|---|---|
 | household_id | uuid | No | — | PK; FK → households(id) ON DELETE CASCADE | Hogar al que pertenece. |
 | user_id | uuid | No | — | PK; FK → auth.users(id) ON DELETE CASCADE; UNIQUE (índice `household_members_un_hogar_por_usuario`) | Usuario de Supabase Auth. |
-| nombre | text | No | — | — | Cómo se muestra en la app ("Cargó Laura"). |
+| nombre | text | No | — | — | Cómo se muestra en la app ("Cargó Ana"). |
 | created_at | timestamptz | No | `now()` | — | Fecha y hora de alta. |
 
 PK compuesta: `(household_id, user_id)`.
@@ -375,7 +375,7 @@ que carga queda a su nombre.
 | id | uuid | No | `gen_random_uuid()` | PK | Identificador del perfil. |
 | household_id | uuid | No | `mi_hogar()` | FK → households(id) ON DELETE CASCADE | Hogar. |
 | user_id | uuid | No | `auth.uid()` | FK → auth.users(id) ON DELETE CASCADE | Cuenta (mail) compartida por las personas del grupo. |
-| nombre | text | No | — | CHECK `length(btrim(nombre)) BETWEEN 1 AND 40` | Nombre de la persona ("Joel", "Laura"). |
+| nombre | text | No | — | CHECK `length(btrim(nombre)) BETWEEN 1 AND 40` | Nombre de la persona ("Ana", "Pablo"). |
 | orden | int | No | 0 | — | Orden de presentación. |
 | created_at | timestamptz | No | `now()` | — | Fecha y hora de alta. |
 
@@ -785,7 +785,7 @@ Desde `11_integridad.sql` no hay excepciones: las tres últimas eran FK simples 
 | `UNIQUE (household_id, ref_externa)` | movimientos, por_cobrar | Idempotencia de la sincronización con Mis Cargas: re-sincronizar actualiza en lugar de duplicar. |
 | `UNIQUE (household_id, nombre)` | conceptos_deducibles, cuentas | Sin nombres repetidos dentro de un hogar. |
 | `UNIQUE (household_id, area, tipo, nombre)` | categorias | Sin categorías repetidas; permite el `ON CONFLICT DO NOTHING` de la siembra. |
-| `UNIQUE (user_id, nombre)` y (11) `UNIQUE (household_id, nombre)` | perfiles | Sin perfiles repetidos en la cuenta ni en el hogar ("Cargó Joel" es una sola persona). |
+| `UNIQUE (user_id, nombre)` y (11) `UNIQUE (household_id, nombre)` | perfiles | Sin perfiles repetidos en la cuenta ni en el hogar ("Cargó Pablo" es una sola persona). |
 | (11) `categorias_clave_unica (household_id, area, tipo, clave) WHERE clave IS NOT NULL` | categorias | La app busca categorías por área, tipo y clave ("Otros" de la casa, "sueldo" del estudio): esa búsqueda da siempre una sola. Las dos `mis_cargas` de camiones no chocan porque tienen distinto `tipo`. |
 | `UNIQUE (ruta)` | comprobantes | Un registro por objeto de Storage. |
 | `UNIQUE (endpoint)` | push_suscripciones | Una suscripción por navegador. |

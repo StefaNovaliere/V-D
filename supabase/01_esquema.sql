@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS public.households (
 CREATE TABLE IF NOT EXISTS public.household_members (
   household_id uuid NOT NULL REFERENCES public.households(id) ON DELETE CASCADE,
   user_id      uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-  -- Cómo aparece en "Cargó Laura".
+  -- Cómo aparece en "Cargó Ana".
   nombre       text NOT NULL,
   created_at   timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (household_id, user_id)

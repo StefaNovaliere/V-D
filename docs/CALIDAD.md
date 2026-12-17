@@ -37,13 +37,13 @@ Referencias: ✅ cumple · 🟡 cumple a medias · ❌ falta.
 
 | Criterio | Estado | Evidencia / qué falta |
 |---|---|---|
-| Relevamiento con el cliente | ✅ | Reunión con Laura y Joel, presupuesto aprobado (81 h), preguntas de seguimiento por WhatsApp con respuestas |
+| Relevamiento con el cliente | ✅ | Reunión con los clientes, presupuesto aprobado (81 h), preguntas de seguimiento por WhatsApp con respuestas |
 | Especificación de requerimientos (ERS / IEEE 830 / 29148) | ❌ | Los requisitos están dispersos en la transcripción, el presupuesto y la conversación. No hay un documento con requisitos numerados (RF-01, RNF-01…) |
 | Requisitos no funcionales explícitos | ❌ | Se cumplen en la práctica (celular, offline, varios usuarios, privacidad), pero no están escritos ni tienen un criterio medible |
 | Casos de uso / historias de usuario | ❌ | No hay diagrama de casos de uso ni historias con criterios de aceptación |
 | Trazabilidad requisito → diseño → prueba | ❌ | No hay matriz. Hoy no se puede mostrar qué prueba cubre "cuotas en resúmenes futuros" sin buscar a mano |
 | Alcance y exclusiones | 🟡 | Se acordaron (sin gráficos, sin topes ni metas, camiones solo desde Mis Cargas), pero solo en la charla |
-| Validación con el usuario | 🟡 | Hubo rondas de prueba simulando usuarios; falta una prueba de aceptación con Laura y Joel, con un acta firmada |
+| Validación con el usuario | 🟡 | Hubo rondas de prueba simulando usuarios; falta una prueba de aceptación con los clientes, con un acta firmada |
 
 ## 2. Diseño (Diseño de Sistemas)
 
@@ -122,7 +122,7 @@ Ordenado por lo que más se nota para lo que cuesta.
 11. **Matriz de trazabilidad:** requisito → pantalla/función → prueba.
 12. **DER** y diccionario de datos; diagrama de **estados del cheque**; **secuencia** de la sincronización con Mis Cargas; diagrama de **componentes**. En Mermaid, para que se vean en GitHub y se mantengan junto al código.
 13. **Decisiones de diseño** (ADR) cortas para las cinco o seis decisiones que más pesan.
-14. **Plan de pruebas** y acta de **prueba de aceptación** con Laura y Joel.
+14. **Plan de pruebas** y acta de **prueba de aceptación** con los clientes.
 
 **Operación:**
 

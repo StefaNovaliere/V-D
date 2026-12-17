@@ -187,15 +187,15 @@ dirección interna inventada que nunca ven.
 
 - [ ] Supabase → Authentication → Users → Add user → Create new user, una vez
       por persona, con "Auto Confirm User" marcado:
-      - Email: una dirección interna, por ejemplo `laura@cuentas.familia` y
-        `joel@cuentas.familia`. No hace falta que exista: nunca se le manda nada.
+      - Email: una dirección interna, por ejemplo `ana@cuentas.familia` y
+        `pablo@cuentas.familia`. No hace falta que exista: nunca se le manda nada.
       - Password: **la misma para los dos** (larga; es la única llave de la app).
 - [ ] SQL Editor: correr `supabase/05_crear_hogar.sql` con esos dos emails y los
-      nombres que se van a ver ("Laura", "Joel"). Si el hogar ya existe con
+      nombres que se van a ver ("Ana", "Pablo"). Si el hogar ya existe con
       otros usuarios, poné uno de los emails viejos en la lista para que los
       sume a ese mismo hogar en vez de crear otro.
 - [ ] Vercel → Environment Variables (Production):
-      `VITE_PERFILES` = `Laura:laura@cuentas.familia,Joel:joel@cuentas.familia`
+      `VITE_PERFILES` = `Ana:ana@cuentas.familia,Pablo:pablo@cuentas.familia`
       y volver a desplegar.
 - Para cambiar la contraseña: Authentication → Users → cada usuario →
   "Reset password" no sirve (no hay mail real); usar "Update user" y poner la
@@ -224,7 +224,7 @@ La forma recomendada de que entren los clientes. Reemplaza a la de
 - [ ] SQL Editor: correr `supabase/05_crear_hogar.sql` con ese mail (y el tuyo
       en la misma lista, para que quede en el mismo hogar que ya existe).
 - [ ] Entrar a la app con esa cuenta → Ajustes → "Quiénes usan esta cuenta" →
-      agregar "Joel" y "Laura".
+      agregar los dos nombres (por ejemplo, "Ana" y "Pablo").
 - Desde ahí, en cada celular donde entren con esa cuenta la app pregunta una
   vez "¿Quién sos?" y lo que carguen queda a ese nombre. Se cambia desde
   Ajustes → "Cambiar de persona en este dispositivo".
@@ -271,3 +271,22 @@ pases fija, datos según el tipo de cuenta y pago de tarjeta con resumen.
       tarjeta el mismo monto "a pagar" que muestra la app (con lo que quedó
       sin pagar del resumen anterior):
       `supabase functions deploy recordatorios-diarios --no-verify-jwt`
+
+# Seguridad
+
+- [ ] SQL Editor: correr `supabase/12_seguridad.sql` (después de 01–11). La
+      dirección de Mis Cargas solo puede ser una Edge Function de Supabase.
+      Si avisa que hay una dirección guardada que no cumple, volver a cargarla
+      en Ajustes → Mis Cargas.
+- [ ] Prueba opcional: `supabase/tests/seguridad_test.sql` tiene que terminar
+      en "SEGURIDAD OK".
+- [ ] Volver a desplegar `sincronizar-mis-cargas` (rechaza direcciones que no
+      sean de Supabase y no sigue redirecciones).
+- [ ] Vercel: el deploy de esta versión publica las cabeceras de seguridad de
+      `vercel.json`. Después de publicar, entrar y comprobar que la app carga,
+      sincroniza Mis Cargas y guarda un gasto: si algo quedara bloqueado, la
+      consola del navegador lo dice ("Content Security Policy").
+- [ ] Supabase → Authentication → Sign In / Providers: "Allow new users to sign
+      up" desactivado.
+- [ ] Verificación en dos pasos en las cuentas de GitHub, Vercel y Supabase (y
+      en el mail con el que se entra a cada una).

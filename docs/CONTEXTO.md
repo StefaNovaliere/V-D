@@ -7,8 +7,8 @@ está en los documentos que se citan; esto es el mapa. Actualizado al
 
 ## Qué es
 
-**Cuentas de la familia**: una PWA a medida para Laura Decoberti (abogada, con
-estudio propio) y Joel Viquendi (transportista, con camiones). Llevan en un
+**Cuentas de la familia**: una PWA a medida para una pareja: ella es abogada, con
+estudio propio, y él es transportista, con camiones. Llevan en un
 solo lugar la plata de tres áreas —Casa, Estudio y Camiones— y ven de un
 vistazo cuánto les quedó en el mes y de dónde vino cada peso.
 
@@ -21,9 +21,13 @@ vistazo cuánto les quedó en el mes y de dónde vino cada peso.
 | Qué | Dónde |
 |---|---|
 | Código | `StefaNovaliere/V-D` (este repo). Rama de producción: `main` |
-| App publicada | Vercel, proyecto `cuentas-familia` (`cuentas-familia-gamma.vercel.app`) |
-| Base de datos | Supabase propio de esta app, ref `rpqfisbzmflrnftogxix` (plan gratuito) |
-| Mis Cargas | Otro repo (`StefaNovaliere/Mi-Camion`) y otro Supabase (ref `xdbcendpyolpuobxrigu`) |
+| App publicada | Vercel, desplegada desde `main` |
+| Base de datos | Un proyecto de Supabase propio de esta app (plan gratuito) |
+| Mis Cargas | Otro repo (`StefaNovaliere/Mi-Camion`, privado) y otro proyecto de Supabase |
+
+Este repo es **público** (suma al currículum). Por eso no lleva nombres de los
+clientes, direcciones de producción ni identificadores de los proyectos:
+esos datos están en los paneles de Vercel y Supabase.
 
 Las variables de entorno están en `README.md`. Sin `VITE_SUPABASE_URL` y
 `VITE_SUPABASE_ANON_KEY` la app arranca en **modo demostración** (datos de
@@ -101,10 +105,11 @@ se pueden volver a correr:
 | `09_perfiles` | perfiles de la cuenta compartida |
 | `10_plata_camiones` | dónde está la plata de los camiones |
 | `11_integridad` | FK compuestas que faltaban y otras reglas en la base |
+| `12_seguridad` | la dirección de Mis Cargas solo puede ser una Edge Function de Supabase |
 
 Tests (cada uno termina en `ROLLBACK` y avisa OK): `supabase/tests/`
-`rls_test`, `mejoras_test`, `cuentas_test`, `plata_camiones_test` e
-`integridad_test`.
+`rls_test`, `mejoras_test`, `cuentas_test`, `plata_camiones_test`,
+`integridad_test` y `seguridad_test`.
 
 ## Mis Cargas
 
@@ -155,9 +160,11 @@ corriendo los scripts dos veces seguidas.
 - `docs/PUESTA_EN_MARCHA.md` está escrita por tandas; para instalar desde cero
   falta una lista corrida.
 - Del plan de `docs/CALIDAD.md`: integración continua, pasar las pruebas de
-  Playwright al repo, tests del store, reemplazar `xlsx` (vulnerabilidades
-  conocidas), cabeceras de seguridad en `vercel.json`, `CHANGELOG` y versión
-  1.0.0, monitoreo y respaldo de la base, aviso de privacidad.
+  Playwright al repo, tests del store, `CHANGELOG` y versión 1.0.0, monitoreo
+  y respaldo de la base, aviso de privacidad.
+- Seguridad: `vercel.json` ya tiene cabeceras (CSP estricta incluida). Si se
+  suma un servicio externo, hay que agregar su host a la CSP o el navegador lo
+  bloquea.
 - Técnicos: `useStore.js` pasa las 1.200 líneas y `NuevoMovimiento.jsx` las
   800; el bundle principal supera los 500 kB; un comentario de
   `src/lib/cuentas.js` remite a `08_cuentas.sql` en vez de `10_plata_camiones.sql`.

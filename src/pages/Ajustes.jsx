@@ -302,7 +302,7 @@ function QuienesUsan() {
         </ul>
       )}
       <form onSubmit={agregar} className="mt-2 flex gap-2">
-        <input className="campo min-w-0 flex-1" value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Nombre, por ejemplo Laura" maxLength={40} aria-label="Nombre de la persona" />
+        <input className="campo min-w-0 flex-1" value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Nombre, por ejemplo Ana" maxLength={40} aria-label="Nombre de la persona" />
         <button type="submit" className="boton-secundario shrink-0">Agregar</button>
       </form>
       {perfiles.length > 1 && <button type="button" className="boton-fantasma" onClick={cambiarDePersona}>Cambiar de persona en este dispositivo</button>}

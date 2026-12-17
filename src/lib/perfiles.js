@@ -5,7 +5,7 @@
 // pero nadie tiene que escribir un email: las cuentas se crean con direcciones
 // internas inventadas y la app las conoce por la variable VITE_PERFILES.
 //
-//   VITE_PERFILES="Laura:laura@cuentas.familia,Joel:joel@cuentas.familia"
+//   VITE_PERFILES="Ana:ana@cuentas.familia,Pablo:pablo@cuentas.familia"
 //
 // Si la variable no está, la app pide email y contraseña como antes.
 

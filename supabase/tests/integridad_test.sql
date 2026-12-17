@@ -63,8 +63,8 @@ SELECT pg_temp.comprobar(pg_temp.rechaza($$
   'comprobante de un movimiento de otro hogar');
 
 -- 2. Personas de la cuenta compartida
-INSERT INTO public.perfiles (id, nombre) VALUES ('33333333-0000-0000-0000-00000000000a', 'Joel');
-SELECT pg_temp.comprobar(pg_temp.rechaza($$ INSERT INTO public.perfiles (nombre) VALUES ('Joel') $$), 'nombre repetido en el hogar');
+INSERT INTO public.perfiles (id, nombre) VALUES ('33333333-0000-0000-0000-00000000000a', 'Pablo');
+SELECT pg_temp.comprobar(pg_temp.rechaza($$ INSERT INTO public.perfiles (nombre) VALUES ('Pablo') $$), 'nombre repetido en el hogar');
 SELECT pg_temp.comprobar(pg_temp.rechaza($$
   INSERT INTO public.perfiles (nombre, user_id) VALUES ('Intruso', '11111111-0000-0000-0000-00000000000b') $$),
   'perfil de una cuenta que no es del hogar');
