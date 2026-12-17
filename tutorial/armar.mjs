@@ -21,7 +21,7 @@ const PARTES_DIR = join(SALIDA, 'partes')
 
 export const PARTES = {
   1: 'Dejar la app en el iPhone',
-  2: 'La cuenta y la primera entrada',
+  2: 'Entrar a la app',
   3: 'Quién es cada uno',
   4: 'Primeros pasos',
   5: 'El Resumen',

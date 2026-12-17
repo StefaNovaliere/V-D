@@ -1,34 +1,40 @@
-// Parte 6: cargar un gasto (con una categoría nueva) y un ingreso.
+// Parte 6: cargar un gasto (con una categoría nueva), uno en dólares,
+// uno repartido y un ingreso.
 const MAS = 'css=[aria-label="Cargar un gasto o un ingreso"]'
 const GUARDAR = 'css=form button[type=submit]'
 export default {
   id: '06a-cargar',
   parte: 6,
-  titulo: 'Movimientos: cargar un gasto y un ingreso',
+  titulo: 'Movimientos: cargar',
   desde: '05-resumen',
   async correr(t) {
     await t.ir('/')
     await t.comenzar()
-    await t.tocar(MAS, 'Para cargar algo, el botón + del medio. Está en todas las pantallas.')
-    await t.mostrar('css=form header', 'Arriba se elige si es un gasto o un ingreso. Arranca en gasto.')
+    await t.tocar(MAS, 'Para cargar un gasto, el + del medio.')
     await t.escribir('css=form input[inputmode=decimal]', '18500', 'Cuánto fue.')
-    await t.tocar('css=form [role=radio]:has-text("Casa")', 'De qué es: de la casa o del estudio.')
-    await t.mostrar('css=form div:has(> div > .chip):has-text("Supermercado")', 'La categoría. Primero aparecen las que más usan.')
-    await t.tocar('Nueva categoría', 'Si no está, "Nueva categoría" la crea ahí mismo.')
-    await t.escribir('lbl=Nombre de la categoría nueva', 'Farmacia', 'El nombre.')
-    await t.tocar('css=form button:text-is("Agregar")', '"Agregar". Queda elegida y para la próxima.')
-    await t.tocar('css=form button[aria-pressed]:text-is("Efectivo")', 'Con qué se pagó: efectivo, una cuenta, una tarjeta o un cheque.')
-    await t.mostrar('css=form button:text-is("No salió de ninguna de estas cuentas")', 'Si lo pagó otro o no salió de sus cuentas, esto lo anota sin mover ningún saldo.')
-    await t.escribir('css=form input[placeholder="Ej.: compra del mes"]', 'Remedios', 'Una nota, si hace falta.')
-    await t.tocar(GUARDAR, 'Y "Guardar gasto". La app resta la plata del efectivo.', { despues: 2200 })
-    await t.tocar(MAS, 'Ahora un ingreso.')
-    await t.tocar('css=form header button:text-is("Ingreso")', 'Tocá "Ingreso".')
-    await t.escribir('css=form input[inputmode=decimal]', '850000', 'Cuánto entró.')
-    await t.mostrar('css=form p:has-text("Es un ingreso del estudio")', 'Los ingresos son del estudio: lo de los camiones llega solo desde Mis Cargas.')
+    await t.tocar('css=form [role=radio]:has-text("Casa")', 'Si es de la casa o del estudio.')
+    await t.tocar('Nueva categoría', 'La categoría. Si no está, "Nueva categoría".')
+    await t.escribir('lbl=Nombre de la categoría nueva', 'Farmacia', '', { despues: 0 })
+    await t.tocar('css=form button:text-is("Agregar")', 'Agregar.')
+    await t.tocar('css=form button[aria-pressed]:text-is("Efectivo")', 'Con qué se pagó.')
+    await t.escribir('css=form input[placeholder="Ej.: compra del mes"]', 'Remedios', 'Una nota, si quieren.', { despues: 0 })
+    await t.tocar(GUARDAR, 'Guardar.', { despues: 1800 })
+    // Dólares y repartido, en uno
+    await t.tocar(MAS, 'Otro gasto.')
+    await t.mostrar('css=form [role=radio]:has-text("Dólares")', 'Si fue en dólares, se toca "Dólares".')
+    await t.escribir('css=form input[inputmode=decimal]', '96000', 'Este es en pesos.', { despues: 0 })
+    await t.categoria('Internet y cable', 'Internet.')
+    await t.tocar('css=form button[aria-pressed]:text-is("Galicia")', 'Desde el Galicia.')
+    await t.tocar('css=form button[aria-expanded]:has-text("Más opciones")', '"Más opciones": la fecha, repetir todos los meses…')
+    await t.tocar('lbl=Repartir entre varias áreas', '…o repartirlo entre la casa y el estudio.')
+    await t.escribir('lbl=Porcentaje para Estudio', '30', 'Por ejemplo, 30 % del estudio.')
+    await t.tocar(GUARDAR, 'Guardar.', { despues: 1800 })
+    // Ingreso
+    await t.tocar(MAS, 'Un ingreso:')
+    await t.tocar('css=form header button:text-is("Ingreso")', 'arriba, "Ingreso".')
+    await t.escribir('css=form input[inputmode=decimal]', '850000', 'Cuánto entró.', { despues: 0 })
     await t.categoria('Honorarios', 'La categoría.')
-    await t.tocar('css=form button[aria-pressed]:text-is("Galicia")', 'Dónde entró la plata.')
-    await t.escribir('css=form input[placeholder="Ej.: Sucesión Ramírez"]', 'Cliente de diciembre', 'Una nota.')
-    await t.tocar(GUARDAR, '"Guardar ingreso".', { despues: 2200 })
-    await t.mostrar('css=main :is(section,.tarjeta,.panel):has(h2:has-text("Últimos movimientos"))', 'Los dos quedan en los últimos movimientos, con quién los cargó.')
+    await t.tocar('css=form button[aria-pressed]:text-is("Galicia")', 'Dónde entró.')
+    await t.tocar(GUARDAR, 'Guardar. Lo de los camiones no se carga: llega solo.', { despues: 1800 })
   },
 }

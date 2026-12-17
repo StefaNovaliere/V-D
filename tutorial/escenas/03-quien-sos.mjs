@@ -1,5 +1,4 @@
-// Parte 3: anotar los nombres de la cuenta compartida, elegir quién es cada
-// uno y cómo cambiar de persona después.
+// Parte 3: anotar los nombres de la cuenta compartida y elegir quién es cada uno.
 export default {
   id: '03-quien-sos',
   parte: 3,
@@ -8,19 +7,15 @@ export default {
   async correr(t) {
     await t.ir('/')
     await t.comenzar()
-    await t.cartel('Los dos entran con la misma cuenta. Para saber quién cargó cada cosa, se anotan los nombres una sola vez.')
-    await t.tocar('css=nav[aria-label=Secciones] button', 'Tocá "Más", abajo a la derecha.')
-    await t.tocar('css=[role=dialog] a:has-text("Ajustes")', 'Entrá a Ajustes.')
-    await t.mostrar('css=#personas', 'Bajá hasta "Quiénes usan esta cuenta".')
-    await t.escribir('css=#personas input', 'Ana', 'Escribí tu nombre…')
-    await t.tocar('css=#personas button[type=submit]', '…y tocá Agregar.')
-    await t.mostrar('css=#personas li:has-text("Ana")', 'El primer nombre queda como "vos" en este celular.')
-    await t.escribir('css=#personas input', 'Pablo', 'Ahora el nombre del otro.')
-    await t.tocar('css=#personas button[type=submit]', 'Agregar.')
-    await t.tocar('Cambiar de persona en este dispositivo', 'En el otro celular, al entrar, la app pregunta quién es. Se ve así:')
+    await t.cartel('Los dos usan la misma cuenta. Anoten sus nombres para saber quién cargó qué.')
+    await t.tocar('css=nav[aria-label=Secciones] button', 'Tocá "Más"…')
+    await t.tocar('css=[role=dialog] a:has-text("Ajustes")', '…y Ajustes.', { despues: 1200 })
+    await t.escribir('css=#personas input', 'Ana', 'En "Quiénes usan esta cuenta", tu nombre…')
+    await t.tocar('css=#personas button[type=submit]', '…y Agregar.')
+    await t.escribir('css=#personas input', 'Pablo', 'Y el del otro.', { despues: 0 })
+    await t.tocar('css=#personas button[type=submit]', '')
+    await t.tocar('Cambiar de persona en este dispositivo', 'En cada celular, la app pregunta una vez quién es.')
     await t.page.waitForSelector('text=¿Quién sos?')
-    await t.mostrar('css=.panel', 'Cada uno toca su nombre. Lo que cargue queda anotado a su nombre.')
-    await t.tocar('rol=button:Ana', 'Tocá tu nombre.')
-    await t.mostrar('Cambiar de persona en este dispositivo', 'No vuelve a preguntar. Si un día usan el celular del otro, se cambia acá.')
+    await t.tocar('rol=button:Ana', 'Cada uno toca su nombre.')
   },
 }

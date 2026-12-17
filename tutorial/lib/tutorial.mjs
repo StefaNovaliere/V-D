@@ -41,7 +41,7 @@ const pausa = (ms) => new Promise((r) => setTimeout(r, RAPIDO ? Math.min(ms, 700
 /** Cuánto dejar un cartel a la vista según lo que hay que leer. */
 export function tiempoDeLectura(texto) {
   const palabras = String(texto ?? '').split(/\s+/).filter(Boolean).length
-  return Math.max(1800, Math.min(6000, 900 + palabras * 320))
+  return Math.max(1300, Math.min(4200, 500 + palabras * 240))
 }
 
 /**
@@ -232,38 +232,39 @@ export function herramientas(page) {
     await t.capa()
     const caja = await loc.boundingBox()
     await page.evaluate(({ caja, texto, margen }) => window.__tuto.foco(caja, texto, margen), { caja, texto, margen })
-    await pausa(ms ?? tiempoDeLectura(texto))
+    await pausa(ms ? Math.round(ms * 0.7) : tiempoDeLectura(texto))
     return loc
   }
 
   /** Ilumina, muestra el dedo y toca. */
-  t.tocar = async (que, texto, { despues = 1600, ms } = {}) => {
+  t.tocar = async (que, texto, { despues = 1500, ms } = {}) => {
     const loc = texto ? await t.mostrar(que, texto, { ms }) : await t.traer(que)
     const caja = await loc.boundingBox()
     await t.capa()
     await page.evaluate(({ x, y }) => window.__tuto.toque(x, y), { x: caja.x + caja.width / 2, y: caja.y + caja.height / 2 })
-    await pausa(450)
+    await pausa(350)
     await page.evaluate(() => window.__tuto.limpiar())
     await loc.tap()
-    await pausa(despues)
+    // Las pausas de cada escena se pensaron largas: el video va más ágil.
+    await pausa(Math.round(despues * 0.6))
     return loc
   }
 
   /** Escribe despacio en un campo, con el foco puesto. */
-  t.escribir = async (que, valor, texto, { despues = 900 } = {}) => {
+  t.escribir = async (que, valor, texto, { despues = 400 } = {}) => {
     const loc = texto ? await t.mostrar(que, texto) : await t.traer(que)
     await t.capa()
     await loc.tap()
     await loc.fill('')
-    await loc.pressSequentially(String(valor), { delay: 110 })
-    await pausa(500)
+    await loc.pressSequentially(String(valor), { delay: 55 })
+    await pausa(300)
     await page.evaluate(() => window.__tuto.limpiar())
     await pausa(despues)
     return loc
   }
 
   /** Elige una opción de una lista desplegable. */
-  t.elegir = async (que, opcion, texto, { despues = 1200 } = {}) => {
+  t.elegir = async (que, opcion, texto, { despues = 500 } = {}) => {
     const loc = texto ? await t.mostrar(que, texto) : await t.traer(que)
     if (typeof opcion === 'string') {
       // Por el texto que se ve: exacto, o el primero que empieza así.
@@ -275,17 +276,17 @@ export function herramientas(page) {
       if (valor === null) throw new Error(`No hay una opción "${opcion}"`)
       await loc.selectOption(valor)
     } else await loc.selectOption(opcion)
-    await pausa(700)
+    await pausa(400)
     await page.evaluate(() => window.__tuto.limpiar())
     await pausa(despues)
     return loc
   }
 
   /** Pone una fecha en un campo de fecha. */
-  t.fecha = async (que, iso, texto, { despues = 1100 } = {}) => {
+  t.fecha = async (que, iso, texto, { despues = 500 } = {}) => {
     const loc = texto ? await t.mostrar(que, texto) : await t.traer(que)
     await loc.fill(iso)
-    await pausa(600)
+    await pausa(400)
     await page.evaluate(() => window.__tuto.limpiar())
     await pausa(despues)
     return loc
@@ -295,9 +296,9 @@ export function herramientas(page) {
   t.cartel = async (texto, { ms } = {}) => {
     await t.capa()
     await page.evaluate((x) => window.__tuto.cartel(x), texto)
-    await pausa(ms ?? tiempoDeLectura(texto) + 400)
+    await pausa(ms ?? tiempoDeLectura(texto) + 200)
     await page.evaluate(() => window.__tuto.limpiar())
-    await pausa(500)
+    await pausa(300)
   }
 
   /** Toca una pestaña de la barra de abajo. */
