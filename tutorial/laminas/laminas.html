@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Láminas del tutorial</title>
+<!--
+  Pantallas que no se pueden grabar desde la app: el menú de Safari, el
+  permiso de avisos del sistema y la pantalla de inicio. Son dibujos
+  genéricos (sin capturas ni íconos de Apple), con el cartel "Así se ve en
+  tu iPhone". Cada lámina tiene pasos: la escena llama a paso(n).
+-->
+<style>
+  @font-face { font-family: 'IBM Plex Sans'; font-weight: 400; src: url(../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2) format('woff2'); }
+  @font-face { font-family: 'IBM Plex Sans'; font-weight: 600; src: url(../../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-600-normal.woff2) format('woff2'); }
+  :root { --pagina: #efebe4; --papel: #fdfcf9; --borde: #e8e4db; --control: #d3cdc1; --tinta: #2b2925; --suave: #6b665d; --acento: #33658a; --claro: #e8f0f5; --positivo: #3a7652; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font-family: 'IBM Plex Sans', system-ui, sans-serif; background: #2f3a44; color: var(--tinta); overflow: hidden; }
+  .lamina { display: none; height: 100vh; flex-direction: column; }
+  .lamina.activa { display: flex; }
+  .faja { background: #ffd54a; color: #2b2925; font-weight: 600; font-size: 17px; text-align: center; padding: 10px 12px; letter-spacing: .2px; }
+  .pantalla { flex: 1; position: relative; margin: 14px 18px 18px; border-radius: 30px; background: #f4f4f4; overflow: hidden; border: 6px solid #12181d; }
+  .paso { display: none; position: absolute; inset: 0; flex-direction: column; }
+  .paso.activo { display: flex; }
+
+  /* Navegador genérico */
+  .barra-dir { margin: 12px 12px 6px; background: #e3e3e3; border-radius: 12px; padding: 10px 14px; font-size: 15px; color: #444; text-align: center; }
+  .web { flex: 1; margin: 0 12px; border-radius: 12px; background: var(--pagina); padding: 18px 16px; }
+  .web .marca { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 18px; }
+  .web .marca img { width: 38px; height: 38px; border-radius: 9px; }
+  .web .caja { margin-top: 18px; background: var(--papel); border: 1px solid var(--borde); border-radius: 10px; padding: 14px; }
+  .web .campo { height: 34px; border: 1px solid var(--control); border-radius: 8px; margin: 6px 0 12px; background: #fff; }
+  .web .rot { font-size: 12px; color: var(--suave); }
+  .web .boton { background: var(--acento); color: #fff; border-radius: 8px; text-align: center; padding: 9px; font-weight: 600; font-size: 14px; }
+  .herramientas { display: flex; justify-content: space-around; align-items: center; padding: 12px 8px 18px; background: #efefef; border-top: 1px solid #ddd; }
+  .herramientas .ic { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; color: #6a6a6a; }
+  .herramientas svg { width: 26px; height: 26px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #compartir { color: #2f6fb3; }
+
+  /* Hoja de opciones genérica */
+  .velo { position: absolute; inset: 0; background: rgba(0,0,0,.25); }
+  .hoja { position: absolute; left: 0; right: 0; bottom: 0; background: #f2f2f2; border-radius: 18px 18px 0 0; padding: 12px 12px 22px; }
+  .hoja .asa { width: 40px; height: 5px; border-radius: 3px; background: #c8c8c8; margin: 0 auto 12px; }
+  .hoja .titulo-app { display: flex; gap: 10px; align-items: center; padding: 6px 6px 12px; font-size: 15px; }
+  .hoja .titulo-app img { width: 40px; height: 40px; border-radius: 9px; }
+  .hoja .titulo-app small { display: block; color: #777; font-size: 12px; }
+  .grupo { background: #fff; border-radius: 12px; overflow: hidden; margin-top: 10px; }
+  .fila { padding: 14px 16px; font-size: 17px; border-bottom: 1px solid #e6e6e6; display: flex; justify-content: space-between; }
+  .fila:last-child { border-bottom: 0; }
+  .fila .simbolo { width: 22px; height: 22px; border: 1.8px solid #555; border-radius: 5px; }
+
+  /* Agregar a inicio */
+  .encabezado-sist { display: flex; justify-content: space-between; align-items: center; padding: 16px 16px 10px; font-size: 17px; }
+  .encabezado-sist .accion { color: #2f6fb3; }
+  .encabezado-sist .accion.fuerte { font-weight: 600; }
+  .tarjeta-inicio { margin: 10px 14px; background: #fff; border-radius: 12px; padding: 14px; display: flex; gap: 14px; align-items: center; }
+  .tarjeta-inicio img { width: 60px; height: 60px; border-radius: 14px; }
+  .tarjeta-inicio .nombre { font-size: 18px; border-bottom: 1px solid #ddd; padding-bottom: 6px; }
+  .tarjeta-inicio .dir { color: #888; font-size: 13px; margin-top: 6px; }
+  .nota-sist { margin: 4px 22px; color: #777; font-size: 13px; }
+
+  /* Pantalla de inicio genérica */
+  .inicio { flex: 1; background: linear-gradient(160deg, #6e8fa8, #3f5a70); padding: 40px 22px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 22px 16px; align-content: start; }
+  .app { display: flex; flex-direction: column; align-items: center; gap: 6px; color: #fff; font-size: 12px; }
+  .app .cuadro { width: 60px; height: 60px; border-radius: 15px; background: rgba(255,255,255,.28); }
+  .app img { width: 60px; height: 60px; border-radius: 15px; }
+  .abriendo { flex: 1; display: flex; align-items: center; justify-content: center; background: var(--pagina); }
+  .abriendo img { width: 110px; height: 110px; border-radius: 26px; animation: crecer 1.2s ease-out; }
+  @keyframes crecer { from { transform: scale(.4); opacity: .3; } to { transform: none; opacity: 1; } }
+
+  /* Tarjetas de texto (cómo se crea la cuenta, transición) */
+  .texto { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 28px 24px; background: var(--pagina); color: var(--tinta); gap: 16px; }
+  .texto h2 { margin: 0 0 6px; font-size: 26px; line-height: 1.2; }
+  .texto .item { background: var(--papel); border: 1px solid var(--borde); border-radius: 14px; padding: 16px; display: flex; gap: 14px; font-size: 19px; line-height: 1.35; }
+  .texto .num { flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--acento); color: #fff; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+
+  /* Avisos */
+  .app-fondo { flex: 1; background: var(--pagina); padding: 16px 14px; }
+  .app-tarjeta { background: var(--papel); border: 1px solid var(--borde); border-radius: 10px; padding: 18px; }
+  .app-tarjeta h3 { margin: 0 0 10px; font-size: 20px; }
+  .app-tarjeta p { margin: 0; color: var(--suave); font-size: 15px; line-height: 1.4; }
+  .renglon { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; font-size: 16px; min-height: 44px; }
+  .casilla { width: 22px; height: 22px; border: 2px solid #777; border-radius: 4px; background: #fff; }
+  .casilla.marcada { background: var(--acento); border-color: var(--acento); position: relative; }
+  .casilla.marcada::after { content: ''; position: absolute; left: 6px; top: 1px; width: 6px; height: 12px; border: solid #fff; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+  .enlace { color: var(--acento); font-size: 14px; margin-top: 8px; display: inline-block; }
+  .dialogo { position: absolute; left: 34px; right: 34px; top: 36%; background: #f0f0f0; border-radius: 16px; text-align: center; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+  .dialogo .cuerpo { padding: 18px 16px; font-size: 16px; }
+  .dialogo .cuerpo b { display: block; margin-bottom: 6px; font-size: 17px; }
+  .dialogo .botones { display: flex; border-top: 1px solid #d6d6d6; }
+  .dialogo .botones div { flex: 1; padding: 13px; font-size: 17px; color: #2f6fb3; }
+  .dialogo .botones div + div { border-left: 1px solid #d6d6d6; font-weight: 600; }
+  .bloqueo { flex: 1; background: linear-gradient(170deg, #2e4152, #18232d); color: #fff; padding: 60px 16px; }
+  .hora { text-align: center; font-size: 62px; font-weight: 300; }
+  .fecha-b { text-align: center; font-size: 17px; opacity: .85; margin-bottom: 40px; }
+  .notif { background: rgba(255,255,255,.85); color: #222; border-radius: 16px; padding: 12px 14px; display: flex; gap: 12px; align-items: flex-start; }
+  .notif img { width: 38px; height: 38px; border-radius: 9px; }
+  .notif .t { font-weight: 600; font-size: 15px; }
+  .notif .c { font-size: 15px; }
+  .notif small { margin-left: auto; color: #666; font-size: 12px; }
+</style>
+</head>
+<body>
+
+<!-- 1. Acceso directo -->
+<div class="lamina" id="acceso">
+  <div class="faja">Así se ve en tu iPhone</div>
+  <div class="pantalla">
+    <div class="paso" data-paso="1">
+      <div class="barra-dir" id="direccion">la dirección que les pasaron</div>
+      <div class="web">
+        <div class="marca"><img src="../../public/icons/icon-192.png" alt=""> Cuentas de la familia</div>
+        <div class="caja"><div class="rot">Email</div><div class="campo"></div><div class="rot">Contraseña</div><div class="campo"></div><div class="boton">Entrar</div></div>
+      </div>
+      <div class="herramientas">
+        <div class="ic"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></div>
+        <div class="ic"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></div>
+        <div class="ic" id="compartir"><svg viewBox="0 0 24 24"><rect x="5" y="9" width="14" height="12" rx="2"/><path d="M12 3v11M8 7l4-4 4 4"/></svg></div>
+        <div class="ic"><svg viewBox="0 0 24 24"><path d="M4 5h7a2 2 0 0 1 2 2v13a3 3 0 0 0-3-3H4zM20 5h-7"/></svg></div>
+        <div class="ic"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg></div>
+      </div>
+    </div>
+    <div class="paso" data-paso="2">
+      <div class="barra-dir">la dirección que les pasaron</div>
+      <div class="web"></div>
+      <div class="velo"></div>
+      <div class="hoja">
+        <div class="asa"></div>
+        <div class="titulo-app"><img src="../../public/icons/icon-192.png" alt=""><span>Cuentas de la familia<small>la dirección de la app</small></span></div>
+        <div class="grupo"><div class="fila">Copiar <span class="simbolo"></span></div><div class="fila">Agregar a favoritos <span class="simbolo"></span></div></div>
+        <div class="grupo"><div class="fila" id="agregar-inicio">Agregar a inicio <span class="simbolo"></span></div><div class="fila">Buscar en la página <span class="simbolo"></span></div></div>
+      </div>
+    </div>
+    <div class="paso" data-paso="3">
+      <div class="encabezado-sist"><span class="accion">Cancelar</span><b>Agregar a inicio</b><span class="accion fuerte" id="agregar">Agregar</span></div>
+      <div class="tarjeta-inicio"><img src="../../public/icons/icon-192.png" alt=""><div style="flex:1"><div class="nombre">Cuentas</div><div class="dir">la dirección de la app</div></div></div>
+      <div class="nota-sist">Se agregará un ícono a la pantalla de inicio para entrar rápido a esta página.</div>
+    </div>
+    <div class="paso" data-paso="4">
+      <div class="inicio">
+        <div class="app"><div class="cuadro"></div>Fotos</div><div class="app"><div class="cuadro"></div>Cámara</div><div class="app"><div class="cuadro"></div>Mapas</div><div class="app"><div class="cuadro"></div>Clima</div>
+        <div class="app"><div class="cuadro"></div>Notas</div><div class="app"><div class="cuadro"></div>Reloj</div><div class="app"><div class="cuadro"></div>Música</div>
+        <div class="app" id="icono"><img src="../../public/icons/icon-192.png" alt="">Cuentas</div>
+      </div>
+    </div>
+    <div class="paso" data-paso="5">
+      <div class="abriendo"><img src="../../public/icons/icon-192.png" alt=""></div>
+    </div>
+  </div>
+</div>
+
+<!-- 2. Cómo se crea la cuenta -->
+<div class="lamina" id="alta">
+  <div class="faja">Antes de entrar</div>
+  <div class="pantalla">
+    <div class="paso activo" data-paso="1">
+      <div class="texto">
+        <h2>No hay que registrarse</h2>
+        <div class="item" id="alta-1"><span class="num">1</span><span>Quien administra la app crea la cuenta de la familia, con un mail y una contraseña.</span></div>
+        <div class="item" id="alta-2"><span class="num">2</span><span>No llega ningún mail ni hay que confirmar nada: les pasa los dos datos.</span></div>
+        <div class="item" id="alta-3"><span class="num">3</span><span>Los dos entran con esa misma cuenta, cada uno desde su celular.</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 13. Avisos al celular -->
+<div class="lamina" id="avisos">
+  <div class="faja">Así se ve en tu iPhone</div>
+  <div class="pantalla">
+    <div class="paso" data-paso="1">
+      <div class="app-fondo">
+        <div class="app-tarjeta">
+          <h3>Avisos al celular</h3>
+          <p>A la mañana avisa lo que vence en los próximos días (gastos fijos, resúmenes de tarjeta y cheques) y lo que se cargó solo. Se activa en cada celular o computadora.</p>
+          <div class="renglon" id="renglon-avisos"><span>Avisos en este dispositivo</span><span class="casilla" id="casilla"></span></div>
+          <a class="enlace" id="ver-aviso" style="visibility:hidden">Ver cómo se ve un aviso</a>
+        </div>
+      </div>
+    </div>
+    <div class="paso" data-paso="2">
+      <div class="app-fondo"><div class="app-tarjeta"><h3>Avisos al celular</h3><p>…</p></div></div>
+      <div class="velo"></div>
+      <div class="dialogo">
+        <div class="cuerpo"><b>“Cuentas” quiere enviarte notificaciones</b>Pueden ser alertas, sonidos o globos.</div>
+        <div class="botones"><div>No permitir</div><div id="permitir">Permitir</div></div>
+      </div>
+    </div>
+    <div class="paso" data-paso="3">
+      <div class="bloqueo">
+        <div class="hora">8:30</div>
+        <div class="fecha-b">miércoles 30 de diciembre</div>
+        <div class="notif" id="notificacion"><img src="../../public/icons/icon-192.png" alt=""><div><div class="t">Cuentas de la familia</div><div class="c">Vence mañana: Sueldo niñera. $ 520.000.</div></div><small>ahora</small></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Transición: de "el primer día" a "unas semanas después" -->
+<div class="lamina" id="semanas">
+  <div class="faja">Para seguir</div>
+  <div class="pantalla">
+    <div class="paso activo" data-paso="1">
+      <div class="texto">
+        <h2>Unas semanas después</h2>
+        <div class="item"><span class="num">→</span><span>Desde acá, la app con unas semanas de uso: gastos, ingresos, tarjetas y cheques ya cargados.</span></div>
+        <div class="item"><span class="num">→</span><span>Los nombres y los números son de ejemplo.</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function mostrar(id) {
+    for (const l of document.querySelectorAll('.lamina')) l.classList.toggle('activa', l.id === id)
+  }
+  window.paso = (n) => {
+    const l = document.querySelector('.lamina.activa')
+    for (const p of l.querySelectorAll('.paso')) p.classList.toggle('activo', p.dataset.paso === String(n))
+  }
+  window.marcarAvisos = () => {
+    document.getElementById('casilla').classList.add('marcada')
+    document.getElementById('ver-aviso').style.visibility = 'visible'
+  }
+  const id = location.hash.slice(1) || 'acceso'
+  mostrar(id)
+  if (!document.querySelector('.lamina.activa .paso.activo')) window.paso(1)
+</script>
+</body>
+</html>
