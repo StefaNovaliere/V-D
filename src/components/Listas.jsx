@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { Clock } from 'lucide-react'
 import { useStore, quienCargo } from '../store/useStore.js'
 import { agruparParaLista, textoDias, unaPorCompra } from '../lib/calculos.js'
 import { AREA } from '../lib/areas.js'
@@ -38,7 +39,8 @@ function avisoPendiente(mov) {
  * Lista de movimientos. En el celular, filas de dos renglones sin recortar
  * nada; en la computadora, una tabla con columnas.
  *   pendientes: compras con tarjeta y cheques del mes que cuentan en otro;
- *   se muestran el día en que se hicieron, en gris, y no suman al mes.
+ *   se muestran el día en que se hicieron, con el mismo signo y color que
+ *   cualquier gasto o ingreso, y un renglón que dice en qué mes cuentan.
  */
 export function ListaMovimientos({ movimientos, pendientes = [], limite, porDia = false, vacio = 'Todavía no hay movimientos en este mes.', sinArea = false }) {
   const categorias = useStore((s) => s.categorias)
@@ -62,7 +64,7 @@ export function ListaMovimientos({ movimientos, pendientes = [], limite, porDia 
   const monto = (f, className) => (f.clase === 'mis_cargas'
     ? <Monto valor={f.monto} saldo className={className} />
     : f.clase === 'pendiente'
-      ? <Monto valor={f.mov.monto} className={`${className} text-suave`} />
+      ? <Monto valor={f.mov.monto} tipo={f.mov.tipo} className={className} />
       : <Monto valor={f.mov.monto} tipo={f.mov.tipo} className={className} />)
 
   return (
@@ -84,7 +86,7 @@ export function ListaMovimientos({ movimientos, pendientes = [], limite, porDia 
                     {primera}{d.quien ? `${primera ? ' (' : ''}${d.quien}${primera ? ')' : ''}` : ''}
                   </span>
                   {d.extras.length > 0 && <span className="block break-words text-chico text-suave">{d.extras.join(', ')}</span>}
-                  {f.clase === 'pendiente' && <span className="block break-words text-chico text-acento">{avisoPendiente(f.mov)}</span>}
+                  {f.clase === 'pendiente' && <span className="block break-words text-chico text-suave"><Clock size={12} aria-hidden="true" className="mr-1 inline align-[-1px]" />{avisoPendiente(f.mov)}</span>}
                 </span>
                 {monto(f, 'shrink-0')}
               </Link>
@@ -115,7 +117,7 @@ export function ListaMovimientos({ movimientos, pendientes = [], limite, porDia 
                 <td className="w-full max-w-0 px-3 py-2">
                   <Link to={destino(f)} className="block break-words">{titulo(f)}</Link>
                   {d.extras.length > 0 && <span className="block text-chico text-suave">{d.extras.join(', ')}</span>}
-                  {f.clase === 'pendiente' && <span className="block text-chico text-acento">{avisoPendiente(f.mov)}</span>}
+                  {f.clase === 'pendiente' && <span className="block text-chico text-suave"><Clock size={12} aria-hidden="true" className="mr-1 inline align-[-1px]" />{avisoPendiente(f.mov)}</span>}
                 </td>
                 {!sinArea && <td className="min-w-[6rem] px-3 py-2">{area(f)}</td>}
                 <td className="min-w-[8rem] px-3 py-2">{d.medio}</td>
@@ -130,17 +132,21 @@ export function ListaMovimientos({ movimientos, pendientes = [], limite, porDia 
   )
 }
 
+/** Lo que vence en una semana o menos apura: se marca en color. */
+export const APURA_DIAS = 7
+const colorDeDias = (dias) => (dias < 0 ? 'text-negativo' : dias <= APURA_DIAS ? 'text-aviso' : 'text-suave')
+
 /** Cuánto falta, en palabras; en color solo cuando apura. */
-export function Faltan({ dias, limite = 7 }) {
+export function Faltan({ dias, limite = APURA_DIAS }) {
   if (dias > limite) return null
-  return <span className={dias < 0 ? 'text-negativo' : 'text-aviso'}>{textoDias(dias)}</span>
+  return <span className={colorDeDias(dias)}>{textoDias(dias)}</span>
 }
 
 /**
  * Vencimientos: fecha, qué es y cuánto, con el monto en columna a la derecha.
  * Tocar la fila abre el detalle; `onPagar` agrega el botón en la misma fila.
  */
-export function ListaVencimientos({ vencimientos, onElegir, onPagar, mostrarDias = 7, vacio = 'No hay nada por vencer.' }) {
+export function ListaVencimientos({ vencimientos, onElegir, onPagar, mostrarDias = APURA_DIAS, vacio = 'No hay nada por vencer.' }) {
   if (!vencimientos.length) return <Vacio>{vacio}</Vacio>
   return (
     <ul className="divide-y divide-borde">
@@ -148,7 +154,7 @@ export function ListaVencimientos({ vencimientos, onElegir, onPagar, mostrarDias
         const segunda = [v.subtitulo ?? AREA[v.area].nombre, v.automatico ? 'se anota solo' : v.detalle && !v.patente ? v.detalle : null].filter(Boolean).join(' · ')
         const cuerpo = (
           <>
-            <span className="num w-11 shrink-0 pt-0.5 text-chico text-suave">{diaMes(v.proximo_vencimiento)}</span>
+            <span className={`num w-11 shrink-0 pt-0.5 text-chico ${v.dias <= APURA_DIAS ? `font-semibold ${colorDeDias(v.dias)}` : 'text-suave'}`}>{diaMes(v.proximo_vencimiento)}</span>
             <span className="min-w-0 flex-1">
               <span className="block break-words">{v.concepto}{v.patente ? `, ${v.patente}` : ''}</span>
               <span className="block break-words text-chico text-suave">{segunda}</span>
