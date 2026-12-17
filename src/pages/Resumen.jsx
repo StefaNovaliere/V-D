@@ -255,7 +255,7 @@ export default function Resumen() {
 
   return (
     <>
-      <Encabezado titulo="Resumen de la familia" mesComoTitulo />
+      <Encabezado titulo="Resumen de la familia" tituloCelular="Resumen" />
       <div className="space-y-4 px-3 py-3 md:px-10 md:py-0">
         <RenglonGuia />
         {FUNCIONES.monotributo && mono && (mono.estado === 'cerca' || mono.estado === 'superado') && (

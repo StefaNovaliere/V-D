@@ -245,15 +245,15 @@ export default function Sueldos() {
         titulo="Sueldos"
         conMes={false}
         acciones={<button type="button" className="boton-secundario" onClick={() => setNueva(true)}><Plus size={18} /> Agregar persona</button>}
+        accionesCelular={<button type="button" className="boton-fantasma px-2" onClick={() => setNueva(true)}><Plus size={16} /> Agregar</button>}
       />
-      <div className="space-y-4 px-4 py-4 md:px-10 md:py-0">
+      <div className="space-y-4 px-3 py-3 md:px-10 md:py-0">
         <div className="flex items-center justify-between gap-3">
           <Chips
             opciones={[{ valor: 'activas', nombre: 'Trabajando' }, { valor: 'todas', nombre: 'Todas' }]}
             valor={filtro}
             onCambio={setFiltro}
           />
-          <button type="button" className="boton-fantasma px-2 md:hidden" onClick={() => setNueva(true)}><Plus size={16} /> Agregar</button>
         </div>
         {visibles.length ? (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6">

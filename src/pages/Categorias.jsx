@@ -120,7 +120,7 @@ export default function Categorias() {
   return (
     <>
       <Encabezado titulo="Categorías" volver="/ajustes" conMes={false} />
-      <div className="space-y-4 px-4 py-4 md:max-w-2xl md:px-10 md:py-0">
+      <div className="space-y-4 px-3 py-3 md:max-w-2xl md:px-10 md:py-0">
         <p className="text-base text-suave">
           Son los rubros en los que se ordenan los gastos y los ingresos. Agreguen los que usen y escondan (con el ojo) los que no.
           Las categorías de los camiones no aparecen acá: llegan solas desde Mis Cargas.

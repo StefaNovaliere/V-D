@@ -1,9 +1,10 @@
+import { useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { AlignLeft, CalendarDays, ChartNoAxesColumn, Plus, Wallet } from 'lucide-react'
+import { AlignLeft, CalendarDays, ChartNoAxesColumn, ChevronRight, Ellipsis, Plus, Wallet } from 'lucide-react'
 import { FUNCIONES } from '../lib/funciones.js'
 import { useStore } from '../store/useStore.js'
 import { AREA } from '../lib/areas.js'
-import { PuntoArea } from './ui.jsx'
+import { Hoja, PuntoArea } from './ui.jsx'
 
 const enlaceLateral = ({ isActive }) =>
   `flex items-center rounded-lg px-3 py-2 text-base ${
@@ -50,11 +51,24 @@ function BarraLateral() {
 const enlaceInferior = ({ isActive }) =>
   `flex min-w-0 flex-col items-center gap-1 pt-2.5 pb-2 text-[12px] leading-4 ${isActive ? 'font-semibold text-acento' : 'text-suave'}`
 
+/** Lo que no entra en la barra del celular: se abre desde "Más". */
+const MAS = [
+  { a: '/cheques', nombre: 'Cheques' },
+  { a: '/sueldos', nombre: 'Sueldos' },
+  FUNCIONES.resumenAnual && { a: '/anual', nombre: 'Resumen anual' },
+  FUNCIONES.porCobrar && { a: '/por-cobrar', nombre: 'Por cobrar' },
+  FUNCIONES.deducibles && { a: '/deducibles', nombre: 'Deducibles' },
+  FUNCIONES.monotributo && { a: '/monotributo', nombre: 'Monotributo' },
+  { a: '/ajustes', nombre: 'Ajustes' },
+].filter(Boolean)
+const RUTAS_DE_MAS = [...MAS.map((m) => m.a), '/categorias', '/primeros-pasos']
+
 /**
- * En el celular: cuatro secciones y, en el medio, el botón de cargar, que es
- * lo que más se usa y tiene que estar siempre en el mismo lugar.
+ * En el celular: las secciones de todos los días, el botón de cargar (lo que
+ * más se usa, siempre en el mismo lugar) y "Más" para el resto.
  */
 function BarraInferior() {
+  const [mas, setMas] = useState(false)
   const { pathname, search } = useLocation()
   // Si están mirando un área o una cuenta, la carga arranca con eso elegido.
   const filtrada = pathname === '/movimientos' ? new URLSearchParams(search).get('area') : null
@@ -63,24 +77,36 @@ function BarraInferior() {
   const destino = area ? `/nuevo?area=${area}` : cuenta ? `/nuevo?cuenta=${cuenta}` : '/nuevo'
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-[1fr_1fr_auto_1fr_1fr] items-start border-t border-borde bg-papel safe-bottom md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-[1fr_1fr_auto_1fr_1fr_1fr] items-start border-t border-borde bg-papel safe-bottom md:hidden"
       aria-label="Secciones"
     >
       <NavLink to="/" end className={(p) => enlaceInferior({ isActive: p.isActive || pathname.startsWith('/area/') })}>
         <ChartNoAxesColumn size={20} strokeWidth={1.8} /> Inicio
       </NavLink>
       <NavLink to="/movimientos" className={enlaceInferior}>
-        <AlignLeft size={20} strokeWidth={1.8} /> <span className="min-[360px]:hidden">Movim.</span><span className="hidden min-[360px]:inline">Movimientos</span>
+        <AlignLeft size={20} strokeWidth={1.8} /> <span className="min-[430px]:hidden">Movim.</span><span className="hidden min-[430px]:inline">Movimientos</span>
       </NavLink>
       <Link to={destino} className="mx-1 mt-1.5 flex h-12 w-12 items-center justify-center rounded-lg bg-acento text-white" aria-label="Cargar un gasto o un ingreso">
         <Plus size={28} />
       </Link>
-      <NavLink to="/cuentas" className={(p) => enlaceInferior({ isActive: p.isActive || pathname.startsWith('/cuenta/') || pathname === '/cheques' })}>
+      <NavLink to="/cuentas" className={(p) => enlaceInferior({ isActive: p.isActive || pathname.startsWith('/cuenta/') })}>
         <Wallet size={20} strokeWidth={1.8} /> Cuentas
       </NavLink>
       <NavLink to="/vencimientos" className={enlaceInferior}>
-        <CalendarDays size={20} strokeWidth={1.8} /> <span className="min-[360px]:hidden">Vence</span><span className="hidden min-[360px]:inline">Vencimientos</span>
+        <CalendarDays size={20} strokeWidth={1.8} /> Vence
       </NavLink>
+      <button type="button" onClick={() => setMas(true)} className={enlaceInferior({ isActive: RUTAS_DE_MAS.some((r) => pathname.startsWith(r)) })}>
+        <Ellipsis size={20} strokeWidth={1.8} /> Más
+      </button>
+      <Hoja abierta={mas} onCerrar={() => setMas(false)} titulo="Más">
+        <nav className="divide-y divide-borde" aria-label="Más secciones">
+          {MAS.map((m) => (
+            <Link key={m.a} to={m.a} onClick={() => setMas(false)} className="flex min-h-[3rem] items-center justify-between text-base">
+              {m.nombre} <ChevronRight size={18} className="text-suave" />
+            </Link>
+          ))}
+        </nav>
+      </Hoja>
     </nav>
   )
 }

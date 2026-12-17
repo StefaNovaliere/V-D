@@ -158,7 +158,7 @@ export default function PrimerosPasos() {
   return (
     <>
       <Encabezado titulo="Primeros pasos" volver="/" conMes={false} />
-      <div className="space-y-4 px-4 py-4 md:max-w-3xl md:px-10 md:py-0">
+      <div className="space-y-4 px-3 py-3 md:max-w-3xl md:px-10 md:py-0">
         <Tarjeta className="p-5">
           <p className="text-base text-suave">
             Para arrancar, la app necesita saber con qué cuentas y tarjetas se manejan. Lo cargan ustedes, a su ritmo:

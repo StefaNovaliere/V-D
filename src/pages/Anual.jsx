@@ -61,7 +61,7 @@ export default function Anual() {
   return (
     <>
       <Encabezado titulo="Resumen anual" tituloCelular="Resumen anual" conMes={false} />
-      <div className="space-y-4 px-4 py-4 md:space-y-6 md:px-10 md:py-0">
+      <div className="space-y-4 px-3 py-3 md:space-y-6 md:px-10 md:py-0">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Chips
             opciones={[anioActual - 2, anioActual - 1, anioActual].map((a) => ({ valor: a, nombre: String(a) }))}

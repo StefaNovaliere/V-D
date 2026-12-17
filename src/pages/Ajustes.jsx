@@ -335,7 +335,7 @@ export default function Ajustes() {
   return (
     <>
       <Encabezado titulo="Ajustes" conMes={false} />
-      <div className="grid grid-cols-1 gap-4 px-4 py-4 md:grid-cols-2 md:gap-6 md:px-10 md:py-0">
+      <div className="grid grid-cols-1 gap-4 px-3 py-3 md:grid-cols-2 md:gap-6 md:px-10 md:py-0">
         <div className="space-y-4 md:space-y-6">
           <Tarjeta className="px-5">
             <ul className="divide-y divide-borde">
