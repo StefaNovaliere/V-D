@@ -162,7 +162,9 @@ corriendo los scripts dos veces seguidas.
 - Del plan de `docs/CALIDAD.md`: integración continua, pasar las pruebas de
   Playwright al repo, tests del store, `CHANGELOG` y versión 1.0.0, monitoreo
   y respaldo de la base, aviso de privacidad.
-- Seguridad: `vercel.json` ya tiene cabeceras (CSP estricta incluida). Si se
+- Seguridad: `npm audit --omit=dev` da 0. `xlsx` se instala desde el servidor
+  de SheetJS (`cdn.sheetjs.com`), que es donde publica las versiones
+  corregidas. `vercel.json` ya tiene cabeceras (CSP estricta incluida). Si se
   suma un servicio externo, hay que agregar su host a la CSP o el navegador lo
   bloquea.
 - Técnicos: `useStore.js` pasa las 1.200 líneas y `NuevoMovimiento.jsx` las
