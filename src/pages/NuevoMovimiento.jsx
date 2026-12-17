@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ChevronDown } from 'lucide-react'
-import { useStore, quienCargo } from '../store/useStore.js'
+import { useStore } from '../store/useStore.js'
 import { AREA, AREAS_CON_INGRESOS, AREAS_DE_CARGA } from '../lib/areas.js'
 import { fechaCorta, hoy, nombreMes, sumarMeses, tituloMes } from '../lib/fechas.js'
 import { formatearEntrada, leerMonto, montoAEntrada, plata, plataExacta } from '../lib/formato.js'
-import { Chips, Interruptor, Monto, Rotulo, Segmentado, Tarjeta } from '../components/ui.jsx'
+import { Chips, Interruptor, Monto, Rotulo, Segmentado } from '../components/ui.jsx'
 import Comprobantes from '../components/Comprobantes.jsx'
+import DetalleMovimiento from '../components/DetalleMovimiento.jsx'
 import { Reparto, SelectorMedio } from '../components/Medios.jsx'
 import { recientesParaRepetir, usoDeCategorias } from '../lib/calculos.js'
 import { esTarjeta, partesDeReparto, planDeCuotas, repartoValido, resumenDe, resumenVigente } from '../lib/cuentas.js'
@@ -64,6 +65,20 @@ export default function NuevoMovimiento() {
       </div>
     )
   }
+  // Si se entró directo (sin historial dentro de la app), volver atrás
+  // sacaría a la persona de la app.
+  const directo = ubicacion.key === 'default'
+  if (existente && (existente.origen === 'mis_cargas' || params.get('editar') !== '1')) {
+    const volver = () => (directo ? navegar('/movimientos') : navegar(-1))
+    return (
+      <DetalleMovimiento
+        mov={existente}
+        alVolver={volver}
+        alBorrar={volver}
+        alEditar={() => navegar(`/movimiento/${existente.id}?editar=1`)}
+      />
+    )
+  }
   return (
     <Formulario
       key={existente?.id ?? 'nuevo'}
@@ -73,9 +88,11 @@ export default function NuevoMovimiento() {
       cuentaInicial={params.get('cuenta')}
       conChequeInicial={params.get('cheque') === '1'}
       compraAnterior={params.get('anterior') === '1'}
-      // Si se entró directo (sin historial dentro de la app), volver atrás
-      // sacaría a la persona de la app: va al resumen.
-      alTerminar={() => (ubicacion.key === 'default' ? navegar('/') : navegar(-1))}
+      // Al editar se vuelve a la ficha; al cargar, a donde estaban.
+      alTerminar={() => {
+        if (!directo) navegar(-1)
+        else navegar(existente ? `/movimiento/${existente.id}` : '/', { replace: true })
+      }}
     />
   )
 }
@@ -84,14 +101,11 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
   const categorias = useStore((s) => s.categorias)
   const conceptos = useStore((s) => s.conceptos)
   const personas = useStore((s) => s.personas)
-  const miembros = useStore((s) => s.miembros)
-  const perfiles = useStore((s) => s.perfiles)
   const movimientos = useStore((s) => s.movimientos)
   const cuentas = useStore((s) => s.cuentas)
   const saldos = useStore((s) => s.saldos)
   const configuracion = useStore((s) => s.configuracion)
   const guardarMovimiento = useStore((s) => s.guardarMovimiento)
-  const borrarMovimiento = useStore((s) => s.borrarMovimiento)
   const crearCategoria = useStore((s) => s.crearCategoria)
   const subirComprobantes = useStore((s) => s.subirComprobantes)
   const avisar = useStore((s) => s.avisar)
@@ -147,12 +161,10 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
   const [nuevaCategoria, setNuevaCategoria] = useState(null) // null = cerrado, texto = escribiendo
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState(null)
-  const [confirmarBorrado, setConfirmarBorrado] = useState(false)
   const [masOpciones, setMasOpciones] = useState(editando)
   const [todasCategorias, setTodasCategorias] = useState(false)
   const montoRef = useRef(null)
 
-  const soloLectura = existente?.origen === 'mis_cargas'
   const cuenta = cuentas.find((c) => c.id === medio.cuentaId) ?? null
   const tarjeta = !medio.cheque && esTarjeta(cuenta) ? cuenta : null
   const enDolares = moneda === 'USD'
@@ -262,6 +274,7 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
 
   function elegirCategoria(idCat) {
     setCategoriaId(idCat)
+    setError(null)
     const cat = categorias.find((c) => c.id === idCat)
     // El concepto deducible se sugiere según la categoría; se puede cambiar.
     if (!editando || !conceptoId) setConceptoId(cat?.concepto_deducible_id ?? null)
@@ -351,23 +364,9 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
     }
   }
 
-  async function borrar(todo) {
-    setGuardando(true)
-    try {
-      await borrarMovimiento(existente, { todo })
-      avisar(existente.cheque_id ? 'Cheque borrado' : todo ? 'Borrado completo' : 'Movimiento borrado')
-      alTerminar()
-    } catch (err) {
-      setError(err.message)
-      setGuardando(false)
-    }
-  }
-
   const titulo = editando
     ? (tipo === 'gasto' ? 'Editar gasto' : 'Editar ingreso')
     : (tipo === 'gasto' ? 'Nuevo gasto' : 'Nuevo ingreso')
-
-  if (soloLectura) return <DetalleMisCargas mov={existente} categoria={categoria} alVolver={alTerminar} />
 
   const simbolo = enDolares ? 'US$' : '$'
   // El Plan Z es de Naranja: se ofrece solo en esas tarjetas.
@@ -388,9 +387,10 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
 
   return (
     <div className="min-h-screen bg-papel md:min-h-0 md:px-10 md:py-8">
-      <form onSubmit={guardar} className="mx-auto md:max-w-xl">
-        <header className="sticky top-0 z-30 grid grid-cols-[1fr_auto_1fr] items-center border-b border-control bg-papel px-4 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] md:static md:mb-6 md:border-0 md:p-0">
-          <button type="button" onClick={alTerminar} className="mr-2 min-h-[2.75rem] justify-self-start text-base text-suave">Cancelar</button>
+      {/* El aviso de lo que falta se va apenas se corrige algo: si quedara, parecería que sigue mal. */}
+      <form onSubmit={guardar} onInput={() => error && setError(null)} className="mx-auto md:max-w-xl">
+        <header className="sticky top-0 z-30 grid min-h-[3.5rem] grid-cols-[1fr_auto_1fr] items-center border-b border-borde bg-papel px-3 pt-[env(safe-area-inset-top)] md:static md:mb-6 md:min-h-0 md:border-0 md:p-0">
+          <button type="button" onClick={alTerminar} className="mr-2 min-h-[2.75rem] justify-self-start px-2 text-base text-suave">Cancelar</button>
           {editando ? <h1 className="text-titulo font-semibold md:text-cifra">{titulo}</h1> : (
             <>
               <h1 className="sr-only">{titulo}</h1>
@@ -776,12 +776,6 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
             )}
           </div>
 
-          {editando && (
-            <p className="text-chico text-suave">
-              {existente.creado_por ? `Lo cargó ${quienCargo(existente, miembros, perfiles) ?? 'alguien del hogar'}` : 'Se cargó solo'} el {fechaCorta(hoy(new Date(existente.created_at)))}.
-            </p>
-          )}
-
           <div className="sticky bottom-0 z-20 -mx-4 space-y-2 border-t border-control bg-papel px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 md:static md:mx-0 md:border-0 md:bg-transparent md:p-0">
           {error && <p role="alert" className="rounded-xl px-4 py-3 text-base text-negativo">{error}</p>}
 
@@ -791,48 +785,8 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
 
           </div>
 
-          {editando && (
-            confirmarBorrado ? (
-              <div className="space-y-2">
-                {existente.cheque_id ? (
-                  <button type="button" className="boton-peligro w-full" onClick={() => borrar(false)} disabled={guardando}>{existente.tipo === 'ingreso' ? 'Sí, borrar el cheque y su ingreso' : 'Sí, borrar el cheque y lo que pagó'}</button>
-                ) : (
-                  <>
-                    <button type="button" className="boton-peligro w-full" onClick={() => borrar(false)} disabled={guardando}>
-                      {existente.compra_id ? 'Borrar solo esta cuota' : existente.grupo_id ? 'Borrar solo esta parte' : 'Sí, borrar'}
-                    </button>
-                    {(existente.compra_id || existente.grupo_id) && (
-                      <button type="button" className="boton-peligro w-full" onClick={() => borrar(true)} disabled={guardando}>
-                        {existente.compra_id ? 'Borrar la compra entera, con todas sus cuotas (también las de resúmenes que ya pasaron)' : 'Borrar el gasto entero, en todas las áreas'}
-                      </button>
-                    )}
-                  </>
-                )}
-                <button type="button" className="boton-secundario w-full" onClick={() => setConfirmarBorrado(false)}>No, dejarlo</button>
-              </div>
-            ) : (
-              <button type="button" className="boton-peligro w-full" onClick={() => setConfirmarBorrado(true)}>Borrar movimiento</button>
-            )
-          )}
         </div>
       </form>
-    </div>
-  )
-}
-
-function DetalleMisCargas({ mov, categoria, alVolver }) {
-  return (
-    <div className="mx-auto px-5 py-6 md:max-w-xl md:px-10 md:py-8">
-      <button type="button" onClick={alVolver} className="text-suave">Volver</button>
-      <Tarjeta className="mt-4 p-6">
-        <Rotulo>Desde Mis Cargas</Rotulo>
-        <h1 className="mt-2 text-titulo font-semibold">{mov.patente ?? 'Camión'}</h1>
-        <Monto valor={mov.monto} tipo={mov.tipo} className="mt-2 block text-cifra font-semibold" />
-        <p className="mt-3 text-suave">{categoria?.nombre} · {mov.nota} · cierre del {fechaCorta(mov.fecha)}</p>
-        <p className="mt-4 text-base text-suave">
-          Este número viene de Mis Cargas y se actualiza solo. Para cambiarlo, corregí los viajes allá.
-        </p>
-      </Tarjeta>
     </div>
   )
 }
