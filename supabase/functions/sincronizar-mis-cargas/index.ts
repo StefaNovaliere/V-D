@@ -30,6 +30,8 @@ const responder = (cuerpo: unknown, status = 200) =>
   });
 
 const MES = /^\d{4}-(0[1-9]|1[0-2])$/;
+// https://<proyecto>.supabase.co/functions/v1/<función>, sin nada más.
+const URL_MIS_CARGAS = /^https:\/\/[a-z0-9]+\.supabase\.co\/functions\/v1\/[A-Za-z0-9_-]+$/;
 const MAX_MESES = 24;
 
 // Meses como 'aaaa-mm', con aritmética entera: nada de Date en hora local.
@@ -127,6 +129,14 @@ Deno.serve(async (req) => {
   const { data: conexion } = await admin
     .from("mis_cargas_conexion").select("url, token").eq("household_id", hogar).maybeSingle();
   if (!conexion) return responder({ error: "Falta conectar Mis Cargas en Ajustes." }, 400);
+  // Solo se llama a una Edge Function de Supabase (la de Mis Cargas): una
+  // dirección cualquiera haría que este servidor le pida cosas a otro sitio
+  // en nombre de quien la cargó. La misma regla está en la base
+  // (12_seguridad.sql); esta cubre una dirección guardada antes de esa regla.
+  if (!URL_MIS_CARGAS.test(conexion.url)) {
+    await registrar(false, "Dirección de Mis Cargas no permitida");
+    return responder({ error: "La dirección de Mis Cargas no es válida. Volvé a cargarla en Ajustes." }, 400);
+  }
 
   // 4. Consultar Mis Cargas
   let datos: RespuestaMisCargas;
@@ -137,6 +147,8 @@ Deno.serve(async (req) => {
     const r = await fetch(destino, {
       headers: { Authorization: `Bearer ${conexion.token}` },
       signal: AbortSignal.timeout(20000),
+      // Una redirección podría mandar el token a otro sitio.
+      redirect: "error",
     });
     if (r.status === 401 || r.status === 403) {
       await registrar(false, "Mis Cargas rechazó el token");
