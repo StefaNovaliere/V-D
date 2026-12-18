@@ -16,6 +16,7 @@ import Anual from './pages/Anual.jsx'
 import PorCobrar from './pages/PorCobrar.jsx'
 import Entrar from './pages/Entrar.jsx'
 import ElegirPerfil from './pages/ElegirPerfil.jsx'
+import ElegirContrasena from './pages/ElegirContrasena.jsx'
 import Cuentas from './pages/Cuentas.jsx'
 import Cuenta from './pages/Cuenta.jsx'
 import Cheques from './pages/Cheques.jsx'
@@ -59,6 +60,7 @@ export default function App() {
   }
 
   if (estado === 'sin_sesion') return <Entrar />
+  if (estado === 'elegir_contrasena') return <ElegirContrasena />
   if (estado === 'elegir_perfil') return <ElegirPerfil />
   if (estado === 'sin_hogar') {
     return (

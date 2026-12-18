@@ -13,9 +13,10 @@
 
 - [ ] Crear el proyecto (región São Paulo, la más cercana).
 - [ ] Authentication → Sign In / Providers → **desactivar "Allow new users to
-      sign up"**. Las cuentas las creás vos; así nadie se registra solo.
-- [ ] Authentication → Users → Add user (con "Auto Confirm User"), una para
-      cada uno.
+      sign up"**. Así nadie se registra solo; a ellos los invitás por mail y
+      eligen su contraseña (ver "Que elijan su propia contraseña", al final).
+- [ ] Invitar a cada uno por mail, como dice esa sección (primero hay que
+      configurar el SMTP).
 - [ ] SQL Editor: correr `supabase/01_esquema.sql`, `02_rls.sql`,
       `03_datos_iniciales.sql` y `04_mis_cargas.sql`, en ese orden.
 - [ ] Editar los dos emails y los nombres en `05_crear_hogar.sql` y correrlo.
@@ -58,7 +59,8 @@
 
 ## 6. Entrega a la familia
 
-- [ ] Pasarles el link y sus contraseñas.
+- [ ] Pasarles el link de la app. La contraseña la eligen ellos desde el mail
+      de invitación: no hace falta (ni conviene) que la sepas.
 - [ ] Instalarla en los dos celulares: en Android, Chrome → "Agregar a la
       pantalla principal"; en iPhone, Safari → Compartir → "Agregar a
       inicio".
@@ -219,8 +221,9 @@ La forma recomendada de que entren los clientes. Reemplaza a la de
 `VITE_PERFILES` de más arriba (que sigue funcionando, pero no hace falta).
 
 - [ ] SQL Editor: correr `supabase/09_perfiles.sql`.
-- [ ] Authentication → Users → Add user: crear la cuenta con el mail real de
-      uno de ellos y una contraseña, con "Auto Confirm User".
+- [ ] Invitar el mail de la cuenta (el de uno de ellos, o uno compartido de la
+      familia) como dice "Que elijan su propia contraseña", al final. Quien
+      abra el mail elige la contraseña y se la pasa al otro.
 - [ ] SQL Editor: correr `supabase/05_crear_hogar.sql` con ese mail (y el tuyo
       en la misma lista, para que quede en el mismo hogar que ya existe).
 - [ ] Entrar a la app con esa cuenta → Ajustes → "Quiénes usan esta cuenta" →
@@ -290,3 +293,77 @@ pases fija, datos según el tipo de cuenta y pago de tarjeta con resumen.
       up" desactivado.
 - [ ] Verificación en dos pasos en las cuentas de GitHub, Vercel y Supabase (y
       en el mail con el que se entra a cada una).
+
+# Que elijan su propia contraseña (invitación por mail)
+
+Vos no tenés que saber su contraseña. Los invitás con su mail desde Supabase,
+les llega un link, abren la app y ahí eligen la contraseña. Si un día se la
+olvidan, en la pantalla de entrada tocan "¿Te olvidaste la contraseña?" y se
+la cambian solos, también por mail.
+
+El registro queda cerrado ("Allow new users to sign up" apagado): eso solo
+bloquea que alguien se cree una cuenta desde afuera. La invitación y el mail
+de "olvidé la contraseña" siguen funcionando.
+
+## 1. Un servidor de correo propio (SMTP) — sin esto no les llega nada
+
+El correo que trae Supabase solo manda mails a los miembros del equipo de tu
+organización en Supabase, con un límite muy bajo por hora. A ellos les
+fallaría con "Email address not authorized".
+
+- [ ] Elegir con qué mandar los mails. Cualquiera de estas sirve en el plan
+      gratis de Supabase:
+      - Una cuenta de Gmail con verificación en dos pasos y una "contraseña de
+        aplicación" (Cuenta de Google → Seguridad → Contraseñas de
+        aplicaciones). Servidor `smtp.gmail.com`, puerto `587`, usuario: el
+        mail de Gmail, contraseña: la de aplicación.
+      - Un servicio de envío de mails con plan gratuito. Si tenés un dominio
+        propio, conviene usarlo como remitente para que no caiga en spam.
+- [ ] Supabase → Authentication → Emails → SMTP Settings → activar "Enable
+      custom SMTP" y completar: remitente (por ejemplo "Cuentas de la
+      familia"), mail del remitente, servidor, puerto, usuario y contraseña.
+- La contraseña del SMTP queda guardada en Supabase: no va en el código ni en
+  el repo.
+
+## 2. Que el link vuelva a la app
+
+- [ ] Authentication → URL Configuration → **Site URL**: la dirección de la
+      app en Vercel (la que abren en el celular).
+- [ ] En **Redirect URLs**, agregar esa misma dirección. Es a donde vuelve el
+      link de "¿Te olvidaste la contraseña?".
+
+## 3. Los mails en castellano (opcional, recomendado)
+
+Authentication → Emails → Templates. Dejá el link como está
+(`{{ .ConfirmationURL }}`) y cambiá el texto:
+
+- **Invite user** — asunto: `Te invitaron a Cuentas de la familia`.
+  Cuerpo: `Tocá este link desde tu celular para elegir tu contraseña:` y el
+  link.
+- **Reset Password** — asunto: `Elegí una contraseña nueva`. Cuerpo:
+  `Pediste cambiar la contraseña de Cuentas de la familia. Tocá este link
+  desde tu celular para elegir una nueva:` y el link. `Si no lo pediste,
+  ignorá este mail.`
+
+## 4. Invitar
+
+- [ ] Authentication → Users → Add user → **Send invitation** → el mail de la
+      cuenta. Con una sola cuenta para la pareja (la forma recomendada) se
+      invita un solo mail; si cada uno va a tener la suya, uno por persona.
+- [ ] SQL Editor: correr `supabase/05_crear_hogar.sql` con ese mail (y el tuyo
+      en la misma lista, si ya tenés un hogar armado). El usuario ya existe
+      desde que lo invitaste, aunque todavía no haya abierto el mail.
+- [ ] Avisarles que les llegó un mail: lo abren **en el celular**, tocan el
+      link, eligen la contraseña ("Elegí tu contraseña") y entran.
+- El link vence (por defecto a las 24 horas) y sirve una sola vez. Si se les
+  venció, la app se lo dice: pueden pedir otro ellos mismos con "¿Te olvidaste
+  la contraseña?", o se los reenviás desde Authentication → Users.
+
+## 5. Probarlo antes de dárselo
+
+- [ ] Invitar un mail tuyo que no esté en el equipo de Supabase (así se
+      prueba el SMTP de verdad), abrir el link, elegir una contraseña y entrar.
+- [ ] Salir y tocar "¿Te olvidaste la contraseña?" con ese mail: tiene que
+      llegar el mail y dejar elegir otra.
+- [ ] Borrar ese usuario de prueba en Authentication → Users.
+

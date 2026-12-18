@@ -31,6 +31,18 @@ function guardarPerfilElegido(usuarioId, id) {
   } catch { /* sin almacenamiento, pregunta cada vez */ }
 }
 
+// Entró desde el link de un mail y todavía no eligió la contraseña.
+const claveFaltaContrasena = (usuarioId) => `cuentas-familia-falta-contrasena-${usuarioId ?? 'nadie'}`
+function leerFaltaContrasena(usuarioId) {
+  try { return localStorage.getItem(claveFaltaContrasena(usuarioId)) } catch { return null }
+}
+function guardarFaltaContrasena(usuarioId, tipo) {
+  try {
+    if (tipo) localStorage.setItem(claveFaltaContrasena(usuarioId), tipo)
+    else localStorage.removeItem(claveFaltaContrasena(usuarioId))
+  } catch { /* sin almacenamiento: solo vale mientras no recargue */ }
+}
+
 // El mes que estaban mirando, para que recargar la página no los devuelva al actual.
 const CLAVE_MES = 'cuentas-familia-mes'
 function mesGuardado() {
@@ -83,26 +95,55 @@ export const useStore = create((set, get) => ({
 
   aviso: null,
 
+  // Link de los mails de Supabase (invitación u "olvidé la contraseña").
+  tipoEnlace: null,
+  errorEnlace: null,
+  contrasenaElegida: false,
+
   // -------------------------------------------------------------------------
   // Arranque y sesión
   // -------------------------------------------------------------------------
   async iniciar() {
     try {
       const sesion = await db.sesion()
+      const enlace = db.enlace ?? { tipo: null, error: null }
       if (!sesion) {
-        set({ estado: 'sin_sesion', usuario: null })
+        set({ estado: 'sin_sesion', usuario: null, errorEnlace: enlace.error })
         return
       }
       set({ usuario: sesion.usuario })
+      // Vino del link de la invitación o de "olvidé la contraseña": la sesión
+      // ya está abierta, pero primero tiene que elegir su contraseña. Se
+      // recuerda en el dispositivo por si recarga antes de elegirla (el link
+      // ya no está en la dirección).
+      if (enlace.tipo) guardarFaltaContrasena(sesion.usuario.id, enlace.tipo)
+      const falta = leerFaltaContrasena(sesion.usuario.id)
+      if (falta && !get().contrasenaElegida) {
+        set({ estado: 'elegir_contrasena', tipoEnlace: falta })
+        return
+      }
       await get().cargarTodo()
     } catch (e) {
       set({ estado: 'error', error: e.message })
     }
   },
 
+  /** Guarda la contraseña que eligió desde el link del mail y abre la app. */
+  async elegirContrasena(contrasena) {
+    await db.cambiarContrasena(contrasena)
+    guardarFaltaContrasena(get().usuario?.id, null)
+    set({ estado: 'cargando', contrasenaElegida: true, tipoEnlace: null })
+    await get().iniciar()
+  },
+
+  /** "¿Te olvidaste la contraseña?": manda el mail para elegir una nueva. */
+  async recuperarContrasena(email) {
+    await db.recuperar(email)
+  },
+
   async entrar(email, contrasena) {
     await db.entrar(email, contrasena)
-    set({ estado: 'cargando' })
+    set({ estado: 'cargando', errorEnlace: null })
     await get().iniciar()
   },
 
@@ -126,6 +167,7 @@ export const useStore = create((set, get) => ({
     // Al cerrar sesión se olvida quién era: el próximo que entre con esta
     // cuenta elige de nuevo.
     guardarPerfilElegido(get().usuario?.id, null)
+    guardarFaltaContrasena(get().usuario?.id, null)
     await db.salir()
     set({
       estado: 'sin_sesion', usuario: null, hogar: null, miembros: [], movimientos: [], porCobrar: [], comprobantes: {},
