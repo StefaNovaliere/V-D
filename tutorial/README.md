@@ -10,8 +10,8 @@ Playwright, sobre el modo demostración (sin Supabase): no aparece ningún dato 
 - `laminas/laminas.html` — dibujos genéricos para lo que no se puede grabar
   (el menú Compartir de Safari, el permiso de avisos del iPhone, el alta de la cuenta).
 - `lib/tutorial.mjs` — grabar una escena y las acciones (mostrar, tocar, escribir…).
-- `lib/capa.js` — la capa que se dibuja encima de la app: el foco con el resto
-  oscurecido, el cartel con el texto y el dedo. No toca el código de la app.
+- `lib/capa.js` — la capa que se dibuja encima de la app: el recuadro que
+  señala, el cartel con el texto y el dedo. No toca el código de la app.
 - `grabar.mjs` — graba las escenas. `armar.mjs` — arma el video final.
 
 ## Cómo se regenera
