@@ -99,6 +99,20 @@
   .notif .t { font-weight: 600; font-size: 15px; }
   .notif .c { font-size: 15px; }
   .notif small { margin-left: auto; color: #666; font-size: 12px; }
+  /* Mail de invitación (programa de correo genérico) */
+  .correo { flex: 1; background: #fff; display: flex; flex-direction: column; }
+  .correo .cab { padding: 18px 16px 10px; font-size: 26px; font-weight: 600; }
+  .correo .mail { display: flex; gap: 12px; padding: 14px 16px; border-top: 1px solid #eee; }
+  .correo .mail .punto { width: 10px; height: 10px; border-radius: 50%; background: #2f6fb3; margin-top: 6px; flex: none; }
+  .correo .mail .de { font-weight: 600; font-size: 16px; }
+  .correo .mail .asunto { font-size: 15px; margin-top: 2px; }
+  .correo .mail .vista { font-size: 14px; color: #888; margin-top: 2px; }
+  .correo .mail.gris .de, .correo .mail.gris .asunto { font-weight: 400; color: #999; }
+  .correo .mail.gris .punto { visibility: hidden; }
+  .correo .abierto { padding: 18px 18px; font-size: 16px; line-height: 1.45; }
+  .correo .abierto h3 { margin: 0 0 4px; font-size: 21px; }
+  .correo .abierto .quien { color: #888; font-size: 14px; margin-bottom: 18px; }
+  .correo .abierto .link { display: inline-block; margin-top: 14px; color: #2f6fb3; text-decoration: underline; font-size: 17px; }
 </style>
 </head>
 <body>
@@ -146,6 +160,31 @@
     </div>
     <div class="paso" data-paso="5">
       <div class="abriendo"><img src="../../public/icons/icon-192.png" alt=""></div>
+    </div>
+  </div>
+</div>
+
+<!-- 2. El mail de invitación -->
+<div class="lamina" id="mail">
+  <div class="faja">Así se ve en tu iPhone</div>
+  <div class="pantalla">
+    <div class="paso" data-paso="1">
+      <div class="correo">
+        <div class="cab">Recibidos</div>
+        <div class="mail" id="mail-invitacion"><span class="punto"></span><div><div class="de">Cuentas de la familia</div><div class="asunto">Te invitaron a Cuentas de la familia</div><div class="vista">Tocá este link desde tu celular para elegir tu contraseña…</div></div></div>
+        <div class="mail gris"><span class="punto"></span><div><div class="de">Otro mail</div><div class="asunto">…</div></div></div>
+        <div class="mail gris"><span class="punto"></span><div><div class="de">Otro mail</div><div class="asunto">…</div></div></div>
+      </div>
+    </div>
+    <div class="paso" data-paso="2">
+      <div class="correo">
+        <div class="abierto">
+          <h3>Te invitaron a Cuentas de la familia</h3>
+          <div class="quien">De: Cuentas de la familia</div>
+          Tocá este link desde tu celular para elegir tu contraseña:<br>
+          <span class="link" id="link-invitacion">Elegir mi contraseña</span>
+        </div>
+      </div>
     </div>
   </div>
 </div>

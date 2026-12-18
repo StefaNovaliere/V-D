@@ -25,7 +25,11 @@ y deja afuera las variantes y las acciones que se repiten. En la columna
 | Safari (iPhone) | Abrir la app | Safari | 01 (lámina) |
 | Safari (iPhone) | Compartir → "Agregar a inicio" → "Agregar" | Safari → Compartir | 01 (lámina) |
 | Pantalla de inicio (iPhone) | Ícono de la app; abrirla siempre desde ahí | Pantalla de inicio | 01 (lámina) |
-| Entrar | Mail, contraseña, "Entrar" | Al abrir la app sin sesión | 02b |
+| Mail de invitación | Abrir el mail y tocar el link | Lo manda quien administra la app desde Supabase | 02b (lámina) |
+| Elegí tu contraseña | Elegir la contraseña la primera vez (y repetirla) | Link de la invitación | 02b |
+| Entrar | Mail, contraseña, "Entrar" | Al abrir la app sin sesión | No entra (la sesión queda abierta después de elegir la contraseña) |
+| Entrar | "¿Te olvidaste la contraseña?" → mail con un link → "Elegí una contraseña nueva" | Pantalla de entrada | Se nombra en 14 |
+| Entrar | Aviso de link vencido o ya usado | Link viejo | No entra |
 | ¿Quién sos? | Elegir el nombre de quien usa el celular | Al entrar, si hay nombres cargados | 03 |
 | ¿Quién sos? | "Cerrar sesión" | Pantalla ¿Quién sos? | No entra (solo hace falta al cambiar de celular) |
 
