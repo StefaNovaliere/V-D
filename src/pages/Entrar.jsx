@@ -5,7 +5,7 @@ import { PERFILES } from '../lib/perfiles.js'
 
 const ULTIMO = 'cuentas-familia-ultimo-perfil'
 
-function Marco({ children, pie }) {
+export function Marco({ children, pie }) {
   return (
     <div className="flex min-h-screen items-center justify-center px-5 py-10">
       <div className="w-full max-w-sm">
@@ -14,13 +14,13 @@ function Marco({ children, pie }) {
           <h1 className="text-titulo font-semibold leading-tight">Cuentas de la familia</h1>
         </div>
         {children}
-        <p className="mt-4 text-center text-chico text-suave">{pie}</p>
+        {pie && <p className="mt-4 text-center text-chico text-suave">{pie}</p>}
       </div>
     </div>
   )
 }
 
-function ErrorEntrada({ children }) {
+export function ErrorEntrada({ children }) {
   return children ? <p role="alert" className="rounded-xl px-4 py-3 text-base text-negativo">{children}</p> : null
 }
 
@@ -116,10 +116,12 @@ function EntrarPorPerfil() {
 
 function EntrarConEmail() {
   const entrar = useStore((s) => s.entrar)
+  const errorEnlace = useStore((s) => s.errorEnlace)
   const [email, setEmail] = useState('')
   const [contrasena, setContrasena] = useState('')
   const [error, setError] = useState(null)
   const [entrando, setEntrando] = useState(false)
+  const [olvido, setOlvido] = useState(false)
 
   async function enviar(e) {
     e.preventDefault()
@@ -135,9 +137,12 @@ function EntrarConEmail() {
     return null
   }
 
+  if (olvido) return <RecuperarContrasena emailInicial={email} onVolver={() => setOlvido(false)} />
+
   return (
-    <Marco pie="Si te olvidaste la contraseña, pedile a quien administra la app que te la cambie.">
+    <Marco>
       <form onSubmit={enviar} className="tarjeta space-y-4 p-6">
+        <ErrorEntrada>{errorEnlace}</ErrorEntrada>
         <label className="block">
           <span className="rotulo mb-2 block">Email</span>
           <input className="campo" type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -150,7 +155,72 @@ function EntrarConEmail() {
         <button type="submit" className="boton-primario w-full py-3.5 text-base" disabled={entrando}>
           {entrando ? 'Entrando…' : 'Entrar'}
         </button>
+        <button type="button" className="boton-fantasma w-full" onClick={() => { setOlvido(true); setError(null) }}>
+          ¿Te olvidaste la contraseña?
+        </button>
       </form>
+    </Marco>
+  )
+}
+
+/**
+ * Manda el mail para elegir una contraseña nueva. Siempre dice lo mismo, haya
+ * o no una cuenta con ese mail: así nadie puede averiguar quién la usa.
+ */
+function RecuperarContrasena({ emailInicial, onVolver }) {
+  const recuperar = useStore((s) => s.recuperarContrasena)
+  const [email, setEmail] = useState(emailInicial)
+  const [error, setError] = useState(null)
+  const [enviando, setEnviando] = useState(false)
+  const [enviado, setEnviado] = useState(false)
+
+  async function enviar(e) {
+    e.preventDefault()
+    setError(null)
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setError('Escribí el email de la cuenta.')
+    setEnviando(true)
+    try {
+      await recuperar(email.trim())
+      setEnviado(true)
+    } catch (err) {
+      setError(err.message)
+    }
+    setEnviando(false)
+    return null
+  }
+
+  return (
+    <Marco>
+      <div className="tarjeta space-y-4 p-6">
+        <div className="flex items-center gap-2">
+          <button type="button" className="-ml-1.5 rounded-lg p-1.5 text-suave hover:bg-fondo" aria-label="Volver" onClick={onVolver}>
+            <ArrowLeft size={20} />
+          </button>
+          <h2 className="text-titulo font-semibold">Elegir otra contraseña</h2>
+        </div>
+        {enviado ? (
+          <>
+            <p className="text-base">
+              Si <strong>{email.trim()}</strong> es el mail de la cuenta, en unos minutos les llega un mail con un link para
+              elegir una contraseña nueva. Ábranlo en este celular.
+            </p>
+            <p className="text-chico text-suave">Si no aparece, revisen la carpeta de spam.</p>
+            <button type="button" className="boton-secundario w-full" onClick={onVolver}>Volver a entrar</button>
+          </>
+        ) : (
+          <form onSubmit={enviar} className="space-y-4">
+            <p className="text-base text-suave">Escribí el mail de la cuenta y te mandamos un link para elegir una contraseña nueva.</p>
+            <label className="block">
+              <span className="rotulo mb-2 block">Email</span>
+              <input className="campo" type="email" autoComplete="email" inputMode="email" autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />
+            </label>
+            <ErrorEntrada>{error}</ErrorEntrada>
+            <button type="submit" className="boton-primario w-full py-3.5 text-base" disabled={enviando}>
+              {enviando ? 'Mandando…' : 'Mandarme el link'}
+            </button>
+          </form>
+        )}
+      </div>
     </Marco>
   )
 }

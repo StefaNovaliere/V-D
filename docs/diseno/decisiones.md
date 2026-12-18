@@ -22,6 +22,7 @@ diagramas) y [modelo-de-datos.md](./modelo-de-datos.md) (tablas y DER).
 | [ADR-09](#adr-09-aislamiento-por-hogar-con-rls-y-claves-compuestas) | Aislamiento por hogar con RLS y claves compuestas | Aceptada |
 | [ADR-10](#adr-10-feature-flags-para-lo-que-no-pidieron) | Feature flags para lo que no pidieron | Aceptada |
 | [ADR-11](#adr-11-los-saldos-los-calcula-la-base-con-un-espejo-en-javascript) | Los saldos los calcula la base, con un espejo en JavaScript | Aceptada |
+| [ADR-12](#adr-12-la-contraseña-la-eligen-ellos-desde-una-invitación-por-mail) | La contraseña la eligen ellos, desde una invitación por mail | Aceptada |
 
 ---
 
@@ -560,3 +561,52 @@ mismas en los dos modos.
   `saldos_cuentas()` es la de `10_plata_camiones.sql`.
 - (−) La equivalencia se comprueba con casos iguales, no con una prueba que
   compare automáticamente las dos implementaciones.
+
+---
+
+## ADR-12: La contraseña la eligen ellos, desde una invitación por mail
+
+**Fecha:** 2026-12-18 · **Estado:** Aceptada.
+
+### Contexto
+
+Las cuentas se creaban a mano en Supabase (Add user, con mail y contraseña) y
+la contraseña se les pasaba. Así quien administra la app conoce el acceso de
+la familia, y si se la olvidaban tenían que pedírsela a esa misma persona.
+Abrir el registro público no es opción: la clave anónima de Supabase va en
+la app, así que cualquiera podría crearse una cuenta en el proyecto (no vería
+datos ajenos, por RLS, pero usaría el proyecto).
+
+### Decisión
+
+- El registro sigue cerrado ("Allow new users to sign up" apagado). Quien
+  administra **invita** el mail desde Supabase; la invitación crea el
+  usuario. En el código de Supabase Auth, ese corte solo frena el registro
+  público, no la invitación ni la recuperación.
+- El link del mail vuelve a la app con `#…&type=invite` o `type=recovery`.
+  `leerEnlace()` (`src/lib/enlace.js`) lo lee antes de crear el cliente de
+  Supabase, que abre la sesión solo y borra el `#`
+  (`crearSupabase()`, `src/lib/db/supabase.js`).
+- Con sesión abierta desde un link, la app queda en
+  `estado = 'elegir_contrasena'` (`iniciar()`, `src/store/useStore.js`) y
+  muestra `src/pages/ElegirContrasena.jsx`, que guarda con
+  `auth.updateUser({ password })`. La marca se guarda por dispositivo
+  (`guardarFaltaContrasena()`) por si recargan antes de elegirla.
+- "¿Te olvidaste la contraseña?" en la entrada manda el mail con
+  `auth.resetPasswordForEmail()` y siempre responde lo mismo, haya o no una
+  cuenta con ese mail. Un link vencido o ya usado se avisa en la pantalla
+  de entrada.
+
+### Consecuencias
+
+- (+) Nadie más que la familia conoce su contraseña, y se la pueden cambiar
+  solos.
+- (+) El registro sigue cerrado: no cambia la superficie de ataque.
+- (−) Hace falta un SMTP propio: el correo incluido en Supabase solo manda a
+  los miembros del equipo del proyecto (`docs/PUESTA_EN_MARCHA.md`, "Que
+  elijan su propia contraseña").
+- (−) Quien administra sigue sabiendo el mail de la cuenta: hace falta para
+  invitarla y sumarla al hogar (`supabase/05_crear_hogar.sql`).
+- La entrada con `VITE_PERFILES` usa mails internos que no existen, así que
+  ahí no hay recuperación por mail: sigue como estaba.
+

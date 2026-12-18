@@ -172,6 +172,9 @@ export function crearDemo() {
     },
     async entrar() {},
     async salir() {},
+    enlace: { tipo: null, error: null },
+    async recuperar() {},
+    async cambiarContrasena() {},
 
     async listar(tabla, opciones = {}) {
       await esperar(60)
