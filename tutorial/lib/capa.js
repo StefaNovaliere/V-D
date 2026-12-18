@@ -1,7 +1,8 @@
 // Capa del tutorial: se inyecta en cada página (addInitScript). Dibuja el
-// foco (cuatro rectángulos oscuros y desenfocados alrededor de lo que se
-// señala, con un borde que late), el cartel con el mensaje y un círculo
-// donde "toca el dedo". No recibe toques: todo pasa a la app de abajo.
+// foco (un recuadro amarillo que late alrededor de lo que se señala), el
+// cartel con el mensaje y un círculo donde "toca el dedo". La pantalla no
+// se oscurece: se ve entera, para no perder de vista dónde se está. No
+// recibe toques: todo pasa a la app de abajo.
 (() => {
   if (window.__tuto) return
   const Z = 2147483000
@@ -9,17 +10,16 @@
     #tuto-raiz { position: fixed; inset: 0; z-index: ${Z}; pointer-events: none; font-family: 'IBM Plex Sans', system-ui, sans-serif; }
     #tuto-raiz .tuto-velo { position: fixed; background: rgba(0,0,0,.6); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
       opacity: 0; transition: opacity .35s ease, top .4s ease, left .4s ease, width .4s ease, height .4s ease; }
-    #tuto-raiz.con-foco .tuto-velo, #tuto-raiz.con-cartel .tuto-velo { opacity: 1; }
-    #tuto-raiz .tuto-aro { position: fixed; border-radius: 14px; border: 3px solid #ffd54a; opacity: 0;
-      box-shadow: 0 0 0 0 rgba(255,213,74,.7); transition: opacity .3s ease, top .4s ease, left .4s ease, width .4s ease, height .4s ease; }
+    #tuto-raiz .tuto-aro { position: fixed; border-radius: 14px; border: 4px solid #f5b800; opacity: 0;
+      background: rgba(255,213,74,.10); box-shadow: 0 0 0 0 rgba(245,184,0,.7); transition: opacity .3s ease, top .4s ease, left .4s ease, width .4s ease, height .4s ease; }
     #tuto-raiz.con-foco .tuto-aro { opacity: 1; animation: tuto-late 1.6s ease-out infinite; }
-    @keyframes tuto-late { 0% { box-shadow: 0 0 0 0 rgba(255,213,74,.75); } 70% { box-shadow: 0 0 0 14px rgba(255,213,74,0); } 100% { box-shadow: 0 0 0 0 rgba(255,213,74,0); } }
+    @keyframes tuto-late { 0% { box-shadow: 0 0 0 0 rgba(245,184,0,.8); } 70% { box-shadow: 0 0 0 16px rgba(245,184,0,0); } 100% { box-shadow: 0 0 0 0 rgba(245,184,0,0); } }
     #tuto-raiz .tuto-cartel { position: fixed; left: 14px; right: 14px; padding: 14px 18px; border-radius: 16px;
       background: #fffdf7; color: #1f1d1a; font-size: 21px; line-height: 1.32; font-weight: 600;
-      box-shadow: 0 10px 30px rgba(0,0,0,.35); border-left: 7px solid #ffd54a; opacity: 0; transform: translateY(8px);
+      box-shadow: 0 8px 28px rgba(0,0,0,.30), 0 0 0 1px rgba(0,0,0,.08); border-left: 7px solid #f5b800; opacity: 0; transform: translateY(8px);
       transition: opacity .3s ease, transform .3s ease; }
     #tuto-raiz .tuto-cartel.visible { opacity: 1; transform: none; }
-    #tuto-raiz .tuto-cartel.centro { top: 50%; transform: translateY(-50%); font-size: 23px; text-align: center; border-left: 0; border-top: 7px solid #ffd54a; }
+    #tuto-raiz .tuto-cartel.centro { top: 50%; transform: translateY(-50%); font-size: 23px; text-align: center; border-left: 0; border-top: 7px solid #f5b800; }
     #tuto-raiz .tuto-dedo { position: fixed; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%;
       background: rgba(255,213,74,.55); border: 3px solid #fff; box-shadow: 0 2px 10px rgba(0,0,0,.4);
       animation: tuto-toque .7s ease-out forwards; }
