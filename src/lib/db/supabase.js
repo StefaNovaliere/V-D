@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+import { leerEnlace } from '../enlace.js'
 
 // PostgREST devuelve como máximo 1000 filas por consulta; un año de
 // movimientos de la familia puede pasarse, así que se pide por páginas.
@@ -44,6 +45,15 @@ function traducirError(error) {
   if (/exceeded the maximum allowed size|Payload too large/i.test(msg)) {
     return new Error('El archivo pesa más de 10 MB.')
   }
+  if (/should be at least|weak.?password/i.test(msg)) {
+    return new Error('La contraseña es muy corta o muy fácil. Probá con una más larga.')
+  }
+  if (/should be different from the old/i.test(msg)) {
+    return new Error('Tiene que ser distinta de la anterior.')
+  }
+  if (/rate limit|only request this after|security purposes/i.test(msg)) {
+    return new Error('Ya se mandó un mail hace poco. Esperá unos minutos y probá de nuevo.')
+  }
   if (/JWT expired|invalid JWT/i.test(msg)) {
     return new Error('La sesión venció. Volvé a entrar.')
   }
@@ -60,6 +70,11 @@ function aplicarFiltros(q, { eq = {}, gte = {}, lte = {}, no = {}, en = {} }) {
 }
 
 export function crearSupabase(url, clave) {
+  // Antes de crear el cliente: la librería lee el link del mail y borra el #.
+  const enlace = typeof window === 'undefined' ? { tipo: null, error: null } : leerEnlace(window.location.hash)
+  if (enlace.error && typeof window !== 'undefined') {
+    window.history.replaceState(window.history.state, '', window.location.pathname)
+  }
   const cliente = createClient(url, clave, {
     auth: { persistSession: true, autoRefreshToken: true },
   })
@@ -87,6 +102,20 @@ export function crearSupabase(url, clave) {
 
     async salir() {
       await cliente.auth.signOut()
+    },
+
+    /** Si la app se abrió desde el link de un mail: { tipo: 'invite' | 'recovery' | null, error }. */
+    enlace,
+
+    /** Manda el mail para elegir una contraseña nueva. Vuelve a esta misma app. */
+    async recuperar(email) {
+      const { error } = await cliente.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin })
+      if (error) throw traducirError(error)
+    },
+
+    async cambiarContrasena(contrasena) {
+      const { error } = await cliente.auth.updateUser({ password: contrasena })
+      if (error) throw traducirError(error)
     },
 
     async listar(tabla, opciones = {}) {
