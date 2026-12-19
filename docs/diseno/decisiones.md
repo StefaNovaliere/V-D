@@ -26,6 +26,7 @@ diagramas) y [modelo-de-datos.md](./modelo-de-datos.md) (tablas y DER).
 | [ADR-13](#adr-13-cada-hogar-elige-su-rubro) | Cada hogar elige su rubro | Aceptada |
 | [ADR-14](#adr-14-un-área-extra-solo-de-gastos) | Un área extra, solo de gastos | Aceptada |
 | [ADR-15](#adr-15-pagar-en-partes) | Pagar en partes | Aceptada |
+| [ADR-16](#adr-16-la-app-se-actualiza-sola) | La app se actualiza sola | Aceptada |
 
 ---
 
@@ -706,4 +707,35 @@ con cheque y el resto con tarjeta. Cada movimiento tenía un solo medio.
 
 - (+) Nada de lo que ya calculaba saldos o resúmenes tuvo que cambiar.
 - (−) Corregir una parte se hace parte por parte.
+
+## ADR-16: La app se actualiza sola
+
+**Fecha:** 2026-12-19 · **Estado:** Aceptada.
+
+### Contexto
+
+El service worker guarda la app en el teléfono. La versión nueva se bajaba,
+pero quedaba "esperando" hasta que se cerraran todas las pestañas, cosa que
+en una app instalada casi nunca pasa: seguían viendo la vieja hasta borrar
+la caché a mano.
+
+### Decisión
+
+- Workbox con `skipWaiting`, `clientsClaim` y `cleanupOutdatedCaches`
+  (`vite.config.js`): la versión nueva se activa apenas se baja y se borra
+  la caché de la anterior.
+- El registro lo hace la app (`src/lib/actualizacion.js`): busca versión
+  nueva al abrir y cada vez que la app vuelve a primer plano (en el iPhone
+  no se recarga sola), y cuando la nueva toma el control recarga la página.
+- No recarga en medio de una carga: en `/nuevo`, en la ficha o edición de
+  un movimiento o con una hoja abierta, espera a que salgan de ahí.
+- `sw.js`, `index.html` y el manifiesto van con `Cache-Control: no-cache`
+  (`vercel.json`), para que el navegador siempre pregunte si cambiaron.
+
+### Consecuencias
+
+- (+) Nadie tiene que borrar la caché: abren la app y ven lo último.
+- (−) Quien tenga instalada la versión anterior la ve una vez más: esa
+  versión no sabía recargarse sola, así que el cambio llega la vez siguiente
+  que abren la app.
 
