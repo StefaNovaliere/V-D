@@ -367,3 +367,15 @@ Authentication → Emails → Templates. Dejá el link como está
       llegar el mail y dejar elegir otra.
 - [ ] Borrar ese usuario de prueba en Authentication → Users.
 
+# Otro rubro (un hogar que no es estudio ni tiene camiones)
+
+- [ ] SQL Editor: correr `supabase/13_rubro.sql` una vez (después de 01–12).
+      No cambia nada en los hogares que ya existen: siguen con Estudio,
+      Camiones y Casa.
+- [ ] Invitar el mail y crearle su hogar, como cualquier otro.
+- [ ] Correr el script del rubro con ese mail, por ejemplo
+      `supabase/rubros/peluqueria.sql`. Toca solo ese hogar: el negocio pasa a
+      llamarse "Peluquería", desaparecen Camiones y Mis Cargas, y las
+      categorías del negocio quedan con nombres de peluquería.
+- [ ] Prueba opcional: `supabase/tests/rubro_test.sql` tiene que terminar en
+      "RUBRO OK".

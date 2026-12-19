@@ -6,7 +6,7 @@ import { ListaMovimientos } from '../components/Listas.jsx'
 import PlataCamiones from '../components/PlataCamiones.jsx'
 import { Monto, Renglon, Seccion, Vacio } from '../components/ui.jsx'
 import { aCentavos, aPesos, delMes, desglose, esDetalleMisCargas, esGastoDelCamion, ingresoPorPatente, resumenDelMes } from '../lib/calculos.js'
-import { AREA } from '../lib/areas.js'
+import { AREA, AREAS, negocio } from '../lib/areas.js'
 import { diaMes, hoy, nombreMes } from '../lib/fechas.js'
 
 const enlace = 'text-acento hover:text-acento-oscuro'
@@ -174,14 +174,17 @@ export default function Area() {
   const pendientes = useStore((s) => s.pendientes)
   const categorias = useStore((s) => s.categorias)
   const personas = useStore((s) => s.personas)
-  const r = useMemo(() => (AREA[area] ? resumenDelMes(movimientos, mes, categorias).areas[area] : null), [movimientos, mes, categorias, area])
-  if (!AREA[area]) return <Navigate to="/" replace />
+  // Solo las áreas de este hogar: uno sin camiones no tiene /area/camiones.
+  const existe = AREAS.includes(area)
+  const r = useMemo(() => (existe ? resumenDelMes(movimientos, mes, categorias).areas[area] : null), [movimientos, mes, categorias, area, existe])
+  if (!existe) return <Navigate to="/" replace />
 
   const movsArea = delMes(movimientos, mes).filter((m) => m.area === area)
   const esCamiones = area === 'camiones'
   const soloGastos = r.entro === 0
   const tienePersonas = personas.some((p) => p.area === area && p.activa)
-  const articulo = area === 'casa' ? 'la casa' : area === 'estudio' ? 'el estudio' : 'los camiones'
+  const conArticulo = (prep) => (area === 'estudio' ? negocio(prep)
+    : `${prep === 'a' ? 'a ' : prep === 'de' ? 'de ' : ''}${area === 'casa' ? 'la casa' : 'los camiones'}`)
 
   return (
     <>
@@ -190,7 +193,7 @@ export default function Area() {
         <section className="panel space-y-3 p-4">
           <div>
             <div className="text-chico text-suave">
-              {soloGastos ? `Gastos ${area === 'estudio' ? 'del estudio' : `de ${articulo}`} en ${nombreMes(mes)}` : `Le quedó ${area === 'estudio' ? 'al estudio' : `a ${articulo}`} en ${nombreMes(mes)}`}
+              {soloGastos ? `Gastos ${conArticulo('de')} en ${nombreMes(mes)}` : `Le quedó ${conArticulo('a')} en ${nombreMes(mes)}`}
             </div>
             <Monto valor={soloGastos ? r.salio : r.quedo} className={`block text-cifra font-semibold ${!soloGastos && r.quedo < 0 ? 'text-negativo' : ''}`} />
           </div>
@@ -209,7 +212,7 @@ export default function Area() {
 
         {tienePersonas && (
           <Link to="/sueldos" className={`panel flex min-h-[2.75rem] items-center justify-between gap-3 px-4 ${enlace}`}>
-            <span>Sueldos {area === 'estudio' ? 'del estudio' : `de ${articulo}`}: historial y aguinaldo</span><span aria-hidden="true">›</span>
+            <span>Sueldos {conArticulo('de')}: historial y aguinaldo</span><span aria-hidden="true">›</span>
           </Link>
         )}
 

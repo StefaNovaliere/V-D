@@ -10,6 +10,7 @@ import { FUNCIONES } from '../lib/funciones.js'
 import { PERFILES } from '../lib/perfiles.js'
 import { leerMonto, montoAEntrada } from '../lib/formato.js'
 import { avisoDePrueba, estadoSoporte, suscripcionActual } from '../lib/avisos.js'
+import { usaCamiones } from '../lib/areas.js'
 
 function Seccion({ id, titulo, children }) {
   return (
@@ -351,7 +352,7 @@ export default function Ajustes() {
             </Seccion>
           )}
           <Dolares />
-          <MisCargas />
+          {usaCamiones() && <MisCargas />}
         </div>
         <div className="space-y-4 md:space-y-6">
           <Avisos />

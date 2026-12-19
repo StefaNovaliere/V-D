@@ -1,5 +1,8 @@
-// Las tres áreas son fijas. El orden es el del boceto aprobado.
-export const AREAS = ['estudio', 'camiones', 'casa']
+// Las áreas del hogar, en el orden del boceto aprobado. Son tres, pero cada
+// hogar puede cambiarle el nombre al negocio y apagar Camiones (ver
+// aplicarRubro, abajo): por eso es una lista que se ajusta al abrir la app.
+const TODAS = ['estudio', 'camiones', 'casa']
+export const AREAS = [...TODAS]
 
 // Las áreas en las que se carga a mano. Lo de los camiones no se carga acá:
 // llega todo desde Mis Cargas, para no anotar lo mismo en dos lugares.
@@ -32,6 +35,41 @@ export const AREA = {
     fondo: 'bg-banda',
     color: '#a86a2c',
   },
+}
+
+const NEGOCIO_POR_DEFECTO = 'Estudio'
+
+/**
+ * Ajusta las áreas a lo que eligió el hogar (configuracion.nombre_negocio y
+ * configuracion.usa_camiones, de 13_rubro.sql). Sin esas columnas, o sin
+ * configuración, queda como siempre: Estudio, Camiones y Casa. Se llama al
+ * abrir la app con la configuración del hogar, y con null al salir.
+ */
+export function aplicarRubro(configuracion) {
+  const nombre = typeof configuracion?.nombre_negocio === 'string' ? configuracion.nombre_negocio.trim() : ''
+  AREA.estudio.nombre = nombre || NEGOCIO_POR_DEFECTO
+  const areas = configuracion?.usa_camiones === false ? TODAS.filter((a) => a !== 'camiones') : TODAS
+  AREAS.splice(0, AREAS.length, ...areas)
+}
+
+/** Si este hogar tiene camiones (y por lo tanto Mis Cargas). */
+export const usaCamiones = () => AREAS.includes('camiones')
+
+/** Si el negocio es el estudio de siempre (para los textos pensados para él). */
+export const esEstudio = () => AREA.estudio.nombre === NEGOCIO_POR_DEFECTO
+
+/**
+ * El negocio con su artículo, para armar frases: negocio() → "el estudio" o
+ * "la peluquería"; negocio('de') → "del estudio" o "de la peluquería";
+ * negocio('a') → "al estudio" o "a la peluquería". Si el nombre termina en
+ * "a" se toma como femenino.
+ */
+export function negocio(preposicion = '') {
+  const nombre = AREA.estudio.nombre.toLowerCase()
+  const femenino = /a$/.test(nombre)
+  if (preposicion === 'de') return femenino ? `de la ${nombre}` : `del ${nombre}`
+  if (preposicion === 'a') return femenino ? `a la ${nombre}` : `al ${nombre}`
+  return `${femenino ? 'la' : 'el'} ${nombre}`
 }
 
 export const ORIGEN = {

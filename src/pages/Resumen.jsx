@@ -126,7 +126,7 @@ function PorArea({ actual }) {
           )
         })}
       </ul>
-      <div className="hidden grid-cols-[repeat(3,minmax(0,1fr))] gap-10 md:grid">
+      <div className={`hidden ${AREAS.length === 3 ? 'grid-cols-[repeat(3,minmax(0,1fr))]' : 'grid-cols-[repeat(2,minmax(0,1fr))]'} gap-10 md:grid`}>
         {AREAS.map((area) => {
           const r = actual.areas[area]
           const soloGastos = area === 'casa' && r.entro === 0

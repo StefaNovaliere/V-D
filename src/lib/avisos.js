@@ -3,6 +3,8 @@
 // para mandar los avisos. Acá solo está lo del navegador; guardar o borrar la
 // suscripción en la base lo hace el store (activarAvisos / desactivarAvisos).
 
+import { usaCamiones } from './areas.js'
+
 const CLAVE_PUBLICA = import.meta.env.VITE_VAPID_PUBLIC_KEY
 
 export function estadoSoporte(demo = false) {
@@ -56,7 +58,7 @@ export async function pedirSuscripcion() {
 export async function avisoDePrueba() {
   const reg = await registro()
   await reg.showNotification('Así se ven los avisos', {
-    body: 'Vence mañana: Seguro de los camiones. $ 540.000.',
+    body: usaCamiones() ? 'Vence mañana: Seguro de los camiones. $ 540.000.' : 'Vence mañana: Alquiler. $ 540.000.',
     icon: '/icons/icon-192.png',
     lang: 'es-AR',
   })

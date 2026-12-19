@@ -106,10 +106,11 @@ se pueden volver a correr:
 | `10_plata_camiones` | dónde está la plata de los camiones |
 | `11_integridad` | FK compuestas que faltaban y otras reglas en la base |
 | `12_seguridad` | la dirección de Mis Cargas solo puede ser una Edge Function de Supabase |
+| `13_rubro` | cada hogar puede renombrar su negocio y apagar Camiones (`rubros/` lo aplica a un hogar) |
 
 Tests (cada uno termina en `ROLLBACK` y avisa OK): `supabase/tests/`
 `rls_test`, `mejoras_test`, `cuentas_test`, `plata_camiones_test`,
-`integridad_test` y `seguridad_test`.
+`integridad_test`, `seguridad_test` y `rubro_test`.
 
 ## Mis Cargas
 

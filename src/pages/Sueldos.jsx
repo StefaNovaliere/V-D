@@ -5,15 +5,13 @@ import Encabezado from '../components/Encabezado.jsx'
 import { CampoMonto, HojaPagar } from '../components/Pagos.jsx'
 import { Campo, Chips, Hoja, Interruptor, Monto, PuntoArea, Rotulo, Segmentado, Tarjeta, Vacio } from '../components/ui.jsx'
 import { aguinaldoSugerido } from '../lib/calculos.js'
-import { AREA } from '../lib/areas.js'
+import { AREA, esEstudio } from '../lib/areas.js'
 import { SelectorMedio } from '../components/Medios.jsx'
 import { fechaCorta, fechaLarga, hoy, semestreDe, sumarMesesAFecha } from '../lib/fechas.js'
 import { leerMonto, montoAEntrada } from '../lib/formato.js'
 
-const OPCIONES_AREA = [
-  { valor: 'casa', nombre: 'Casa', area: 'casa' },
-  { valor: 'estudio', nombre: 'Estudio', area: 'estudio' },
-]
+// Es una función porque el nombre del negocio cambia según el hogar.
+const opcionesArea = () => ['casa', 'estudio'].map((a) => ({ valor: a, nombre: AREA[a].nombre, area: a }))
 
 function FormPersona({ persona, onCerrar }) {
   const guardarPersona = useStore((s) => s.guardarPersona)
@@ -65,7 +63,7 @@ function FormPersona({ persona, onCerrar }) {
 
   return (
     <form onSubmit={guardar} className="space-y-4">
-      <Segmentado opciones={OPCIONES_AREA} valor={area} onCambio={(a) => { setArea(a); if (!persona) setRol(a === 'casa' ? 'Niñera' : 'Secretaria') }} etiqueta="Área" />
+      <Segmentado opciones={opcionesArea()} valor={area} onCambio={(a) => { setArea(a); if (!persona) setRol(a === 'casa' ? 'Niñera' : esEstudio() ? 'Secretaria' : 'Empleada') }} etiqueta="Área" />
       <Campo etiqueta="Nombre">
         <input className="campo" value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Rosa" />
       </Campo>
