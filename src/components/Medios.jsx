@@ -19,7 +19,7 @@ const chipClase = (activo) => `chip ${activo ? 'elegido' : 'sin-elegir'}`
  * lo mismo lo saca: el medio de pago es opcional.
  *   valor: { cuentaId, cheque }
  */
-export function SelectorMedio({ tipo, moneda = 'ARS', valor, onCambio, fijarCuenta = false, sinCheque = false, titulo }) {
+export function SelectorMedio({ tipo, moneda = 'ARS', valor, onCambio, fijarCuenta = false, sinCheque = false, titulo, conMedioObligatorio = false }) {
   const rotulo = titulo ?? (tipo === 'gasto' ? '¿Con qué se pagó?' : '¿Dónde entró?')
   const cuentas = useStore((s) => s.cuentas)
   const opciones = cuentas.filter((c) => {
@@ -95,7 +95,7 @@ export function SelectorMedio({ tipo, moneda = 'ARS', valor, onCambio, fijarCuen
           </button>
         )}
       </div>
-      {!fijarCuenta && valor.cuentaId && !valor.cheque && (
+      {!fijarCuenta && !conMedioObligatorio && valor.cuentaId && !valor.cheque && (
         <button type="button" className="mt-1 text-chico text-suave underline" onClick={() => onCambio({ cuentaId: null, cheque: false })}>
           {tipo === 'gasto' ? 'No salió de ninguna de estas cuentas' : 'No entró a ninguna de estas cuentas'}
         </button>

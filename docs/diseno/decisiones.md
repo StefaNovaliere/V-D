@@ -25,6 +25,7 @@ diagramas) y [modelo-de-datos.md](./modelo-de-datos.md) (tablas y DER).
 | [ADR-12](#adr-12-la-contraseña-la-eligen-ellos-desde-una-invitación-por-mail) | La contraseña la eligen ellos, desde una invitación por mail | Aceptada |
 | [ADR-13](#adr-13-cada-hogar-elige-su-rubro) | Cada hogar elige su rubro | Aceptada |
 | [ADR-14](#adr-14-un-área-extra-solo-de-gastos) | Un área extra, solo de gastos | Aceptada |
+| [ADR-15](#adr-15-pagar-en-partes) | Pagar en partes | Aceptada |
 
 ---
 
@@ -675,4 +676,34 @@ No alcanza con renombrar un área: es una cuarta.
 - (−) Es una sola: un hogar que quiera dos lugares más necesitaría otra.
 - (−) Apagarla no borra lo cargado ahí: sigue sumando en el total del mes,
   pero deja de verse su área.
+
+## ADR-15: Pagar en partes
+
+**Fecha:** 2026-12-19 · **Estado:** Aceptada.
+
+### Contexto
+
+Un gasto se paga a veces con varios medios: una parte por transferencia, otra
+con cheque y el resto con tarjeta. Cada movimiento tenía un solo medio.
+
+### Decisión
+
+- Se guarda un movimiento por medio, cada uno como un gasto común (con su
+  cuenta, su cheque o sus cuotas), y todos comparten `pago_id`
+  (`supabase/15_pago_en_partes.sql`). Así saldos, cheques y resúmenes de
+  tarjeta no cambian. Se puede combinar con el reparto entre áreas.
+- `guardarEnPartes()` (`src/store/useStore.js`) llama a `guardarMovimiento()`
+  por parte; si una falla, borra las anteriores. `montosDelPago()`
+  (`src/lib/cuentas.js`) controla que sumen el total; una parte puede quedar
+  vacía y se completa con lo que falta.
+- En las listas hay un renglón por parte ("pagado en partes"), no uno solo:
+  la parte de tarjeta o de cheque cuenta en otro mes, y juntarlas rompería
+  los totales de cada mes. La ficha muestra todas las partes y el total, y
+  deja borrar el gasto entero.
+- Solo para gastos nuevos en pesos, sin "repetir todos los meses".
+
+### Consecuencias
+
+- (+) Nada de lo que ya calculaba saldos o resúmenes tuvo que cambiar.
+- (−) Corregir una parte se hace parte por parte.
 

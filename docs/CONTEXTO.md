@@ -108,6 +108,7 @@ se pueden volver a correr:
 | `12_seguridad` | la dirección de Mis Cargas solo puede ser una Edge Function de Supabase |
 | `13_rubro` | cada hogar puede renombrar su negocio y apagar Camiones (`rubros/` lo aplica a un hogar) |
 | `14_area_extra` | un área más, solo de gastos, para el hogar que le pone nombre (`rubros/area_extra.sql`) |
+| `15_pago_en_partes` | un gasto pagado con varios medios: sus partes comparten `pago_id` |
 
 Tests (cada uno termina en `ROLLBACK` y avisa OK): `supabase/tests/`
 `rls_test`, `mejoras_test`, `cuentas_test`, `plata_camiones_test`,

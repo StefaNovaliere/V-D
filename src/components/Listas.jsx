@@ -21,6 +21,7 @@ function datosDe(mov, { miembros, personas, cuentas, perfiles }) {
   if (mov.patente) extras.push(mov.patente)
   if (mov.moneda === 'USD') extras.push(plata(mov.monto_original, { moneda: 'USD' }))
   if (mov.grupo_id) extras.push('repartido entre áreas')
+  if (mov.pago_id) extras.push('pagado en partes')
   if (mov.origen === 'fijo' && mov.creado_por) extras.push('gasto fijo')
   return { medio, quien, extras }
 }
