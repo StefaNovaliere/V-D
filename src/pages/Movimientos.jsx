@@ -6,7 +6,7 @@ import { ListaMovimientos } from '../components/Listas.jsx'
 import { Monto, Seccion } from '../components/ui.jsx'
 import { aCentavos, aPesos, delMes, unaPorCompra } from '../lib/calculos.js'
 import { mesDe, nombreMes, primerDia, sumarMeses, ultimoDia } from '../lib/fechas.js'
-import { AREA } from '../lib/areas.js'
+import { AREA, AREAS } from '../lib/areas.js'
 import { tituloMovimiento } from '../lib/textos.js'
 
 /**
@@ -158,8 +158,8 @@ export default function Movimientos() {
             placeholder="Buscar un movimiento"
             aria-label="Buscar en los movimientos"
           />
-          <div className="grid grid-cols-4 gap-1.5 md:flex" role="radiogroup" aria-label="Área">
-            {[['', 'Todo'], ['casa', 'Casa'], ['estudio', 'Estudio'], ['camiones', 'Camiones']].map(([valor, nombre]) => (
+          <div className={`grid ${AREAS.length === 3 ? 'grid-cols-4' : 'grid-cols-3'} gap-1.5 md:flex`} role="radiogroup" aria-label="Área">
+            {[['', 'Todo'], ...['casa', 'estudio', 'camiones'].filter((a) => AREAS.includes(a)).map((a) => [a, AREA[a].nombre])].map(([valor, nombre]) => (
               <button
                 key={valor}
                 type="button"
@@ -185,7 +185,7 @@ export default function Movimientos() {
               <option value="">Todas las categorías</option>
               {f.area
                 ? opcionesCategoria.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)
-                : Object.keys(AREA).filter((a) => opcionesCategoria.some((c) => c.area === a)).map((a) => (
+                : ['casa', 'estudio', 'camiones'].filter((a) => AREAS.includes(a) && opcionesCategoria.some((c) => c.area === a)).map((a) => (
                   <optgroup key={a} label={AREA[a].nombre}>
                     {opcionesCategoria.filter((c) => c.area === a).map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
                   </optgroup>

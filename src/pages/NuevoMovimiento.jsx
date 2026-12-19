@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ChevronDown } from 'lucide-react'
 import { useStore } from '../store/useStore.js'
-import { AREA, AREAS_CON_INGRESOS, AREAS_DE_CARGA } from '../lib/areas.js'
+import { AREA, AREAS_CON_INGRESOS, AREAS_DE_CARGA, negocio, usaCamiones } from '../lib/areas.js'
 import { fechaCorta, hoy, nombreMes, sumarMeses, tituloMes } from '../lib/fechas.js'
 import { formatearEntrada, leerMonto, montoAEntrada, plata, plataExacta } from '../lib/formato.js'
 import { Chips, Interruptor, Monto, Rotulo, Segmentado } from '../components/ui.jsx'
@@ -479,7 +479,7 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
             </div>
           ) : (
             <p className="text-chico text-suave">
-              Es un ingreso del estudio. La casa no tiene ingresos y lo de los camiones llega solo desde Mis Cargas.
+              Es un ingreso {negocio('de')}. La casa no tiene ingresos{usaCamiones() ? ' y lo de los camiones llega solo desde Mis Cargas' : ''}.
             </p>
           )}
           <div>

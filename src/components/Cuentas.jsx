@@ -385,7 +385,8 @@ function FormCorregir({ cuenta, onCerrar }) {
   )
 }
 
-const OPCIONES_AREA = AREAS_DE_CARGA.map((a) => ({ valor: a, nombre: AREA[a].nombre, area: a }))
+// Es una función porque el nombre del negocio cambia según el hogar.
+const opcionesArea = () => AREAS_DE_CARGA.map((a) => ({ valor: a, nombre: AREA[a].nombre, area: a }))
 const FORMAS = [
   { valor: 'total', nombre: 'Todo' },
   { valor: 'otro', nombre: 'Otro monto' },
@@ -489,7 +490,7 @@ function FormPagarTarjeta({ tarjeta, resumenInicial, onCerrar }) {
         {conCargos && (
           <div className="mt-3 space-y-3">
             <CampoMonto valor={cargos} onCambio={setCargos} etiqueta="Cuánto, en total" ayuda="Intereses, sellos, IVA, mantenimiento, seguro de la tarjeta… Lo que no era una compra." />
-            <Segmentado opciones={OPCIONES_AREA} valor={areaCargos} onCambio={setAreaCargos} etiqueta="A qué área va ese gasto" />
+            <Segmentado opciones={opcionesArea()} valor={areaCargos} onCambio={setAreaCargos} etiqueta="A qué área va ese gasto" />
           </div>
         )}
       </div>

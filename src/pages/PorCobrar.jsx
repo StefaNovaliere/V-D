@@ -4,12 +4,13 @@ import { useStore } from '../store/useStore.js'
 import Encabezado from '../components/Encabezado.jsx'
 import { CampoMonto } from '../components/Pagos.jsx'
 import { Campo, Hoja, Monto, PuntoArea, Rotulo, Segmentado, Tarjeta, Vacio } from '../components/ui.jsx'
-import { AREA } from '../lib/areas.js'
+import { AREA, AREAS, esEstudio, usaCamiones } from '../lib/areas.js'
 import { fechaCorta, hoy } from '../lib/fechas.js'
 import { leerMonto, montoAEntrada } from '../lib/formato.js'
 import { aCentavos, aPesos } from '../lib/calculos.js'
 
-const OPCIONES_AREA = ['estudio', 'casa', 'camiones'].map((a) => ({ valor: a, nombre: AREA[a].nombre, area: a }))
+// Es una función porque el nombre del negocio y si hay camiones cambian según el hogar.
+const opcionesArea = () => ['estudio', 'casa', 'camiones'].filter((a) => AREAS.includes(a)).map((a) => ({ valor: a, nombre: AREA[a].nombre, area: a }))
 
 function FormDeuda({ item, onCerrar }) {
   const guardar = useStore((s) => s.guardarPorCobrar)
@@ -39,8 +40,8 @@ function FormDeuda({ item, onCerrar }) {
 
   return (
     <form onSubmit={enviar} className="space-y-4">
-      <Segmentado opciones={OPCIONES_AREA} valor={area} onCambio={setArea} etiqueta="Área" />
-      <Campo etiqueta={area === 'estudio' ? 'Cliente o causa' : 'Quién lo debe'}>
+      <Segmentado opciones={opcionesArea()} valor={area} onCambio={setArea} etiqueta="Área" />
+      <Campo etiqueta={area === 'estudio' ? (esEstudio() ? 'Cliente o causa' : 'Cliente') : 'Quién lo debe'}>
         <input className="campo" value={quien} onChange={(e) => setQuien(e.target.value)} placeholder="Sucesión Ramírez" />
       </Campo>
       <Campo etiqueta="Detalle">
@@ -190,21 +191,23 @@ export default function PorCobrar() {
           ) : <Vacio>Anotá acá los honorarios que todavía no les pagaron.</Vacio>}
         </Tarjeta>
 
-        <Tarjeta className="px-5 pt-4 md:px-6">
-          <div className="flex items-center justify-between">
-            <Rotulo>Dadores de carga · desde Mis Cargas</Rotulo>
-            <Monto valor={total(dadores)} className="text-base font-semibold" />
-          </div>
-          {dadores.length ? (
-            <ul className="divide-y divide-borde">{dadores.map((p) => <Fila key={p.id} item={p} />)}</ul>
-          ) : (
-            <Vacio>{misCargas?.conectado ? 'Los dadores no deben nada.' : 'Conectá Mis Cargas en Ajustes para ver lo que deben los dadores.'}</Vacio>
-          )}
-          <p className="pb-4 text-chico text-suave">
-            Son los viajes sin liquidar. Cuando los liquidan en Mis Cargas, desaparecen de acá. Esa plata ya está contada en el
-            ingreso limpio de los camiones, por eso no se "cobra" desde esta app.
-          </p>
-        </Tarjeta>
+        {usaCamiones() && (
+          <Tarjeta className="px-5 pt-4 md:px-6">
+            <div className="flex items-center justify-between">
+              <Rotulo>Dadores de carga · desde Mis Cargas</Rotulo>
+              <Monto valor={total(dadores)} className="text-base font-semibold" />
+            </div>
+            {dadores.length ? (
+              <ul className="divide-y divide-borde">{dadores.map((p) => <Fila key={p.id} item={p} />)}</ul>
+            ) : (
+              <Vacio>{misCargas?.conectado ? 'Los dadores no deben nada.' : 'Conectá Mis Cargas en Ajustes para ver lo que deben los dadores.'}</Vacio>
+            )}
+            <p className="pb-4 text-chico text-suave">
+              Son los viajes sin liquidar. Cuando los liquidan en Mis Cargas, desaparecen de acá. Esa plata ya está contada en el
+              ingreso limpio de los camiones, por eso no se "cobra" desde esta app.
+            </p>
+          </Tarjeta>
+        )}
       </div>
 
       <Hoja abierta={hoja === 'nuevo'} onCerrar={cerrar} titulo="Agregar plata por cobrar">

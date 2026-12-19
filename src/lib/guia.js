@@ -3,6 +3,7 @@
 // ("listo" o "no lo usamos"), que se guarda en configuracion.pasos_omitidos.
 
 import { esTarjeta } from './cuentas.js'
+import { esEstudio, negocio, usaCamiones } from './areas.js'
 
 export function pasosDeLaGuia({ cuentas, cheques, gastosFijos, personas, configuracion, misCargas }) {
   const guardados = configuracion?.pasos_omitidos
@@ -49,25 +50,26 @@ export function pasosDeLaGuia({ cuentas, cheques, gastosFijos, personas, configu
     {
       clave: 'categorias',
       titulo: 'Categorías',
-      texto: 'Los rubros de gastos e ingresos de casa, estudio y camiones. Vienen los más comunes: agreguen los que falten y escondan los que no usen.',
+      texto: `Los rubros de gastos e ingresos de ${usaCamiones() ? `la casa, ${negocio()} y los camiones` : `la casa y ${negocio()}`}. Vienen los más comunes: agreguen los que falten y escondan los que no usen.`,
       listo: false,
       manual: 'Están bien así',
     },
     {
       clave: 'fijos',
       titulo: 'Gastos fijos y vencimientos',
-      texto: 'Alquiler, expensas, servicios, seguros, impuestos. La app avisa antes de que venzan. Los que comparten casa y estudio se reparten en porcentajes.',
+      texto: `Alquiler, expensas, servicios, seguros, impuestos. La app avisa antes de que venzan. Los que comparten la casa y ${negocio()} se reparten en porcentajes.`,
       listo: gastosFijos.length > 0,
       omitir: 'Más adelante',
     },
     {
       clave: 'sueldos',
       titulo: 'Sueldos',
-      texto: 'Las personas a las que les pagan sueldo (la secretaria, la niñera), para llevar los pagos y el aguinaldo.',
+      texto: `Las personas a las que les pagan sueldo (${esEstudio() ? 'la secretaria, la niñera' : 'una empleada, la niñera'}), para llevar los pagos y el aguinaldo.`,
       listo: personas.length > 0,
       omitir: 'No pagamos sueldos',
     },
-    {
+    // Mis Cargas es solo para los camiones.
+    usaCamiones() && {
       clave: 'mis_cargas',
       titulo: 'Conectar Mis Cargas',
       texto: 'Para que el ingreso de los camiones llegue solo todos los meses, sin cargarlo a mano.',

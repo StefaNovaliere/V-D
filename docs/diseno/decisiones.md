@@ -23,6 +23,7 @@ diagramas) y [modelo-de-datos.md](./modelo-de-datos.md) (tablas y DER).
 | [ADR-10](#adr-10-feature-flags-para-lo-que-no-pidieron) | Feature flags para lo que no pidieron | Aceptada |
 | [ADR-11](#adr-11-los-saldos-los-calcula-la-base-con-un-espejo-en-javascript) | Los saldos los calcula la base, con un espejo en JavaScript | Aceptada |
 | [ADR-12](#adr-12-la-contraseña-la-eligen-ellos-desde-una-invitación-por-mail) | La contraseña la eligen ellos, desde una invitación por mail | Aceptada |
+| [ADR-13](#adr-13-cada-hogar-elige-su-rubro) | Cada hogar elige su rubro | Aceptada |
 
 ---
 
@@ -609,4 +610,40 @@ datos ajenos, por RLS, pero usaría el proyecto).
   invitarla y sumarla al hogar (`supabase/05_crear_hogar.sql`).
 - La entrada con `VITE_PERFILES` usa mails internos que no existen, así que
   ahí no hay recuperación por mail: sigue como estaba.
+
+## ADR-13: Cada hogar elige su rubro
+
+**Fecha:** 2026-12-19 · **Estado:** Aceptada.
+
+### Contexto
+
+Un hogar nuevo no es un estudio ni tiene camiones: es una peluquería. Las
+tres áreas (`estudio`, `camiones`, `casa`) están en las reglas de la base
+(CHECK en categorías, movimientos y gastos fijos) y en muchas pantallas.
+Lo que cambie para ese hogar no puede cambiarle nada a los otros.
+
+### Decisión
+
+- Las claves internas de las áreas no cambian: el negocio sigue siendo
+  `estudio` en la base. Lo que cambia es cómo se muestra.
+- `configuracion` suma `nombre_negocio` (vacío = "Estudio") y
+  `usa_camiones` (por defecto true) en `supabase/13_rubro.sql`. Como son de
+  `configuracion`, cada hogar ve solo los suyos (RLS).
+- Al abrir la app, `aplicarRubro()` (`src/lib/areas.js`) ajusta
+  `AREA.estudio.nombre` y la lista `AREAS` con la configuración del hogar,
+  antes de mostrar nada; al salir vuelve a lo de siempre. Las pantallas leen
+  `AREAS`, `usaCamiones()` y `negocio()` ("la peluquería", "del estudio") en
+  vez de nombres fijos.
+- Sin camiones no se muestran Camiones, Mis Cargas (ni en Ajustes ni en la
+  guía) ni se consulta la sincronización.
+- Las categorías del rubro se cambian con un script por hogar
+  (`supabase/rubros/`), que renombra manteniendo la clave (así volver a
+  sembrar no las duplica) y esconde las que no van.
+
+### Consecuencias
+
+- (+) Un hogar sin cambios queda exactamente como antes.
+- (+) Un rubro nuevo es un script en `supabase/rubros/`, sin tocar código.
+- (−) El nombre y los camiones se configuran desde Supabase, no desde la app.
+- (−) El artículo del negocio sale del nombre (termina en "a" → femenino).
 

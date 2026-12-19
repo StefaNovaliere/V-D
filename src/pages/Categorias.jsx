@@ -3,11 +3,12 @@ import { Eye, EyeOff, Pencil, Plus } from 'lucide-react'
 import { useStore } from '../store/useStore.js'
 import Encabezado from '../components/Encabezado.jsx'
 import { Campo, Hoja, PuntoArea, Segmentado, Tarjeta } from '../components/ui.jsx'
-import { AREA, AREAS_CON_INGRESOS, AREAS_DE_CARGA } from '../lib/areas.js'
+import { AREA, AREAS_CON_INGRESOS, AREAS_DE_CARGA, usaCamiones } from '../lib/areas.js'
 
 // Las de Camiones no se tocan acá: las maneja Mis Cargas, y cambiarlas
 // dejaría sin categoría lo que llega de allá.
-const OPCIONES_AREA = AREAS_DE_CARGA.map((a) => ({ valor: a, nombre: AREA[a].nombre, area: a }))
+// Es una función porque el nombre del negocio cambia según el hogar.
+const opcionesArea = () => AREAS_DE_CARGA.map((a) => ({ valor: a, nombre: AREA[a].nombre, area: a }))
 const OPCIONES_TIPO = [
   { valor: 'gasto', nombre: 'Gastos' },
   { valor: 'ingreso', nombre: 'Ingresos' },
@@ -123,9 +124,9 @@ export default function Categorias() {
       <div className="space-y-4 px-3 py-3 md:max-w-2xl md:px-10 md:py-0">
         <p className="text-base text-suave">
           Son los rubros en los que se ordenan los gastos y los ingresos. Agreguen los que usen y escondan (con el ojo) los que no.
-          Las categorías de los camiones no aparecen acá: llegan solas desde Mis Cargas.
+          {usaCamiones() && ' Las categorías de los camiones no aparecen acá: llegan solas desde Mis Cargas.'}
         </p>
-        <Segmentado opciones={OPCIONES_AREA} valor={area} onCambio={(a) => { setArea(a); if (!AREAS_CON_INGRESOS.includes(a)) setTipo('gasto') }} etiqueta="Área" />
+        <Segmentado opciones={opcionesArea()} valor={area} onCambio={(a) => { setArea(a); if (!AREAS_CON_INGRESOS.includes(a)) setTipo('gasto') }} etiqueta="Área" />
         {AREAS_CON_INGRESOS.includes(area)
           ? <Segmentado opciones={OPCIONES_TIPO} valor={tipo} onCambio={setTipo} etiqueta="Gastos o ingresos" />
           : <p className="text-chico text-suave">La casa solo tiene gastos: no lleva categorías de ingresos.</p>}

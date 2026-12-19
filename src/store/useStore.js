@@ -7,6 +7,7 @@ import { hoy, mesActual, mesDe, primerDia, sumarMeses, ultimoDia } from '../lib/
 import { esTarjeta, planDeCuotas, repartir, repartoValido, resumenDe, vencimientoDeResumen } from '../lib/cuentas.js'
 import { FUNCIONES } from '../lib/funciones.js'
 import { pedirSuscripcion, suscripcionActual } from '../lib/avisos.js'
+import { aplicarRubro, usaCamiones } from '../lib/areas.js'
 
 const redondear = (n) => Math.round(Number(n) * 100) / 100
 const nuevoUuid = () => crypto.randomUUID()
@@ -169,6 +170,7 @@ export const useStore = create((set, get) => ({
     guardarPerfilElegido(get().usuario?.id, null)
     guardarFaltaContrasena(get().usuario?.id, null)
     await db.salir()
+    aplicarRubro(null)
     set({
       estado: 'sin_sesion', usuario: null, hogar: null, miembros: [], movimientos: [], porCobrar: [], comprobantes: {},
       cuentas: [], saldos: {}, resumenes: [], cheques: [], perfiles: [], perfilActivoId: null,
@@ -220,6 +222,9 @@ export const useStore = create((set, get) => ({
         }
       }
     }
+    // El nombre del negocio y si hay camiones son de cada hogar: se ajustan
+    // antes de mostrar nada, para que ninguna pantalla aparezca con los de otro.
+    aplicarRubro(configuraciones[0] ?? null)
     set({
       cuentas,
       cheques,
@@ -248,7 +253,8 @@ export const useStore = create((set, get) => ({
     set({ estado: mios.length > 1 && !activo ? 'elegir_perfil' : 'listo' })
     if (FUNCIONES.monotributo) get().cargarMonotributo()
     if (FUNCIONES.inflacion) get().cargarIpc()
-    get().cargarEstadoMisCargas().then(() => get().sincronizarSiHaceFalta())
+    // Mis Cargas es solo de los camiones: un hogar sin camiones no la consulta.
+    if (usaCamiones()) get().cargarEstadoMisCargas().then(() => get().sincronizarSiHaceFalta())
   },
 
   // -------------------------------------------------------------------------
