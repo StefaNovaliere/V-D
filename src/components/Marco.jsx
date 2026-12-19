@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { AlignLeft, CalendarDays, ChartNoAxesColumn, ChevronRight, Ellipsis, Plus, Wallet } from 'lucide-react'
 import { FUNCIONES } from '../lib/funciones.js'
 import { useStore } from '../store/useStore.js'
-import { AREA, AREAS } from '../lib/areas.js'
+import { AREA, AREAS_DE_CARGA, areasEnLista } from '../lib/areas.js'
 import { Hoja, PuntoArea } from './ui.jsx'
 
 const enlaceLateral = ({ isActive }) =>
@@ -23,7 +23,7 @@ function BarraLateral() {
       <nav className="flex flex-1 flex-col gap-0.5" aria-label="Secciones">
         <NavLink to="/" end className={enlaceLateral}>Resumen</NavLink>
         <div className="my-3 border-t border-borde" />
-        {['casa', 'estudio', 'camiones'].filter((a) => AREAS.includes(a)).map((a) => (
+        {areasEnLista().map((a) => (
           <NavLink key={a} to={`/area/${a}`} className={enlaceLateral}>
             <PuntoArea area={a} /> {AREA[a].nombre}
           </NavLink>
@@ -72,7 +72,8 @@ function BarraInferior() {
   const { pathname, search } = useLocation()
   // Si están mirando un área o una cuenta, la carga arranca con eso elegido.
   const filtrada = pathname === '/movimientos' ? new URLSearchParams(search).get('area') : null
-  const area = pathname.match(/^\/area\/(casa|estudio)/)?.[1] ?? (['casa', 'estudio'].includes(filtrada) ? filtrada : undefined)
+  const deRuta = pathname.match(/^\/area\/([a-z]+)/)?.[1]
+  const area = [deRuta, filtrada].find((a) => AREAS_DE_CARGA.includes(a))
   const cuenta = pathname.match(/^\/cuenta\/([^/]+)/)?.[1]
   const destino = area ? `/nuevo?area=${area}` : cuenta ? `/nuevo?cuenta=${cuenta}` : '/nuevo'
   return (

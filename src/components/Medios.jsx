@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { Banknote, CreditCard, Landmark, ScrollText } from 'lucide-react'
 import { useStore } from '../store/useStore.js'
 import { AREA, negocio } from '../lib/areas.js'
-import { OTRAS_AREAS, categoriaEquivalente, partesDeReparto, repartir } from '../lib/cuentas.js'
+import { otrasAreas, categoriaEquivalente, partesDeReparto, repartir } from '../lib/cuentas.js'
 import { formatearEntrada, leerMonto, montoAEntrada, plata } from '../lib/formato.js'
 import { Interruptor, PuntoArea, Rotulo } from './ui.jsx'
 
@@ -166,7 +166,7 @@ export function SelectCategoria({ area, tipo = 'gasto', valor, onCambio, etiquet
 export function Reparto({ area, categoriaId, monto, valor, onCambio }) {
   const categorias = useStore((s) => s.categorias)
   const principal = categorias.find((c) => c.id === categoriaId)
-  const otras = OTRAS_AREAS[area]
+  const otras = otrasAreas(area)
 
   function activar(activo) {
     if (!activo) return onCambio({ ...valor, activo: false })

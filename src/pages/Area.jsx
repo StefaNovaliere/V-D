@@ -6,7 +6,7 @@ import { ListaMovimientos } from '../components/Listas.jsx'
 import PlataCamiones from '../components/PlataCamiones.jsx'
 import { Monto, Renglon, Seccion, Vacio } from '../components/ui.jsx'
 import { aCentavos, aPesos, delMes, desglose, esDetalleMisCargas, esGastoDelCamion, ingresoPorPatente, resumenDelMes } from '../lib/calculos.js'
-import { AREA, AREAS, negocio } from '../lib/areas.js'
+import { AREA, AREAS, conArticulo } from '../lib/areas.js'
 import { diaMes, hoy, nombreMes } from '../lib/fechas.js'
 
 const enlace = 'text-acento hover:text-acento-oscuro'
@@ -183,8 +183,6 @@ export default function Area() {
   const esCamiones = area === 'camiones'
   const soloGastos = r.entro === 0
   const tienePersonas = personas.some((p) => p.area === area && p.activa)
-  const conArticulo = (prep) => (area === 'estudio' ? negocio(prep)
-    : `${prep === 'a' ? 'a ' : prep === 'de' ? 'de ' : ''}${area === 'casa' ? 'la casa' : 'los camiones'}`)
 
   return (
     <>
@@ -193,7 +191,7 @@ export default function Area() {
         <section className="panel space-y-3 p-4">
           <div>
             <div className="text-chico text-suave">
-              {soloGastos ? `Gastos ${conArticulo('de')} en ${nombreMes(mes)}` : `Le quedó ${conArticulo('a')} en ${nombreMes(mes)}`}
+              {soloGastos ? `Gastos ${conArticulo(area, 'de')} en ${nombreMes(mes)}` : `Le quedó ${conArticulo(area, 'a')} en ${nombreMes(mes)}`}
             </div>
             <Monto valor={soloGastos ? r.salio : r.quedo} className={`block text-cifra font-semibold ${!soloGastos && r.quedo < 0 ? 'text-negativo' : ''}`} />
           </div>
@@ -212,7 +210,7 @@ export default function Area() {
 
         {tienePersonas && (
           <Link to="/sueldos" className={`panel flex min-h-[2.75rem] items-center justify-between gap-3 px-4 ${enlace}`}>
-            <span>Sueldos {conArticulo('de')}: historial y aguinaldo</span><span aria-hidden="true">›</span>
+            <span>Sueldos {conArticulo(area, 'de')}: historial y aguinaldo</span><span aria-hidden="true">›</span>
           </Link>
         )}
 

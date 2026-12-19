@@ -6,7 +6,10 @@ import { Faltan, ListaMovimientos, ListaVencimientos } from '../components/Lista
 import { Monto, Renglon, Seccion } from '../components/ui.jsx'
 import { desglose, delMes, proximosVencimientos, proyeccionFinDeMes, resumenDelMes } from '../lib/calculos.js'
 import { tituloMovimiento } from '../lib/textos.js'
-import { AREA, AREAS } from '../lib/areas.js'
+import { AREA, AREAS, esSoloGastos } from '../lib/areas.js'
+
+// Clases completas (Tailwind no ve clases armadas).
+const COLUMNAS = { 1: 'grid-cols-1', 2: 'grid-cols-[repeat(2,minmax(0,1fr))]', 3: 'grid-cols-[repeat(3,minmax(0,1fr))]', 4: 'grid-cols-[repeat(4,minmax(0,1fr))]' }
 import { diaMes, diasEntre, hoy, mesActual, nombreMes, sumarMeses } from '../lib/fechas.js'
 import { plata } from '../lib/formato.js'
 import { compromisos, compromisosComoVencimientos, esTarjeta, estadoTarjeta, mezclarVencimientos, totalDisponible } from '../lib/cuentas.js'
@@ -99,14 +102,14 @@ function PorArea({ actual }) {
       plegable="por-area"
       resumen={AREAS.map((area, i) => {
         const r = actual.areas[area]
-        const soloGastos = area === 'casa' && r.entro === 0
+        const soloGastos = esSoloGastos(area) && r.entro === 0
         return <span key={area}>{i > 0 && ' · '}{AREA[area].nombre} <Monto valor={soloGastos ? -r.salio : r.quedo} /></span>
       })}
     >
       <ul className="divide-y divide-borde md:hidden">
         {AREAS.map((area) => {
           const r = actual.areas[area]
-          const soloGastos = area === 'casa' && r.entro === 0
+          const soloGastos = esSoloGastos(area) && r.entro === 0
           return (
             <li key={area}>
               <Link to={`/area/${area}`} className="flex items-center gap-3 py-2.5">
@@ -126,10 +129,10 @@ function PorArea({ actual }) {
           )
         })}
       </ul>
-      <div className={`hidden ${AREAS.length === 3 ? 'grid-cols-[repeat(3,minmax(0,1fr))]' : 'grid-cols-[repeat(2,minmax(0,1fr))]'} gap-10 md:grid`}>
+      <div className={`hidden ${COLUMNAS[AREAS.length]} ${AREAS.length === 4 ? 'gap-6' : 'gap-10'} md:grid`}>
         {AREAS.map((area) => {
           const r = actual.areas[area]
-          const soloGastos = area === 'casa' && r.entro === 0
+          const soloGastos = esSoloGastos(area) && r.entro === 0
           return (
             <div key={area} className="pt-2">
               <Link to={`/area/${area}`} className="flex items-baseline justify-between gap-3 border-b border-borde pb-2">
