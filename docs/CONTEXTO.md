@@ -3,7 +3,7 @@
 Nota para quien siga con este proyecto (una persona o una sesión de Claude
 nueva): qué es, qué se decidió, dónde está cada cosa y qué falta. El detalle
 está en los documentos que se citan; esto es el mapa. Actualizado al
-17/12/2026, con `main` en `c61a455`.
+19/12/2026, con `main` en `d04faad`.
 
 ## Qué es
 
@@ -15,6 +15,57 @@ vistazo cuánto les quedó en el mes y de dónde vino cada peso.
 - Presupuesto aprobado: 81 h, seña del 25 % pagada (`docs/analisis/ERS.md`, §1.4).
 - Arrancan a usarla de cero en enero de 2027.
 - Requerimientos: `docs/analisis/ERS.md` (39 funcionales, 11 no funcionales).
+
+## Estado al 19/12/2026
+
+Todo lo terminado está en `main` y publicado en Vercel. Lo último que entró:
+
+- **Invitación por mail** (`claude/registro-invitacion`): la familia elige su
+  contraseña desde el link del mail y la recupera sola. Requiere un SMTP
+  propio en Supabase (pasos en `docs/PUESTA_EN_MARCHA.md`, ADR-12).
+- **Rubro por hogar** (`13_rubro`): nombre del negocio y Camiones apagable
+  (pensado para otra clienta, una peluquería).
+- **Área extra solo de gastos** (`14_area_extra`), por ejemplo un departamento.
+- **Pagar en partes** (`15_pago_en_partes`): un gasto con varios medios de pago.
+- **La app se actualiza sola al abrirla**, sin borrar la caché a mano.
+- Movimientos: tocar uno abre su ficha; editar y borrar son un paso aparte.
+  Encabezados iguales en todas las pantallas y "Más" en la barra del celular.
+
+Las ramas `claude/*` de esas funciones ya están mergeadas en `main`; no
+tienen nada pendiente.
+
+### Video tutorial (rama `claude/tutorial-video`, sin mergear)
+
+Video vertical sin audio, de menos de 10 minutos, grabado con Playwright en
+modo demostración. Cada paso lleva un cartel y un recuadro que señala el botón
+(se dejó de oscurecer el resto de la pantalla). Lo que no se puede grabar,
+como el menú Compartir de Safari, va en láminas genéricas. Todo vive en
+`tutorial/` de esa rama: `README.md` (cómo regenerarlo), `INVENTARIO.md`
+(cada función y su escena), `CAPITULOS.md`, `escenas/*.mjs`, `lib/`,
+`grabar.mjs` y `armar.mjs`. Ya incluye la entrada
+por invitación. **Falta**: volver a grabar con lo que entró después en
+`main` (área extra, pagar en partes, ficha de movimientos, "Más" en la
+barra), revisar contra `INVENTARIO.md` que no falte nada, y decidir si se
+mergea la rama o se entrega solo el video.
+Consigna: cubrir TODO, desde crear el acceso directo en el iPhone, la entrada
+y la elección de persona, hasta la última función; el inventario sale del
+código, no de memoria.
+
+### Lo que tiene que hacer el dueño del proyecto, fuera del código
+
+- Supabase: `11_integridad.sql` ya corrido (dio INTEGRIDAD OK). Correr los
+  scripts nuevos que falten (`12`–`15`) y sus tests.
+- Volver a desplegar la Edge Function `recordatorios-diarios` (el aviso del
+  resumen de tarjeta ahora descuenta igual que la app). Se puede pegar
+  `supabase/functions/recordatorios-diarios/index.ts` en el panel de Supabase
+  (Edge Functions → Code → Deploy), con Verify JWT apagado.
+- Antes de entregar: correr `supabase/pruebas/borrar_datos_de_prueba.sql`
+  (con el mail de la cuenta) para sacar los datos ficticios. Las anotaciones
+  de camiones de noviembre que dan "anotaron de más" vienen de esos datos.
+- En su cuenta real: corregir la anotación de camiones de 320.057 a
+  320.057,17 y borrar la de 0,17 que se cargó aparte.
+- Con los clientes: mail para la cuenta compartida, la duda del IVA en el
+  saldo de Mis Cargas y cómo usan el Plan Z de Naranja.
 
 ## Dónde vive
 
@@ -130,7 +181,7 @@ Tests (cada uno termina en `ROLLBACK` y avisa OK): `supabase/tests/`
 
 ```bash
 npm ci
-npm test          # 27 tests de src/lib (cálculos, cuotas, saldos, fechas, formato)
+npm test          # 39 tests de src/lib (cálculos, cuotas, saldos, fechas, formato)
 npm run lint
 npm run build
 npm run dev       # sin variables de entorno: modo demostración
@@ -171,5 +222,4 @@ corriendo los scripts dos veces seguidas.
   suma un servicio externo, hay que agregar su host a la CSP o el navegador lo
   bloquea.
 - Técnicos: `useStore.js` pasa las 1.200 líneas y `NuevoMovimiento.jsx` las
-  800; el bundle principal supera los 500 kB; un comentario de
-  `src/lib/cuentas.js` remite a `08_cuentas.sql` en vez de `10_plata_camiones.sql`.
+  800; el bundle principal supera los 500 kB.
