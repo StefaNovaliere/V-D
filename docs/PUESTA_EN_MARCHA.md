@@ -388,3 +388,9 @@ Authentication → Emails → Templates. Dejá el link como está
       área. Toca solo ese hogar y le carga categorías para arrancar.
 - [ ] Prueba opcional: `supabase/tests/area_extra_test.sql` tiene que
       terminar en "AREA EXTRA OK".
+
+# Pagar en partes
+
+- [ ] SQL Editor: correr `supabase/15_pago_en_partes.sql` (después de 14).
+      Sin esto, la app sigue andando, pero guardar un gasto "en partes" da
+      error.

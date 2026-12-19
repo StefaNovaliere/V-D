@@ -9,8 +9,10 @@ import { Chips, Interruptor, Monto, Rotulo, Segmentado } from '../components/ui.
 import Comprobantes from '../components/Comprobantes.jsx'
 import DetalleMovimiento from '../components/DetalleMovimiento.jsx'
 import { Reparto, SelectorMedio } from '../components/Medios.jsx'
+import PagoEnPartes from '../components/PagoEnPartes.jsx'
+import { faltaEnPartes, parteNueva, partesParaGuardar } from '../lib/pagoEnPartes.js'
 import { recientesParaRepetir, usoDeCategorias } from '../lib/calculos.js'
-import { esTarjeta, partesDeReparto, planDeCuotas, repartoValido, resumenDe, resumenVigente } from '../lib/cuentas.js'
+import { esTarjeta, montosDelPago, partesDeReparto, planDeCuotas, repartoValido, resumenDe, resumenVigente } from '../lib/cuentas.js'
 import { FUNCIONES } from '../lib/funciones.js'
 import { guardarUltimos, leerUltimos } from '../lib/ultimos.js'
 
@@ -106,6 +108,7 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
   const saldos = useStore((s) => s.saldos)
   const configuracion = useStore((s) => s.configuracion)
   const guardarMovimiento = useStore((s) => s.guardarMovimiento)
+  const guardarEnPartes = useStore((s) => s.guardarEnPartes)
   const crearCategoria = useStore((s) => s.crearCategoria)
   const subirComprobantes = useStore((s) => s.subirComprobantes)
   const avisar = useStore((s) => s.avisar)
@@ -155,6 +158,8 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
   const [resumenElegido, setResumenElegido] = useState(existente?.resumen ?? null)
   const [cheque, setCheque] = useState({ numero: '', fecha_pago: '', contraparte: '', banco: '' })
   const [reparto, setReparto] = useState({ activo: false, areas: {} })
+  // Pagar en partes: un gasto pagado con varios medios (ver PagoEnPartes).
+  const [partesPago, setPartesPago] = useState(null)
   const [repetir, setRepetir] = useState(false)
   const [automatico, setAutomatico] = useState(false)
   const [archivos, setArchivos] = useState([])
@@ -165,9 +170,23 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
   const [todasCategorias, setTodasCategorias] = useState(false)
   const montoRef = useRef(null)
 
-  const cuenta = cuentas.find((c) => c.id === medio.cuentaId) ?? null
+  const enPartes = Boolean(partesPago)
+  const cuenta = enPartes ? null : cuentas.find((c) => c.id === medio.cuentaId) ?? null
   const tarjeta = !medio.cheque && esTarjeta(cuenta) ? cuenta : null
   const enDolares = moneda === 'USD'
+  // Solo en un gasto nuevo y en pesos (las partes no se pasan a dólares).
+  const puedeEnPartes = !editando && tipo === 'gasto' && !enDolares
+
+  function pagarEnPartes(activo) {
+    if (activo) {
+      setPartesPago([parteNueva(medio), parteNueva()])
+      setRepetir(false)
+    } else {
+      // Al volver a un solo medio queda el de la primera parte.
+      if (partesPago?.[0]) setMedio(partesPago[0].medio)
+      setPartesPago(null)
+    }
+  }
   // Lo que ya está en una tarjeta o en un cheque no cambia de medio de pago.
   const medioFijo = editando && Boolean(existente.resumen || existente.cheque_id)
 
@@ -249,6 +268,7 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
     if (nuevo === 'ingreso') {
       setRepetir(false)
       setReparto({ activo: false, areas: {} })
+      setPartesPago(null)
     }
     // Cada tipo arranca con su cuenta de siempre: lo que se cobra no suele entrar por donde se paga.
     if (!editando && !medio.cheque && !cuentaInicial) setMedio({ cuentaId: cuentaDeSiempre(nuevo), cheque: false })
@@ -259,7 +279,10 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
     setMoneda(nueva)
     // Las cuentas son de una sola moneda: la elegida deja de servir.
     if (cuenta && !esTarjeta(cuenta) && cuenta.moneda !== nueva) setMedio({ cuentaId: null, cheque: false })
-    if (nueva === 'USD') setMedio((m) => ({ ...m, cheque: false }))
+    if (nueva === 'USD') {
+      setMedio((m) => ({ ...m, cheque: false }))
+      setPartesPago(null)
+    }
   }
 
   function cambiarMedio(nuevo) {
@@ -315,6 +338,7 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
       if (!partes) return setError('Para repartir, poné qué porcentaje va a otra área (o apagá "Repartir").')
       if (!repartoValido(partes)) return setError('Revisá el reparto: cada área necesita su categoría, y el área principal tiene que quedarse con una parte (las otras no pueden sumar 100 % o más).')
     }
+    if (enPartes) return guardarPartes(partes)
     let datosCheque = null
     if (medio.cheque && !editando) {
       if (tipo === 'gasto' && (!cuenta || cuenta.tipo !== 'banco')) return setError('Elegí de qué cuenta de banco es el cheque.')
@@ -357,6 +381,37 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
       } else if (datosCheque) {
         avisar(`Cheque guardado: cuenta para ${nombreMes(datosCheque.fecha_pago.slice(0, 7))}`)
       } else avisar(tipo === 'gasto' ? 'Gasto guardado' : 'Ingreso guardado')
+      alTerminar()
+    } catch (err) {
+      setError(err.message)
+      setGuardando(false)
+    }
+  }
+
+  async function guardarPartes(reparticion) {
+    const { montos, error: errorMontos } = montosDelPago(monto, partesPago.map((p) => leerMonto(p.montoTexto)))
+    if (errorMontos) return setError(errorMontos)
+    const falta = faltaEnPartes(partesPago, cuentas)
+    if (falta) return setError(falta)
+    setGuardando(true)
+    try {
+      const guardado = await guardarEnPartes({
+        tipo, area, categoria_id: categoriaId, fecha, nota, moneda: 'ARS',
+        reparto: reparticion,
+        persona_id: esSueldo ? personaId : null,
+        patente: area === 'camiones' || reparticion?.some((p) => p.area === 'camiones') ? patente : null,
+        concepto_deducible_id: conceptoId,
+      }, partesParaGuardar(partesPago, montos, cuentas))
+      if (archivos.length) {
+        try {
+          await subirComprobantes(guardado.id, archivos)
+        } catch (err) {
+          avisar(`Se guardó, pero no se pudo subir el comprobante: ${err.message}`, 'error')
+          alTerminar()
+          return
+        }
+      }
+      avisar(`Gasto guardado en ${partesPago.length} partes`)
       alTerminar()
     } catch (err) {
       setError(err.message)
@@ -413,10 +468,11 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
         </header>
 
         <div className="space-y-6 px-4 py-4 md:panel md:p-6">
-          {editando && (existente.compra_id || existente.grupo_id) && (
+          {editando && (existente.compra_id || existente.grupo_id || existente.pago_id) && (
             <p className="border-l border-control pl-3 text-chico text-suave">
               {existente.compra_id && `Es la cuota ${existente.cuota_numero} de ${existente.cuotas_total} de una compra. `}
               {existente.grupo_id && 'Es una parte de un gasto repartido entre áreas. '}
+              {existente.pago_id && 'Es una parte de un gasto pagado en partes. '}
               Lo que cambies acá vale solo para esta fila.
             </p>
           )}
@@ -523,8 +579,18 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
             </div>
           )}
 
-          <SelectorMedio tipo={tipo} moneda={moneda} valor={medio} onCambio={cambiarMedio} fijarCuenta={medioFijo} sinCheque={editando} />
-          {!medioFijo && !medio.cuentaId && !medio.cheque && (
+          {!enPartes && <SelectorMedio tipo={tipo} moneda={moneda} valor={medio} onCambio={cambiarMedio} fijarCuenta={medioFijo} sinCheque={editando} />}
+          {puedeEnPartes && (
+            <div className={`flex min-h-[2.75rem] items-center justify-between gap-3 ${enPartes ? '' : '-mt-3'}`}>
+              <span>
+                <span className="block">Se pagó con más de un medio</span>
+                {!enPartes && <span className="block text-chico text-suave">Ej.: una parte transferencia y otra con tarjeta</span>}
+              </span>
+              <Interruptor activo={enPartes} onCambio={pagarEnPartes} etiqueta="Pagar en partes" />
+            </div>
+          )}
+          {enPartes && <PagoEnPartes total={monto} fecha={fecha} partes={partesPago} onCambio={setPartesPago} />}
+          {!enPartes && !medioFijo && !medio.cuentaId && !medio.cheque && (
             <p className="-mt-3 text-chico text-aviso">
               {tipo === 'gasto' ? 'Sin elegir con qué se pagó' : 'Sin elegir dónde entró'}, queda anotado pero no mueve el saldo de ninguna cuenta.
             </p>
@@ -625,7 +691,7 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
             </div>
           )}
 
-          {medio.cheque && !editando && (
+          {!enPartes && medio.cheque && !editando && (
             <div className="space-y-3 border-l border-control pl-3">
               {tipo === 'gasto' ? (
                 <label className="block">
@@ -698,7 +764,7 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
           )}
           {!(editando && existente.cheque_id) && !(editando && existente.resumen) && (
             <label className="block">
-              <Rotulo className="mb-2">{tarjeta ? 'Fecha de la compra' : medio.cheque ? (tipo === 'ingreso' ? 'Fecha en que lo recibieron' : 'Fecha en que lo entregaron') : 'Fecha'}</Rotulo>
+              <Rotulo className="mb-2">{tarjeta ? 'Fecha de la compra' : medio.cheque && !enPartes ? (tipo === 'ingreso' ? 'Fecha en que lo recibieron' : 'Fecha en que lo entregaron') : 'Fecha'}</Rotulo>
               <input type="date" min="2020-01-01" max="2040-12-31" className="campo" value={fecha} onChange={(e) => { setFecha(e.target.value); setResumenElegido(null) }} required />
             </label>
           )}
@@ -728,7 +794,7 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
             </label>
           )}
 
-          {tipo === 'gasto' && !editando && cuotas === 1 && !medio.cheque && (
+          {tipo === 'gasto' && !editando && cuotas === 1 && !medio.cheque && !enPartes && (
             <div>
               <Rotulo className="mb-2">Repetir</Rotulo>
               <div className="flex min-h-[2.75rem] items-center justify-between gap-3">
