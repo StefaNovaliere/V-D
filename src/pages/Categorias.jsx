@@ -129,7 +129,7 @@ export default function Categorias() {
         <Segmentado opciones={opcionesArea()} valor={area} onCambio={(a) => { setArea(a); if (!AREAS_CON_INGRESOS.includes(a)) setTipo('gasto') }} etiqueta="Área" />
         {AREAS_CON_INGRESOS.includes(area)
           ? <Segmentado opciones={OPCIONES_TIPO} valor={tipo} onCambio={setTipo} etiqueta="Gastos o ingresos" />
-          : <p className="text-chico text-suave">La casa solo tiene gastos: no lleva categorías de ingresos.</p>}
+          : <p className="text-chico text-suave">{AREA[area].nombre} solo tiene gastos: no lleva categorías de ingresos.</p>}
         <Tarjeta className="px-5 py-2">
           <ul className="divide-y divide-borde">{visibles.map(fila)}</ul>
           <button type="button" className="boton-fantasma my-2 w-full" onClick={() => setHoja({ nueva: true })}>

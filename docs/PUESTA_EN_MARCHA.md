@@ -379,3 +379,12 @@ Authentication → Emails → Templates. Dejá el link como está
       categorías del negocio quedan con nombres de peluquería.
 - [ ] Prueba opcional: `supabase/tests/rubro_test.sql` tiene que terminar en
       "RUBRO OK".
+
+# Un área más, solo de gastos (por ejemplo, un departamento)
+
+- [ ] SQL Editor: correr `supabase/14_area_extra.sql` una vez (después de
+      13). Los hogares que no la prenden no ven nada distinto.
+- [ ] Correr `supabase/rubros/area_extra.sql` con el mail y el nombre del
+      área. Toca solo ese hogar y le carga categorías para arrancar.
+- [ ] Prueba opcional: `supabase/tests/area_extra_test.sql` tiene que
+      terminar en "AREA EXTRA OK".

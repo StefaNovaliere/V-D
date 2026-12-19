@@ -5,6 +5,7 @@
 
 import { aCentavos, aPesos } from './calculos.js'
 import { armarFecha, diasDelMes, diasEntre, mesDe, partes, sumarMeses } from './fechas.js'
+import { AREAS_DE_CARGA } from './areas.js'
 
 export const TIPOS_CUENTA = {
   efectivo: 'Efectivo',
@@ -333,9 +334,10 @@ export function textoMedio(mov, cuentas) {
 // Reparto en los formularios
 // ---------------------------------------------------------------------------
 
-// Un gasto se reparte entre la casa y el estudio; los camiones no entran,
-// porque lo suyo llega de Mis Cargas.
-export const OTRAS_AREAS = { casa: ['estudio'], estudio: ['casa'], camiones: [] }
+// Un gasto se reparte entre las áreas de carga (la casa, el estudio y, si el
+// hogar la tiene, el área extra); los camiones no entran, porque lo suyo
+// llega de Mis Cargas.
+export const otrasAreas = (area) => (AREAS_DE_CARGA.includes(area) ? AREAS_DE_CARGA.filter((a) => a !== area) : [])
 
 /**
  * Convierte lo elegido en un formulario en las partes que se guardan. El
@@ -345,7 +347,7 @@ export const OTRAS_AREAS = { casa: ['estudio'], estudio: ['casa'], camiones: [] 
  */
 export function partesDeReparto({ area, categoriaId, reparto }) {
   if (!reparto?.activo) return null
-  const otras = OTRAS_AREAS[area]
+  const otras = otrasAreas(area)
     .map((a) => ({ area: a, categoria_id: reparto.areas[a]?.categoria_id, pct: Number(reparto.areas[a]?.pct) || 0 }))
     .filter((p) => p.pct > 0)
   if (!otras.length) return null

@@ -24,6 +24,7 @@ diagramas) y [modelo-de-datos.md](./modelo-de-datos.md) (tablas y DER).
 | [ADR-11](#adr-11-los-saldos-los-calcula-la-base-con-un-espejo-en-javascript) | Los saldos los calcula la base, con un espejo en JavaScript | Aceptada |
 | [ADR-12](#adr-12-la-contraseña-la-eligen-ellos-desde-una-invitación-por-mail) | La contraseña la eligen ellos, desde una invitación por mail | Aceptada |
 | [ADR-13](#adr-13-cada-hogar-elige-su-rubro) | Cada hogar elige su rubro | Aceptada |
+| [ADR-14](#adr-14-un-área-extra-solo-de-gastos) | Un área extra, solo de gastos | Aceptada |
 
 ---
 
@@ -646,4 +647,32 @@ Lo que cambie para ese hogar no puede cambiarle nada a los otros.
 - (+) Un rubro nuevo es un script en `supabase/rubros/`, sin tocar código.
 - (−) El nombre y los camiones se configuran desde Supabase, no desde la app.
 - (−) El artículo del negocio sale del nombre (termina en "a" → femenino).
+
+## ADR-14: Un área extra, solo de gastos
+
+**Fecha:** 2026-12-19 · **Estado:** Aceptada.
+
+### Contexto
+
+El hogar de la peluquería quiere llevar aparte los gastos de un departamento.
+No alcanza con renombrar un área: es una cuarta.
+
+### Decisión
+
+- Una sola área nueva, genérica, con clave `extra`. Las reglas de la base
+  (categorías, movimientos y gastos fijos) la aceptan, y sus categorías solo
+  pueden ser de gastos (`supabase/14_area_extra.sql`). Sueldos y plata por
+  cobrar quedan con sus áreas de siempre.
+- Se prende por hogar poniéndole nombre en `configuracion.nombre_area_extra`;
+  vacío = apagada. `aplicarRubro()` la suma a `AREAS` y a `AREAS_DE_CARGA`.
+- Se reparte con las demás áreas de carga (`otrasAreas()`,
+  `src/lib/cuentas.js`). `areasEnLista()` da el orden de listas y filtros
+  y `conArticulo()` arma las frases ("del departamento").
+
+### Consecuencias
+
+- (+) Los hogares que no la prenden quedan exactamente como antes.
+- (−) Es una sola: un hogar que quiera dos lugares más necesitaría otra.
+- (−) Apagarla no borra lo cargado ahí: sigue sumando en el total del mes,
+  pero deja de verse su área.
 
