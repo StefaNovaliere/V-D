@@ -74,8 +74,8 @@ export default function DetalleMovimiento({ mov, alVolver, alEditar, alBorrar })
           {cheque?.contraparte && <Renglon nombre={mov.tipo === 'ingreso' ? 'Lo dio' : 'Se le dio a'}>{cheque.contraparte}</Renglon>}
           {persona && <Renglon nombre="Persona">{persona.nombre}</Renglon>}
           {mov.patente && <Renglon nombre="Camión">{mov.patente}</Renglon>}
-          {mov.grupo_id && <Renglon nombre="Reparto">Es una parte de un gasto repartido entre áreas</Renglon>}
-          {mov.pago_id && <Renglon nombre="Pago">Es una parte de un gasto pagado en partes</Renglon>}
+          {/* Valores cortos: Renglon no achica el valor, y uno largo dejaba el nombre en una letra por renglón. */}
+          {mov.grupo_id && <Renglon nombre="Reparto">Entre varias áreas</Renglon>}
           {mov.nota && !deMisCargas && <Renglon nombre="Nota"><span className="break-words">{mov.nota}</span></Renglon>}
         </section>
 
