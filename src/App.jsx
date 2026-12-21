@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useStore } from './store/useStore.js'
+import { recargarSiHayVersionNueva } from './lib/actualizacion.js'
 import Marco from './components/Marco.jsx'
 import { Cargando } from './components/ui.jsx'
 import Resumen from './pages/Resumen.jsx'
@@ -48,6 +49,10 @@ export default function App() {
   // Si la sesión se cierra o vence, volver a la pantalla de entrada.
   const escucharSesion = useStore((s) => s.escucharSesion)
   useEffect(() => escucharSesion(), [escucharSesion])
+
+  // Si llegó una versión nueva mientras cargaban algo, se recarga al salir de ahí.
+  const { pathname } = useLocation()
+  useEffect(() => recargarSiHayVersionNueva(), [pathname])
 
   if (estado === 'cargando') return <Cargando />
   if (estado === 'error') {

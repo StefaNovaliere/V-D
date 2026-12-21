@@ -7,6 +7,7 @@ import { hoy, mesActual, mesDe, primerDia, sumarMeses, ultimoDia } from '../lib/
 import { esTarjeta, planDeCuotas, repartir, repartoValido, resumenDe, vencimientoDeResumen } from '../lib/cuentas.js'
 import { FUNCIONES } from '../lib/funciones.js'
 import { pedirSuscripcion, suscripcionActual } from '../lib/avisos.js'
+import { aplicarRubro, usaCamiones } from '../lib/areas.js'
 
 const redondear = (n) => Math.round(Number(n) * 100) / 100
 const nuevoUuid = () => crypto.randomUUID()
@@ -169,6 +170,7 @@ export const useStore = create((set, get) => ({
     guardarPerfilElegido(get().usuario?.id, null)
     guardarFaltaContrasena(get().usuario?.id, null)
     await db.salir()
+    aplicarRubro(null)
     set({
       estado: 'sin_sesion', usuario: null, hogar: null, miembros: [], movimientos: [], porCobrar: [], comprobantes: {},
       cuentas: [], saldos: {}, resumenes: [], cheques: [], perfiles: [], perfilActivoId: null,
@@ -220,6 +222,9 @@ export const useStore = create((set, get) => ({
         }
       }
     }
+    // El nombre del negocio y si hay camiones son de cada hogar: se ajustan
+    // antes de mostrar nada, para que ninguna pantalla aparezca con los de otro.
+    aplicarRubro(configuraciones[0] ?? null)
     set({
       cuentas,
       cheques,
@@ -248,7 +253,8 @@ export const useStore = create((set, get) => ({
     set({ estado: mios.length > 1 && !activo ? 'elegir_perfil' : 'listo' })
     if (FUNCIONES.monotributo) get().cargarMonotributo()
     if (FUNCIONES.inflacion) get().cargarIpc()
-    get().cargarEstadoMisCargas().then(() => get().sincronizarSiHaceFalta())
+    // Mis Cargas es solo de los camiones: un hogar sin camiones no la consulta.
+    if (usaCamiones()) get().cargarEstadoMisCargas().then(() => get().sincronizarSiHaceFalta())
   },
 
   // -------------------------------------------------------------------------
@@ -300,6 +306,8 @@ export const useStore = create((set, get) => ({
    *   cuotas, cuotas_pagadas, primer_resumen   si fue con tarjeta
    *   cheque: { numero, fecha_pago, contraparte, banco }
    *   reparto: [{ area, categoria_id, pct }]   si se reparte entre áreas
+   *   pago_id              si es una parte de un gasto pagado en partes
+   *   sinRecargar          para guardarEnPartes: recarga una sola vez al final
    */
   async guardarMovimiento(datos, id = null) {
     const cuenta = get().cuentas.find((c) => c.id === datos.cuenta_id) ?? null
@@ -409,6 +417,8 @@ export const useStore = create((set, get) => ({
         cuenta_id: cheque && datos.tipo === 'ingreso' ? null : cuenta?.id ?? null,
         grupo_id: grupo,
         cheque_id: cheque?.id ?? null,
+        // Solo si va en partes: así un gasto común no depende de 15_pago_en_partes.sql.
+        ...(datos.pago_id ? { pago_id: datos.pago_id } : {}),
         ...(fijo ? { gasto_fijo_id: fijo.id, origen: 'fijo', periodo: datos.fecha } : {}),
       }
       if (tarjeta) {
@@ -458,14 +468,65 @@ export const useStore = create((set, get) => ({
     }
     // Con tarjeta o cheque el movimiento cae en otro mes: la pantalla no
     // salta a ese mes, se avisa dónde quedó.
-    await get().despuesDeCambiarMovimientos(tarjeta || cheque ? null : guardadas[0].fecha)
+    if (!datos.sinRecargar) await get().despuesDeCambiarMovimientos(tarjeta || cheque ? null : guardadas[0].fecha)
     return { ...guardadas[0], filas: guardadas }
   },
 
   /**
+   * Un gasto pagado con varios medios: guarda una parte por medio, cada una
+   * como un gasto común (con su cuenta, su cheque o sus cuotas), y todas con
+   * el mismo pago_id. Si una falla, se borran las que ya se habían guardado.
+   *
+   * datos: lo mismo que guardarMovimiento, sin el medio de pago.
+   * partes: [{ monto, cuenta_id, cuotas, cheque }]
+   */
+  async guardarEnPartes(datos, partes) {
+    const pagoId = nuevoUuid()
+    const guardadas = []
+    try {
+      for (const p of partes) {
+        guardadas.push(await get().guardarMovimiento({
+          ...datos,
+          monto: p.monto,
+          cuenta_id: p.cuenta_id ?? null,
+          cuotas: p.cuotas ?? 1,
+          cuotas_pagadas: 0,
+          primer_resumen: null,
+          cheque: p.cheque ?? null,
+          repetir: false,
+          pago_id: pagoId,
+          sinRecargar: true,
+        }))
+      }
+    } catch (e) {
+      await get().borrarFilasDelPago(pagoId).catch(() => {})
+      await get().despuesDeCambiarMovimientos()
+      throw e
+    }
+    await get().despuesDeCambiarMovimientos(datos.fecha)
+    return { ...guardadas[0], partes: guardadas, filas: guardadas.flatMap((g) => g.filas) }
+  },
+
+  /** Todas las filas de un gasto pagado en partes (de cualquier mes). */
+  async consultarPago(pagoId) {
+    return db.listar('movimientos', { eq: { pago_id: pagoId }, orden: 'fecha' })
+  },
+
+  /** Borra un gasto pagado en partes entero: sus cheques y todas sus filas. */
+  async borrarFilasDelPago(pagoId) {
+    const filas = await db.listar('movimientos', { eq: { pago_id: pagoId } })
+    const deCheques = [...new Set(filas.map((f) => f.cheque_id).filter(Boolean))]
+    // Borrar un cheque borra lo que pagó (ON DELETE CASCADE).
+    for (const id of deCheques) await db.borrar('cheques', id)
+    if (deCheques.length) set({ cheques: get().cheques.filter((q) => !deCheques.includes(q.id)) })
+    await db.borrarDonde('movimientos', { pago_id: pagoId })
+  },
+
+  /**
    * Borra un movimiento. Con `todo`, borra la compra entera (todas las
-   * cuotas) o todas las partes de un gasto repartido. Si era de un cheque,
-   * se borra el cheque con todo lo suyo.
+   * cuotas) o todas las partes de un gasto repartido; con todo = 'pago', el
+   * gasto pagado en partes entero. Si era de un cheque, se borra el cheque
+   * con todo lo suyo.
    */
   async borrarMovimiento(mov, { todo = false } = {}) {
     // Los archivos de Storage no se borran solos con la fila: primero ellos.
@@ -473,7 +534,9 @@ export const useStore = create((set, get) => ({
       const comps = await db.listar('comprobantes', { eq: { movimiento_id: mov.id } })
       await db.borrarArchivos(comps.map((c) => c.ruta)).catch(() => {})
     }
-    if (mov.cheque_id) {
+    if (todo === 'pago' && mov.pago_id) {
+      await get().borrarFilasDelPago(mov.pago_id)
+    } else if (mov.cheque_id) {
       await db.borrar('cheques', mov.cheque_id)
       set({ cheques: get().cheques.filter((q) => q.id !== mov.cheque_id) })
     } else if (todo && mov.compra_id) {

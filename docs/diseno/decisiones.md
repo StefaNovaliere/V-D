@@ -23,6 +23,10 @@ diagramas) y [modelo-de-datos.md](./modelo-de-datos.md) (tablas y DER).
 | [ADR-10](#adr-10-feature-flags-para-lo-que-no-pidieron) | Feature flags para lo que no pidieron | Aceptada |
 | [ADR-11](#adr-11-los-saldos-los-calcula-la-base-con-un-espejo-en-javascript) | Los saldos los calcula la base, con un espejo en JavaScript | Aceptada |
 | [ADR-12](#adr-12-la-contraseña-la-eligen-ellos-desde-una-invitación-por-mail) | La contraseña la eligen ellos, desde una invitación por mail | Aceptada |
+| [ADR-13](#adr-13-cada-hogar-elige-su-rubro) | Cada hogar elige su rubro | Aceptada |
+| [ADR-14](#adr-14-un-área-extra-solo-de-gastos) | Un área extra, solo de gastos | Aceptada |
+| [ADR-15](#adr-15-pagar-en-partes) | Pagar en partes | Aceptada |
+| [ADR-16](#adr-16-la-app-se-actualiza-sola) | La app se actualiza sola | Aceptada |
 
 ---
 
@@ -609,4 +613,129 @@ datos ajenos, por RLS, pero usaría el proyecto).
   invitarla y sumarla al hogar (`supabase/05_crear_hogar.sql`).
 - La entrada con `VITE_PERFILES` usa mails internos que no existen, así que
   ahí no hay recuperación por mail: sigue como estaba.
+
+## ADR-13: Cada hogar elige su rubro
+
+**Fecha:** 2026-12-19 · **Estado:** Aceptada.
+
+### Contexto
+
+Un hogar nuevo no es un estudio ni tiene camiones: es una peluquería. Las
+tres áreas (`estudio`, `camiones`, `casa`) están en las reglas de la base
+(CHECK en categorías, movimientos y gastos fijos) y en muchas pantallas.
+Lo que cambie para ese hogar no puede cambiarle nada a los otros.
+
+### Decisión
+
+- Las claves internas de las áreas no cambian: el negocio sigue siendo
+  `estudio` en la base. Lo que cambia es cómo se muestra.
+- `configuracion` suma `nombre_negocio` (vacío = "Estudio") y
+  `usa_camiones` (por defecto true) en `supabase/13_rubro.sql`. Como son de
+  `configuracion`, cada hogar ve solo los suyos (RLS).
+- Al abrir la app, `aplicarRubro()` (`src/lib/areas.js`) ajusta
+  `AREA.estudio.nombre` y la lista `AREAS` con la configuración del hogar,
+  antes de mostrar nada; al salir vuelve a lo de siempre. Las pantallas leen
+  `AREAS`, `usaCamiones()` y `negocio()` ("la peluquería", "del estudio") en
+  vez de nombres fijos.
+- Sin camiones no se muestran Camiones, Mis Cargas (ni en Ajustes ni en la
+  guía) ni se consulta la sincronización.
+- Las categorías del rubro se cambian con un script por hogar
+  (`supabase/rubros/`), que renombra manteniendo la clave (así volver a
+  sembrar no las duplica) y esconde las que no van.
+
+### Consecuencias
+
+- (+) Un hogar sin cambios queda exactamente como antes.
+- (+) Un rubro nuevo es un script en `supabase/rubros/`, sin tocar código.
+- (−) El nombre y los camiones se configuran desde Supabase, no desde la app.
+- (−) El artículo del negocio sale del nombre (termina en "a" → femenino).
+
+## ADR-14: Un área extra, solo de gastos
+
+**Fecha:** 2026-12-19 · **Estado:** Aceptada.
+
+### Contexto
+
+El hogar de la peluquería quiere llevar aparte los gastos de un departamento.
+No alcanza con renombrar un área: es una cuarta.
+
+### Decisión
+
+- Una sola área nueva, genérica, con clave `extra`. Las reglas de la base
+  (categorías, movimientos y gastos fijos) la aceptan, y sus categorías solo
+  pueden ser de gastos (`supabase/14_area_extra.sql`). Sueldos y plata por
+  cobrar quedan con sus áreas de siempre.
+- Se prende por hogar poniéndole nombre en `configuracion.nombre_area_extra`;
+  vacío = apagada. `aplicarRubro()` la suma a `AREAS` y a `AREAS_DE_CARGA`.
+- Se reparte con las demás áreas de carga (`otrasAreas()`,
+  `src/lib/cuentas.js`). `areasEnLista()` da el orden de listas y filtros
+  y `conArticulo()` arma las frases ("del departamento").
+
+### Consecuencias
+
+- (+) Los hogares que no la prenden quedan exactamente como antes.
+- (−) Es una sola: un hogar que quiera dos lugares más necesitaría otra.
+- (−) Apagarla no borra lo cargado ahí: sigue sumando en el total del mes,
+  pero deja de verse su área.
+
+## ADR-15: Pagar en partes
+
+**Fecha:** 2026-12-19 · **Estado:** Aceptada.
+
+### Contexto
+
+Un gasto se paga a veces con varios medios: una parte por transferencia, otra
+con cheque y el resto con tarjeta. Cada movimiento tenía un solo medio.
+
+### Decisión
+
+- Se guarda un movimiento por medio, cada uno como un gasto común (con su
+  cuenta, su cheque o sus cuotas), y todos comparten `pago_id`
+  (`supabase/15_pago_en_partes.sql`). Así saldos, cheques y resúmenes de
+  tarjeta no cambian. Se puede combinar con el reparto entre áreas.
+- `guardarEnPartes()` (`src/store/useStore.js`) llama a `guardarMovimiento()`
+  por parte; si una falla, borra las anteriores. `montosDelPago()`
+  (`src/lib/cuentas.js`) controla que sumen el total; una parte puede quedar
+  vacía y se completa con lo que falta.
+- En las listas hay un renglón por parte ("pagado en partes"), no uno solo:
+  la parte de tarjeta o de cheque cuenta en otro mes, y juntarlas rompería
+  los totales de cada mes. La ficha muestra todas las partes y el total, y
+  deja borrar el gasto entero.
+- Solo para gastos nuevos en pesos, sin "repetir todos los meses".
+
+### Consecuencias
+
+- (+) Nada de lo que ya calculaba saldos o resúmenes tuvo que cambiar.
+- (−) Corregir una parte se hace parte por parte.
+
+## ADR-16: La app se actualiza sola
+
+**Fecha:** 2026-12-19 · **Estado:** Aceptada.
+
+### Contexto
+
+El service worker guarda la app en el teléfono. La versión nueva se bajaba,
+pero quedaba "esperando" hasta que se cerraran todas las pestañas, cosa que
+en una app instalada casi nunca pasa: seguían viendo la vieja hasta borrar
+la caché a mano.
+
+### Decisión
+
+- Workbox con `skipWaiting`, `clientsClaim` y `cleanupOutdatedCaches`
+  (`vite.config.js`): la versión nueva se activa apenas se baja y se borra
+  la caché de la anterior.
+- El registro lo hace la app (`src/lib/actualizacion.js`): busca versión
+  nueva al abrir y cada vez que la app vuelve a primer plano (en el iPhone
+  no se recarga sola), y cuando la nueva toma el control recarga la página.
+- No recarga en medio de una carga: en `/nuevo`, en la ficha o edición de
+  un movimiento o con una hoja abierta, espera a que salgan de ahí.
+- `sw.js`, `index.html` y el manifiesto van con `Cache-Control: no-cache`
+  (`vercel.json`), para que el navegador siempre pregunte si cambiaron.
+
+### Consecuencias
+
+- (+) Nadie tiene que borrar la caché: abren la app y ven lo último.
+- (−) Quien tenga instalada la versión anterior la ve una vez más: esa
+  versión no sabía recargarse sola, así que el cambio llega la vez siguiente
+  que abren la app.
 

@@ -7,12 +7,20 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      injectRegister: 'script-defer',
+      // El registro lo hace la app (src/lib/actualizacion.js), para buscar
+      // versiones nuevas cada vez que se abre y recargar sola.
+      injectRegister: false,
       includeAssets: ['icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-512-maskable.png', 'sw-push.js'],
       workbox: {
         // Los avisos al celular (public/sw-push.js) se suman al service worker.
         importScripts: ['sw-push.js'],
         navigateFallbackDenylist: [/^\/api\//],
+        // La versión nueva se activa apenas se descarga (sin esto queda
+        // "esperando" hasta que se cierren todas las pestañas, cosa que en
+        // una app instalada casi nunca pasa) y se borra la caché de la vieja.
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
         // Las fuentes van dentro de la app (@fontsource): se guardan las del
         // alfabeto latino, así la app instalada se ve igual sin señal.
         globPatterns: ['**/*.{js,css,html}', 'assets/*-latin-{400,600}-normal-*.woff2', 'assets/*-latin-ext-{400,600}-normal-*.woff2'],

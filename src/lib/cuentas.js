@@ -5,6 +5,7 @@
 
 import { aCentavos, aPesos } from './calculos.js'
 import { armarFecha, diasDelMes, diasEntre, mesDe, partes, sumarMeses } from './fechas.js'
+import { AREAS_DE_CARGA } from './areas.js'
 
 export const TIPOS_CUENTA = {
   efectivo: 'Efectivo',
@@ -333,9 +334,10 @@ export function textoMedio(mov, cuentas) {
 // Reparto en los formularios
 // ---------------------------------------------------------------------------
 
-// Un gasto se reparte entre la casa y el estudio; los camiones no entran,
-// porque lo suyo llega de Mis Cargas.
-export const OTRAS_AREAS = { casa: ['estudio'], estudio: ['casa'], camiones: [] }
+// Un gasto se reparte entre las áreas de carga (la casa, el estudio y, si el
+// hogar la tiene, el área extra); los camiones no entran, porque lo suyo
+// llega de Mis Cargas.
+export const otrasAreas = (area) => (AREAS_DE_CARGA.includes(area) ? AREAS_DE_CARGA.filter((a) => a !== area) : [])
 
 /**
  * Convierte lo elegido en un formulario en las partes que se guardan. El
@@ -345,7 +347,7 @@ export const OTRAS_AREAS = { casa: ['estudio'], estudio: ['casa'], camiones: [] 
  */
 export function partesDeReparto({ area, categoriaId, reparto }) {
   if (!reparto?.activo) return null
-  const otras = OTRAS_AREAS[area]
+  const otras = otrasAreas(area)
     .map((a) => ({ area: a, categoria_id: reparto.areas[a]?.categoria_id, pct: Number(reparto.areas[a]?.pct) || 0 }))
     .filter((p) => p.pct > 0)
   if (!otras.length) return null
@@ -453,4 +455,35 @@ export function plataDeCamiones(movimientos, pases, cheques, mes) {
 export function inicioDeSaldos(cuentas) {
   const fechas = cuentas.filter((c) => !esTarjeta(c) && c.moneda === 'ARS').map((c) => c.fecha_inicial).filter(Boolean).sort()
   return fechas[0] ?? null
+}
+
+// ---------------------------------------------------------------------------
+// Pagar en partes
+// ---------------------------------------------------------------------------
+
+/**
+ * Cuánto va en cada parte de un gasto pagado con varios medios. Una sola
+ * parte puede quedar sin monto: se completa con lo que falta.
+ *   total: el monto del gasto, en pesos.
+ *   montos: lo escrito en cada parte (null si quedó vacía).
+ * Devuelve { montos, falta, error }: montos completos si está bien, falta
+ * lo que todavía no se asignó (negativo si se pasaron) y error para mostrar.
+ */
+export function montosDelPago(total, montos) {
+  const totalC = aCentavos(total ?? 0)
+  const cargadas = montos.map((m) => (m > 0 ? aCentavos(m) : null))
+  const vacias = cargadas.filter((m) => m === null).length
+  const suma = cargadas.reduce((t, m) => t + (m ?? 0), 0)
+  const falta = aPesos(totalC - suma)
+  if (montos.length < 2) return { montos: null, falta, error: 'Para pagar en partes hacen falta al menos dos.' }
+  if (!(totalC > 0)) return { montos: null, falta, error: 'Escribí el monto.' }
+  if (vacias > 1) return { montos: null, falta, error: 'Poné cuánto va en cada parte (una sola puede quedar vacía: se completa con lo que falta).' }
+  if (vacias === 1) {
+    if (totalC - suma <= 0) return { montos: null, falta, error: 'Las otras partes ya suman todo el gasto: sacá la parte vacía o corregí los montos.' }
+    return { montos: cargadas.map((m) => aPesos(m ?? totalC - suma)), falta, error: null }
+  }
+  if (suma !== totalC) {
+    return { montos: null, falta, error: suma < totalC ? 'Las partes suman menos que el gasto.' : 'Las partes suman más que el gasto.' }
+  }
+  return { montos: cargadas.map(aPesos), falta, error: null }
 }

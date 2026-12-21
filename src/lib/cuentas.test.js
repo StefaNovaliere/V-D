@@ -197,3 +197,20 @@ test('plata de los camiones: mueve saldos sin tocar el balance', async () => {
   // Sin mes_camiones, un cheque cuenta en el mes en que lo anotaron (o el de cobro).
   assert.equal(plataDeCamiones(movs, pases, cheques, '2027-03').entro, 300000)
 })
+
+test('pagar en partes: los montos tienen que sumar el gasto', async () => {
+  const { montosDelPago } = await import('./cuentas.js')
+  assert.deepEqual(montosDelPago(900000, [450000, 250000, 200000]).montos, [450000, 250000, 200000])
+  // Una vacía se completa con lo que falta.
+  const r = montosDelPago(900000, [450000, null, 200000])
+  assert.deepEqual(r.montos, [450000, 250000, 200000])
+  assert.equal(r.falta, 250000)
+  // Centavos.
+  assert.deepEqual(montosDelPago(100.1, [33.37, null]).montos, [33.37, 66.73])
+  assert.match(montosDelPago(900000, [450000, 250000]).error, /menos/)
+  assert.match(montosDelPago(900000, [450000, 500000]).error, /más/)
+  assert.equal(montosDelPago(900000, [450000, 500000]).falta, -50000)
+  assert.match(montosDelPago(900000, [null, null, 1]).error, /una sola/)
+  assert.match(montosDelPago(900000, [900000, null]).error, /ya suman/)
+  assert.match(montosDelPago(900000, [900000]).error, /al menos dos/)
+})
