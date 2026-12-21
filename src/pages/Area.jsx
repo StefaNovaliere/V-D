@@ -186,7 +186,7 @@ export default function Area() {
 
   return (
     <>
-      <Encabezado titulo={AREA[area].nombre} volver="/" nuevoHref={esCamiones ? '/nuevo' : `/nuevo?area=${area}`} />
+      <Encabezado titulo={AREA[area].nombre} volver="/" nuevoHref={esCamiones ? '/nuevo?tipo=ingreso&area=camiones' : `/nuevo?area=${area}`} />
       <div className="space-y-4 px-3 py-3 md:px-10 md:py-0">
         <section className="panel space-y-3 p-4">
           <div>

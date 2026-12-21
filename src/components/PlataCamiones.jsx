@@ -6,7 +6,7 @@ import { Campo, Hoja, Monto, Renglon, Segmentado, Seccion } from './ui.jsx'
 import { CampoMonto } from './Pagos.jsx'
 import { esTarjeta, inicioDeSaldos, mesDeAnotacion, plataDeCamiones } from '../lib/cuentas.js'
 import { leerMonto, montoAEntrada, plata } from '../lib/formato.js'
-import { diaMes, hoy, mesActual, nombreMes, sumarMeses, tituloMes } from '../lib/fechas.js'
+import { diaMes, hoy, mesActual, mesDe, nombreMes, sumarMeses, tituloMes } from '../lib/fechas.js'
 
 const enlace = 'text-acento hover:text-acento-oscuro'
 
@@ -25,14 +25,17 @@ function ErrorForm({ children }) {
   return children ? <p role="alert" className="text-base text-negativo">{children}</p> : null
 }
 
-/** Anotar plata de los camiones que entró a una cuenta o salió de una. */
-function FormPlata({ sentido, mes: mesVisto, pase = null, onCerrar }) {
+/**
+ * Anotar plata de los camiones que entró a una cuenta o salió de una. También
+ * se usa al cargar un ingreso (NuevoMovimiento), que trae lo ya elegido ahí.
+ */
+export function FormPlata({ sentido, mes: mesVisto, pase = null, medioInicial, cuentaInicial, montoInicial = '', onCerrar }) {
   const cuentas = useStore((s) => s.cuentas)
   const anotar = useStore((s) => s.anotarPlataCamiones)
   const editar = useStore((s) => s.editarPlataCamiones)
   const avisar = useStore((s) => s.avisar)
-  const [medio, setMedio] = useState(pase ? 'cuenta' : sentido === 'entro' ? 'cheque' : 'cuenta')
-  const [monto, setMonto] = useState(pase ? montoAEntrada(pase.monto) : '')
+  const [medio, setMedio] = useState(pase ? 'cuenta' : medioInicial ?? (sentido === 'entro' ? 'cheque' : 'cuenta'))
+  const [monto, setMonto] = useState(pase ? montoAEntrada(pase.monto) : montoInicial)
   const [fecha, setFecha] = useState(pase?.fecha ?? hoy())
   const [nota, setNota] = useState(pase?.nota ?? '')
   const [numero, setNumero] = useState('')
@@ -48,7 +51,7 @@ function FormPlata({ sentido, mes: mesVisto, pase = null, onCerrar }) {
   const conCheque = medio === 'cheque'
   // Un cheque propio sale de una cuenta de banco; lo demás, de cualquier cuenta en pesos.
   const opciones = cuentas.filter((c) => !esTarjeta(c) && c.moneda === 'ARS' && c.activa && (!conCheque || c.tipo === 'banco'))
-  const [elegida, setCuentaId] = useState((pase && (sentido === 'entro' ? pase.destino_id : pase.origen_id)) ?? opciones.find((c) => c.tipo === 'banco')?.id ?? opciones[0]?.id ?? '')
+  const [elegida, setCuentaId] = useState((pase && (sentido === 'entro' ? pase.destino_id : pase.origen_id)) ?? cuentaInicial ?? opciones.find((c) => c.tipo === 'banco')?.id ?? opciones[0]?.id ?? '')
   // Al pasar a "cheque nuestro" solo sirven los bancos: si la elegida era el efectivo, se toma el primer banco.
   const cuentaId = opciones.some((c) => c.id === elegida) ? elegida : (opciones.find((c) => c.tipo === 'banco')?.id ?? opciones[0]?.id ?? '')
   const pideCuenta = !(conCheque && sentido === 'entro')
@@ -205,14 +208,17 @@ export default function PlataCamiones() {
 
   if (!datos) return null
   const deCamiones = cheques.filter((q) => q.de_camiones)
-  if (!datos.movs.length && !datos.pases.length && !deCamiones.length) return null
+  // Sin viajes de ese mes no hay contra qué comparar: se puede anotar igual (les
+  // pagan antes de que llegue lo de Mis Cargas), pero no se dice que sobra ni que falta.
+  const hayViajes = (m) => datos.movs.some((x) => mesDe(x.fecha) === m)
+  const conViajes = hayViajes(mes)
   const r = plataDeCamiones(datos.movs, datos.pases, deCamiones, mes)
   // Meses anteriores (desde que cargaron los saldos) en los que todavía falta ubicar plata.
   const inicio = inicioDeSaldos(cuentas)?.slice(0, 7) ?? mes
   const pendientes = []
   for (let m = sumarMeses(mes, -1), i = 0; m >= inicio && i < 6; m = sumarMeses(m, -1), i++) {
     const x = plataDeCamiones(datos.movs, datos.pases, deCamiones, m)
-    if (Math.abs(x.falta) >= 1) pendientes.push({ mes: m, falta: x.falta })
+    if (hayViajes(m) && Math.abs(x.falta) >= 1) pendientes.push({ mes: m, falta: x.falta })
   }
 
   const filas = [
@@ -240,9 +246,13 @@ export default function PlataCamiones() {
           (o de cuál salió algo del camión), así el saldo de cada banco y del efectivo da igual que en la realidad.
         </p>
         <div className="max-w-md border-t border-borde">
-          <Renglon nombre={`Les quedó en ${nombreMes(mes)}`} detalle="Según Mis Cargas: fletes menos gastos">
-            <Monto valor={r.dejaron} />
-          </Renglon>
+          {conViajes ? (
+            <Renglon nombre={`Les quedó en ${nombreMes(mes)}`} detalle="Según Mis Cargas: fletes menos gastos">
+              <Monto valor={r.dejaron} />
+            </Renglon>
+          ) : (
+            <p className="py-2.5 text-chico text-suave">Todavía no llegaron viajes de {nombreMes(mes)} desde Mis Cargas. Pueden anotar igual lo que les pagaron.</p>
+          )}
           <Renglon nombre="Anotaron que entró" detalle="Transferencias, efectivo y cheques que les dieron" className="border-t border-borde">
             <Monto valor={r.entro} />
           </Renglon>
@@ -251,14 +261,16 @@ export default function PlataCamiones() {
               <Monto valor={r.salio} />
             </Renglon>
           )}
-          <Renglon
-            nombre={r.falta >= 0 ? 'Falta anotar' : 'Anotaron de más'}
-            detalle={r.falta > 0 ? 'Plata que todavía no les pagaron, o que no anotaron' : r.falta < 0 ? `Anotaron más de lo que dejaron los viajes de ${nombreMes(mes)}: revisen si algo es de otro mes o quedó dos veces` : 'Está todo ubicado'}
-            fuerte
-            className="border-t border-borde"
-          >
-            <Monto valor={Math.abs(r.falta)} className={r.falta < 0 ? 'text-aviso' : ''} />
-          </Renglon>
+          {conViajes && (
+            <Renglon
+              nombre={r.falta >= 0 ? 'Falta anotar' : 'Anotaron de más'}
+              detalle={r.falta > 0 ? 'Plata que todavía no les pagaron, o que no anotaron' : r.falta < 0 ? `Anotaron más de lo que dejaron los viajes de ${nombreMes(mes)}: revisen si algo es de otro mes o quedó dos veces` : 'Está todo ubicado'}
+              fuerte
+              className="border-t border-borde"
+            >
+              <Monto valor={Math.abs(r.falta)} className={r.falta < 0 ? 'text-aviso' : ''} />
+            </Renglon>
+          )}
         </div>
         {pendientes.length > 0 && (
           <p className="text-chico text-suave">

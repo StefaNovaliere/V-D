@@ -90,6 +90,9 @@ ejemplo en el navegador): sirve para probar todo sin base.
   un vencimiento o un reparto solo se elige Casa o Estudio
   (`AREAS_DE_CARGA` en `src/lib/areas.js`; ADR-06).
 - **Ingresos solo en el Estudio.** La Casa no tiene ingresos.
+- **Un cobro de los camiones se anota desde "Ingreso" → "Camiones"** (o desde
+  Camiones → "Dónde está la plata"). Mueve el saldo o deja un cheque en cartera,
+  pero no suma otro ingreso: el flete ya llega de Mis Cargas.
 - **Un gasto nuevo arranca en Casa y en Efectivo.** El efectivo existe siempre
   y no se puede borrar.
 - **Una cuenta compartida con perfiles**: entran con un mail y una contraseña y

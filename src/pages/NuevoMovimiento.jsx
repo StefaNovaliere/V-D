@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ChevronDown } from 'lucide-react'
 import { useStore } from '../store/useStore.js'
+import { FormPlata } from '../components/PlataCamiones.jsx'
 import { AREA, AREAS_CON_INGRESOS, AREAS_DE_CARGA, conArticulo, negocio, usaCamiones } from '../lib/areas.js'
 import { fechaCorta, hoy, nombreMes, sumarMeses, tituloMes } from '../lib/fechas.js'
 import { formatearEntrada, leerMonto, montoAEntrada, plata, plataExacta } from '../lib/formato.js'
@@ -89,6 +90,7 @@ export default function NuevoMovimiento() {
       areaInicial={AREAS_DE_CARGA.includes(params.get('area')) ? params.get('area') : null}
       cuentaInicial={params.get('cuenta')}
       conChequeInicial={params.get('cheque') === '1'}
+      deCamionesInicial={!existente && usaCamiones() && params.get('tipo') === 'ingreso' && params.get('area') === 'camiones'}
       compraAnterior={params.get('anterior') === '1'}
       // Al editar se vuelve a la ficha; al cargar, a donde estaban.
       alTerminar={() => {
@@ -99,7 +101,7 @@ export default function NuevoMovimiento() {
   )
 }
 
-function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChequeInicial, compraAnterior, alTerminar }) {
+function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChequeInicial, deCamionesInicial, compraAnterior, alTerminar }) {
   const categorias = useStore((s) => s.categorias)
   const conceptos = useStore((s) => s.conceptos)
   const personas = useStore((s) => s.personas)
@@ -123,6 +125,10 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
   const usaDolares = Boolean(configuracion?.usa_dolares) || cuentas.some((c) => c.moneda === 'USD')
 
   const [tipo, setTipo] = useState(existente?.tipo ?? (esTarjeta(cuentaDeEntrada) ? 'gasto' : tipoInicial))
+  // Un cobro de los camiones no es un ingreso nuevo (el flete ya llega de Mis
+  // Cargas): se anota a qué cuenta entró, con el mismo formulario que en Camiones.
+  const [deCamiones, setDeCamiones] = useState(Boolean(deCamionesInicial))
+  const mesVisto = useStore((s) => s.mes)
   const [area, setArea] = useState(() => {
     if (existente) return existente.area
     const elegida = areaInicial ?? 'casa'
@@ -258,6 +264,7 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
 
   function cambiarTipo(nuevo) {
     setTipo(nuevo)
+    if (nuevo === 'gasto') setDeCamiones(false)
     // Los ingresos son del estudio: la casa solo tiene gastos.
     if (nuevo === 'ingreso' && !AREAS_CON_INGRESOS.includes(area)) {
       setArea(AREAS_CON_INGRESOS[0])
@@ -440,32 +447,69 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
     reparto.activo ? 'repartido con otra área' : null,
   ].filter(Boolean).join(' · ')
 
+  const encabezado = (
+    <header className="sticky top-0 z-30 grid min-h-[3.5rem] grid-cols-[1fr_auto_1fr] items-center border-b border-borde bg-papel px-3 pt-[env(safe-area-inset-top)] md:static md:mb-6 md:min-h-0 md:border-0 md:p-0">
+      <button type="button" onClick={alTerminar} className="mr-2 min-h-[2.75rem] justify-self-start px-2 text-base text-suave">Cancelar</button>
+      {editando ? <h1 className="text-titulo font-semibold md:text-cifra">{titulo}</h1> : (
+        <>
+          <h1 className="sr-only">{titulo}</h1>
+          <div className="inline-flex gap-1.5">
+            {OPCIONES_TIPO.map((o) => (
+              <button
+                key={o.valor}
+                type="button"
+                aria-pressed={tipo === o.valor}
+                onClick={() => cambiarTipo(o.valor)}
+                className={`chip px-4 ${tipo === o.valor ? 'elegido' : 'sin-elegir'}`}
+              >
+                {o.nombre}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      <span />
+    </header>
+  )
+  const eligeDeDonde = !editando && tipo === 'ingreso' && usaCamiones()
+  const deDonde = eligeDeDonde && (
+    <div>
+      <Rotulo className="mb-2">¿De dónde viene la plata?</Rotulo>
+      <Segmentado
+        opciones={[...AREAS_CON_INGRESOS, 'camiones'].map(opcionDeArea)}
+        valor={deCamiones ? 'camiones' : area}
+        onCambio={(v) => (v === 'camiones' ? setDeCamiones(true) : (setDeCamiones(false), cambiarArea(v)))}
+        etiqueta="De dónde viene la plata"
+      />
+    </div>
+  )
+
+  if (eligeDeDonde && deCamiones) {
+    return (
+      <div className="min-h-screen bg-papel md:min-h-0 md:px-10 md:py-8">
+        <div className="mx-auto md:max-w-xl">
+          {encabezado}
+          <div className="space-y-6 px-4 py-4 md:panel md:p-6">
+            {deDonde}
+            <FormPlata
+              sentido="entro"
+              mes={mesVisto}
+              medioInicial={medio.cheque ? 'cheque' : 'cuenta'}
+              cuentaInicial={medio.cuentaId ?? undefined}
+              montoInicial={enDolares ? '' : montoTexto}
+              onCerrar={alTerminar}
+            />
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="min-h-screen bg-papel md:min-h-0 md:px-10 md:py-8">
       {/* El aviso de lo que falta se va apenas se corrige algo: si quedara, parecería que sigue mal. */}
       <form onSubmit={guardar} onInput={() => error && setError(null)} className="mx-auto md:max-w-xl">
-        <header className="sticky top-0 z-30 grid min-h-[3.5rem] grid-cols-[1fr_auto_1fr] items-center border-b border-borde bg-papel px-3 pt-[env(safe-area-inset-top)] md:static md:mb-6 md:min-h-0 md:border-0 md:p-0">
-          <button type="button" onClick={alTerminar} className="mr-2 min-h-[2.75rem] justify-self-start px-2 text-base text-suave">Cancelar</button>
-          {editando ? <h1 className="text-titulo font-semibold md:text-cifra">{titulo}</h1> : (
-            <>
-              <h1 className="sr-only">{titulo}</h1>
-              <div className="inline-flex gap-1.5">
-                {OPCIONES_TIPO.map((o) => (
-                  <button
-                    key={o.valor}
-                    type="button"
-                    aria-pressed={tipo === o.valor}
-                    onClick={() => cambiarTipo(o.valor)}
-                    className={`chip px-4 ${tipo === o.valor ? 'elegido' : 'sin-elegir'}`}
-                  >
-                    {o.nombre}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-          <span />
-        </header>
+        {encabezado}
 
         <div className="space-y-6 px-4 py-4 md:panel md:p-6">
           {editando && (existente.compra_id || existente.grupo_id || existente.pago_id) && (
@@ -477,6 +521,7 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
             </p>
           )}
 
+          {deDonde}
           <div>
             <label className="block">
               <span className="rotulo mb-1 block">{tipo === 'gasto' ? '¿Cuánto fue?' : '¿Cuánto entró?'}</span>
@@ -528,14 +573,14 @@ function Formulario({ existente, tipoInicial, areaInicial, cuentaInicial, conChe
             )}
           </div>
 
-          {opcionesArea.length > 1 ? (
+          {eligeDeDonde ? null : opcionesArea.length > 1 ? (
             <div>
               <Rotulo className="mb-2">{tipo === 'gasto' ? '¿De qué es el gasto?' : '¿De dónde entra?'}</Rotulo>
               <Segmentado opciones={opcionesArea} valor={area} onCambio={cambiarArea} etiqueta="Área" />
             </div>
           ) : (
             <p className="text-chico text-suave">
-              Es un ingreso {negocio('de')}. {AREAS_DE_CARGA.includes('extra') ? `La casa y ${conArticulo('extra')} no tienen` : 'La casa no tiene'} ingresos{usaCamiones() ? ' y lo de los camiones llega solo desde Mis Cargas' : ''}.
+              Es un ingreso {negocio('de')}. {AREAS_DE_CARGA.includes('extra') ? `La casa y ${conArticulo('extra')} no tienen` : 'La casa no tiene'} ingresos.
             </p>
           )}
           <div>
